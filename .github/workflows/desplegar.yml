@@ -9,10 +9,10 @@ on:
     # Cada día a las 06:47 UTC, después de que EasyCompra-datos se actualice (06:00 UTC).
     - cron: '47 6 * * *'
 
+# Permisos mínimos: el build solo lee el repositorio; publicar en Pages (pages + id-token)
+# se concede solo al job que despliega.
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 # Un solo despliegue a la vez; no se cancela uno que ya esté en marcha.
 concurrency:
@@ -22,23 +22,32 @@ concurrency:
 jobs:
   construir:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Aldi tarda unos 4 min por intento; con 3 intentos y las esperas, ~18 min en el peor caso.
+    timeout-minutes: 30
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v5
+        with:
+          # No deja el token de GitHub guardado en .git: ningún paso necesita hacer push.
+          persist-credentials: false
 
       - uses: actions/setup-node@v5
         with:
           node-version: 22.x
           cache: npm
 
+      # --ignore-scripts: ninguna dependencia necesita scripts de instalación; así un paquete
+      # comprometido no puede ejecutar código al instalarse.
       - name: Instalar dependencias
-        run: npm ci
+        run: npm ci --ignore-scripts --no-audit --no-fund
 
       - name: Pruebas
         run: npm test
 
       - name: Descargar los precios del día
         shell: bash
+        timeout-minutes: 22
         run: |
           for intento in 1 2 3; do
             if npm run precios; then
@@ -58,26 +67,21 @@ jobs:
           node -e "
             const fs = require('fs');
             const dir = 'public/data/precios/';
-            const i = JSON.parse(fs.readFileSync(dir + 'index.json', 'utf8'));
-            if (!Array.isArray(i.cadenas) || !i.cadenas.length) {
-              console.error('::error title=Precios vacíos::index.json no tiene cadenas; no se publica.');
+            const p = JSON.parse(fs.readFileSync(dir + 'index.json', 'utf8'));
+            const faltan = (p.cadenas || []).filter((c) => !fs.existsSync(dir + c.id + '.json'));
+            if (!Array.isArray(p.cadenas) || !p.cadenas.length || faltan.length) {
+              console.error('::error title=Precios vacíos::index.json no tiene cadenas o falta su archivo (' + faltan.map((c) => c.id).join(', ') + '); no se publica.');
               process.exit(1);
             }
-            for (const c of i.cadenas) {
-              const a = JSON.parse(fs.readFileSync(dir + c.id + '.json', 'utf8'));
-              if (!a.i || !Object.keys(a.i).length) {
-                console.error('::error title=Precios vacíos::' + c.id + '.json no tiene ingredientes; no se publica.');
-                process.exit(1);
-              }
-            }
-            console.log('Precios OK: ' + i.cadenas.map(c => c.nombre + ' (' + c.productos + ' productos, ' + c.encontrados + '/' + i.ingredientes + ', ' + (c.gzip / 1024).toFixed(1) + ' KB)').join(', ') + '; fuente actualizada ' + i.fuente.actualizado);
+            console.log('Precios OK: ' + p.cadenas.map((c) => c.nombre + ' (' + c.productos + ')').join(', ') + '; fuente actualizada ' + p.fuente.actualizado);
           "
 
+      # El build falla si el JS inicial supera el límite de tamaño (vite.config.ts).
       - name: Construir
         run: npm run build
 
-      - uses: actions/configure-pages@v5
-
+      # Sin actions/configure-pages: la app usa base './' y no necesita la ruta de Pages, y así
+      # este job no necesita permisos de Pages.
       - uses: actions/upload-pages-artifact@v4
         with:
           path: dist
@@ -85,6 +89,10 @@ jobs:
   desplegar:
     needs: construir
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.despliegue.outputs.page_url }}

@@ -568,7 +568,7 @@ function Compra({ estado, precios: ep, ir }: { estado: Estado; precios: EstadoPr
               {f.masBarata && !unico && <span className="chip acento pg-chip-barato"><Icono nombre="check" tam={14} grosor={2.6} /> Más barato</span>}
             </>
           ),
-          nota: `Tiene ${f.encontrados} de ${f.productos} productos${f.encontrados && modo === 'comun' && comun < productos ? ` · todo lo que tiene: ${euros(f.totalLista)}` : ''}`,
+          nota: `Tiene ${f.encontrados} de ${f.productos} productos${f.encontrados && modo === 'comun' && comun < productos ? ` (${euros(f.totalLista).replace(' €', '\u00a0€')} en total)` : ''}`,
         }))} />
     </TarjetaGrafica>
   );
