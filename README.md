@@ -1,0 +1,77 @@
+# Entreno y compra
+
+App web personal, instalable en el iPhone, que junta en un solo sitio el **entrenamiento**, el **plan de comidas** y la **lista de la compra con precios reales** de supermercados españoles. Funciona sin conexión una vez abierta por primera vez.
+
+## Secciones
+
+- **Hoy**: resumen del día; el entreno que toca, las comidas previstas y tus objetivos de calorías y proteína.
+- **Entreno**: rutinas y registro de series, repeticiones y pesos.
+- **Progreso**: evolución del peso corporal y de las marcas en cada ejercicio.
+- **Comidas**: plan de comidas semanal ajustado a tus calorías y proteína.
+- **Compra**: lista de la compra generada a partir del plan, con el precio de cada producto en Mercadona, Dia, Carrefour y Lidl para elegir dónde sale más barato.
+- **Menú / Perfil**: tus datos (edad, peso, actividad, objetivo), ajustes y copia de seguridad.
+
+## Instalarla en el iPhone
+
+1. Abre la dirección de la app en **Safari** (por ejemplo `https://mikelloggs-calo.github.io/App/`).
+2. Pulsa el botón **Compartir** (el cuadrado con la flecha hacia arriba).
+3. Elige **Añadir a pantalla de inicio** y confirma.
+
+Se abrirá a pantalla completa, como una app más, y funcionará sin conexión (con los últimos precios que haya descargado).
+
+## De dónde salen los datos
+
+### Precios
+
+- Los precios vienen de [EasyCompra-datos](https://github.com/elopositor/EasyCompra-datos), que publica cada día el catálogo online de **Mercadona, Dia, Carrefour y Lidl** leído de sus webs.
+- Se usan solo para **uso personal y no comercial**. Pueden estar **desfasados o tener errores** (precios de otra zona, ofertas que ya han acabado, tamaños mal leídos…): compruébalos en la tienda antes de decidir.
+- Alternativa: OpenCesta, que además guarda el histórico de precios.
+
+### Nutrición
+
+- Valores genéricos de **tablas de composición de alimentos** y de [Open Food Facts](https://world.openfoodfacts.org) (base de datos con licencia [ODbL](https://opendatacommons.org/licenses/odbl/1-0/)).
+- Las calorías se calculan con la ecuación de **Mifflin-St Jeor** y la proteína diaria sigue la postura de la **ISSN (2017)**.
+- Es una herramienta orientativa: **no sustituye el consejo de un profesional** (médico, dietista-nutricionista o entrenador).
+
+## Privacidad
+
+Todo lo que introduces (perfil, entrenos, pesos, comidas, lista de la compra) se guarda **solo en el propio iPhone**, en el almacenamiento del navegador. No hay servidor ni cuentas, y nada de eso está en este repositorio.
+
+Haz de vez en cuando una **copia de seguridad desde el Menú**: si borras los datos de Safari o la app de la pantalla de inicio, se pierden.
+
+## Cómo se actualizan los precios
+
+Un workflow de GitHub Actions (`.github/workflows/desplegar.yml`) se ejecuta **cada día a las 06:47 UTC**, después de que EasyCompra-datos se actualice (06:00 UTC), y también en cada `push` a `main` o a mano:
+
+1. Instala dependencias y pasa las pruebas.
+2. Descarga los precios del día (`npm run precios` genera `public/data/precios.json`). Si falla, reintenta; si sigue fallando, el job falla con un mensaje claro y **no se publica nada**: la versión ya desplegada sigue funcionando con los precios anteriores.
+3. Construye la app y la publica en GitHub Pages.
+
+En el iPhone, la app pide primero a la red la página y los precios (y guarda una copia); sin conexión usa la última copia guardada.
+
+## Desarrollo
+
+Necesitas Node 22.18 o superior.
+
+```sh
+npm install        # dependencias
+npm run precios    # descarga los precios del día a public/data/precios.json
+npm run dev        # servidor de desarrollo
+npm test           # pruebas (Vitest)
+npm run build      # comprobación de tipos y build de producción en dist/
+npm run preview    # sirve dist/ para probar la PWA (el service worker solo se activa en producción)
+npm run iconos     # regenera los iconos de public/icons/ (necesita Playwright)
+```
+
+El service worker está en `public/sw.js`. Si cambias algo que deba forzar que todos los dispositivos descarguen todo de nuevo, sube la constante `VERSION` de ese archivo.
+
+## Despliegue en GitHub Pages
+
+1. En el repositorio de GitHub, ve a **Settings → Pages**.
+2. En **Build and deployment → Source**, elige **GitHub Actions**.
+3. Lanza el workflow **Desplegar** desde la pestaña **Actions** (o haz un `push` a `main`). La app quedará en `https://mikelloggs-calo.github.io/App/`.
+
+> **Atención:** este repositorio es **privado**, y GitHub Pages en repositorios privados **requiere un plan de pago** (GitHub Pro o superior). Alternativas:
+>
+> - **Hacer el repositorio público.** Tus datos personales no están en el repositorio (se guardan en el iPhone), así que no se expone nada privado.
+> - **Desplegar `dist/` en otro servicio** gratuito, como [Cloudflare Pages](https://pages.cloudflare.com) o [Netlify](https://www.netlify.com), con el comando de build `npm run precios && npm run build` y la carpeta de salida `dist`. Para tener los precios del día, programa allí una reconstrucción diaria (por ejemplo, con un *deploy hook* llamado desde un workflow programado).

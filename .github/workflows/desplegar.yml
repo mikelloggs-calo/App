@@ -1,0 +1,85 @@
+# Construye la app con los precios del día y la publica en GitHub Pages.
+name: Desplegar
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    # Cada día a las 06:47 UTC, después de que EasyCompra-datos se actualice (06:00 UTC).
+    - cron: '47 6 * * *'
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Un solo despliegue a la vez; no se cancela uno que ya esté en marcha.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  construir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22.x
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Pruebas
+        run: npm test
+
+      - name: Descargar los precios del día
+        shell: bash
+        run: |
+          for intento in 1 2 3; do
+            if npm run precios; then
+              exit 0
+            fi
+            if [ "$intento" -lt 3 ]; then
+              echo "::warning::Fallo al descargar los precios (intento $intento de 3). Reintentando en $((intento * 60)) s..."
+              sleep $((intento * 60))
+            fi
+          done
+          echo "::error title=Sin precios::No se pudieron descargar los precios de EasyCompra-datos tras 3 intentos. No se publica nada: la versión ya desplegada sigue funcionando con los precios anteriores. Vuelve a lanzar el workflow más tarde (Actions → Desplegar → Run workflow)."
+          exit 1
+
+      - name: Comprobar los precios generados
+        shell: bash
+        run: |
+          node -e "
+            const p = JSON.parse(require('fs').readFileSync('public/data/precios.json', 'utf8'));
+            const n = Object.keys(p.ingredientes || {}).length;
+            if (!Array.isArray(p.cadenas) || !p.cadenas.length || !n) {
+              console.error('::error title=Precios vacíos::precios.json no tiene cadenas o ingredientes; no se publica.');
+              process.exit(1);
+            }
+            console.log('Precios OK: ' + p.cadenas.map(c => c.nombre + ' (' + c.productos + ')').join(', ') + '; ' + n + ' ingredientes; fuente actualizada ' + p.fuente.actualizado);
+          "
+
+      - name: Construir
+        run: npm run build
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+
+  desplegar:
+    needs: construir
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.despliegue.outputs.page_url }}
+    steps:
+      - id: despliegue
+        uses: actions/deploy-pages@v4
