@@ -20,6 +20,10 @@ export interface Perfil {
   objetivo: Objetivo;
   estilo: Estilo;
   comidasDia: 3 | 4;
+  /** Opcional: cómo quieres que te llame la app. */
+  nombre?: string;
+  /** Opcional: peso al que quieres llegar (kg). */
+  pesoObjetivoKg?: number;
 }
 
 export const PERFIL_INICIAL: Perfil = {
@@ -132,4 +136,44 @@ export function calcularObjetivos(p: Perfil): Objetivos {
     cambioSemanal,
     limitado,
   };
+}
+
+/** Límites razonables de los datos del perfil (validación del formulario). */
+export const LIMITES_PERFIL = {
+  edad: { min: 14, max: 90 },
+  alturaCm: { min: 120, max: 230 },
+  pesoKg: { min: 35, max: 250 },
+} as const;
+
+/** Porcentaje de las calorías que aporta cada macronutriente (suman ~100). */
+export function repartoPct(o: Pick<Objetivos, 'proteina' | 'hidratos' | 'grasa'>): { proteina: number; hidratos: number; grasa: number } {
+  const p = o.proteina * 4;
+  const h = o.hidratos * 4;
+  const g = o.grasa * 9;
+  const total = p + h + g;
+  if (total <= 0) return { proteina: 0, hidratos: 0, grasa: 0 };
+  return {
+    proteina: Math.round((p / total) * 100),
+    hidratos: Math.round((h / total) * 100),
+    grasa: Math.round((g / total) * 100),
+  };
+}
+
+export type ProgresoPeso =
+  | { tipo: 'alcanzado' }
+  | { tipo: 'semanas'; semanas: number }
+  | { tipo: 'sentido_contrario' }
+  | { tipo: 'sin_cambio' };
+
+/**
+ * Estimación orientativa del tiempo hasta el peso objetivo con el cambio semanal previsto.
+ * Devuelve null si no hay peso objetivo.
+ */
+export function progresoHaciaPeso(pesoKg: number, pesoObjetivoKg: number | undefined, cambioSemanal: number): ProgresoPeso | null {
+  if (pesoObjetivoKg == null || !Number.isFinite(pesoObjetivoKg)) return null;
+  const diferencia = pesoObjetivoKg - pesoKg;
+  if (Math.abs(diferencia) < 0.5) return { tipo: 'alcanzado' };
+  if (Math.abs(cambioSemanal) < 0.05) return { tipo: 'sin_cambio' };
+  if (Math.sign(diferencia) !== Math.sign(cambioSemanal)) return { tipo: 'sentido_contrario' };
+  return { tipo: 'semanas', semanas: Math.ceil(diferencia / cambioSemanal) };
 }

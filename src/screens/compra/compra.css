@@ -1,0 +1,65 @@
+/* Pestaña Compra. Prefijo cp- para no chocar con otras pantallas. */
+.cp-sin-margen { margin: 0; }
+.cp-seccion { display: flex; flex-direction: column; gap: 8px; }
+.cp-lista { list-style: none; margin: 0; padding-top: 4px; padding-bottom: 4px; gap: 0; }
+.cp-lista > li { padding: 4px 0; }
+
+/* Línea de un ingrediente */
+.cp-linea { display: flex; flex-direction: column; gap: 4px; padding-bottom: 10px !important; }
+.cp-fila { display: flex; align-items: center; gap: 10px; }
+.cp-check { flex: 1; min-width: 0; }
+.cp-texto { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cp-texto .nombre-articulo { font-weight: 600; }
+.cp-coste { flex: none; font-size: 16px; }
+.cp-borrar { flex: none; color: var(--suave); }
+
+.cp-producto {
+  display: flex; align-items: center; gap: 10px; min-height: 48px;
+  margin-left: 38px; width: calc(100% - 38px);
+  border: 1px solid var(--linea); border-radius: 12px; background: var(--fondo);
+  padding: 8px 10px; text-align: left;
+}
+.cp-producto .cp-texto { flex: 1; }
+.cp-producto-nombre { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.cp-producto[aria-expanded='true'] { border-color: var(--acento); }
+.cp-foto { flex: none; border-radius: 8px; object-fit: contain; background: #fff; }
+.cp-flecha { flex: none; color: var(--suave); transition: transform 0.2s ease; }
+.cp-flecha[data-abierta='true'] { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .cp-flecha { transition: none; } }
+
+.cp-panel { margin-left: 38px; display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
+.cp-opciones { display: flex; flex-direction: column; gap: 8px; }
+.cp-opciones .opcion { min-height: 44px; }
+
+.cp-falta {
+  margin-left: 38px; border-left: 3px solid #d9a441; background: #fff7e6; color: #5c4200;
+  border-radius: 0 10px 10px 0; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px;
+}
+.cp-falta .suave { color: #5c4200; }
+.cp-falta .enlace { align-self: flex-start; }
+
+/* Comparativa */
+.cp-cadenas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.cp-cadena {
+  width: 100%; min-height: 48px; text-align: left; display: flex; flex-direction: column; gap: 2px;
+  border: 1px solid var(--linea); border-radius: 14px; background: #fff; padding: 10px 12px;
+}
+.cp-cadena[aria-pressed='true'] { border-color: var(--acento); box-shadow: inset 0 0 0 1px var(--acento); }
+.cp-cadena-fila { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; }
+.cp-faltan { line-height: 1.35; }
+.cp-chip { margin-left: 6px; padding: 1px 8px; font-size: 12px; }
+.cp-optima { display: flex; flex-direction: column; gap: 6px; }
+.cp-reparto { list-style: none; margin: 2px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+
+/* Artículos a mano */
+.cp-anadir { display: flex; gap: 8px; }
+.cp-anadir .entrada { flex: 1; min-width: 0; }
+.cp-anadir .boton { flex: none; padding: 0 14px; }
+
+/* Confirmaciones */
+.cp-confirmar { border: 1px solid #f0c6c1; background: #fdf1f0; border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.cp-confirmar p { margin: 0; font-size: 15px; line-height: 1.4; }
+.cp-peligro { background: var(--peligro); }
+
+.cp-fuente { margin: 0 4px; line-height: 1.5; }
+.cp-fuente a { color: var(--acento); font-weight: 600; }

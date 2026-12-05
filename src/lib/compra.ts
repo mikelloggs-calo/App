@@ -68,6 +68,18 @@ export function lineaCompra(precios: Precios | null, cadena: string, id: string,
   return { id, nombre: ing?.nombre ?? id, seccion: ing?.seccion ?? 'Otros', gramos, producto, envases, coste };
 }
 
+/**
+ * Clave de `estado.elecciones` para el producto elegido de un ingrediente en una cadena.
+ * La elección es por cadena porque cada una tiene su propia lista de opciones.
+ */
+export const claveEleccion = (cadena: string, id: string) => `${cadena}/${id}`;
+
+/** Índice del producto elegido (si no hay, el primero: el más barato por kg). */
+export function eleccionDe(elecciones: Record<string, number>, cadena: string, id: string): number | undefined {
+  // `elecciones[id]` sin cadena: formato antiguo, se respeta por compatibilidad.
+  return elecciones[claveEleccion(cadena, id)] ?? elecciones[id];
+}
+
 export function listaCompra(
   precios: Precios | null,
   cadena: string,
@@ -78,7 +90,24 @@ export function listaCompra(
   return Object.entries(necesidades)
     .filter(([, g]) => g > 0)
     .sort(([a], [b]) => orden.indexOf(a) - orden.indexOf(b))
-    .map(([id, g]) => lineaCompra(precios, cadena, id, g, elecciones[id]));
+    .map(([id, g]) => lineaCompra(precios, cadena, id, g, eleccionDe(elecciones, cadena, id)));
+}
+
+/** Dónde sale más barato un ingrediente (con la opción más barata de cada cadena). */
+export function masBarato(
+  precios: Precios,
+  id: string,
+  gramos: number,
+  excluir?: string,
+): { cadena: string; nombre: string; linea: LineaCompra } | null {
+  let mejor: { cadena: string; nombre: string; linea: LineaCompra } | null = null;
+  for (const c of precios.cadenas) {
+    if (c.id === excluir) continue;
+    const linea = lineaCompra(precios, c.id, id, gramos);
+    if (linea.coste != null && (!mejor || linea.coste < (mejor.linea.coste ?? Infinity)))
+      mejor = { cadena: c.id, nombre: c.nombre, linea };
+  }
+  return mejor;
 }
 
 export interface ResumenCadena {

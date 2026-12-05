@@ -10,6 +10,9 @@ export type Musculo =
   | 'Gemelo'
   | 'Core';
 
+/** Orden en que se muestran los grupos musculares (biblioteca de ejercicios). */
+export const MUSCULOS: Musculo[] = ['Pecho', 'Espalda', 'Hombro', 'Bíceps', 'Tríceps', 'Cuádriceps', 'Femoral', 'Glúteo', 'Gemelo', 'Core'];
+
 export interface Ejercicio {
   id: string;
   nombre: string;

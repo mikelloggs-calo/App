@@ -1,0 +1,101 @@
+/* Estilos propios de Menú, Perfil y Copia de seguridad. */
+
+/* ---- Cabecera de página ---- */
+.menu-cabecera { display: flex; flex-direction: column; align-items: flex-start; }
+.menu-atras { margin-left: -10px; padding: 0 10px 0 4px; font-size: 16px; }
+
+/* ---- Tarjeta resumen ---- */
+.menu-resumen { border: 0; text-align: left; width: 100%; font: inherit; color: #fff; }
+.menu-resumen-texto { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.menu-dato { display: flex; flex-direction: column; gap: 2px; background: rgba(255, 255, 255, 0.14); border-radius: 14px; padding: 12px; }
+
+/* ---- Lista de secciones ---- */
+.menu-lista { padding: 4px 16px; gap: 0; }
+.menu-lista ul { list-style: none; margin: 0; padding: 0; }
+.menu-fila {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px;
+  padding: 10px 0; border: 0; background: none; text-align: left; color: var(--tinta);
+}
+.menu-fila > svg, .menu-giro { flex: none; color: var(--suave); }
+.menu-fila-estatica { min-height: 56px; padding-bottom: 6px; }
+.menu-icono {
+  flex: none; width: 40px; height: 40px; border-radius: 12px; background: var(--acento-tinte); color: var(--acento);
+  display: flex; align-items: center; justify-content: center;
+}
+.menu-fila-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.menu-fila-texto b { font-size: 16px; }
+.menu-fila-texto span { font-size: 13px; color: var(--suave); }
+
+.menu-cadenas { padding: 0 0 12px 52px; gap: 8px; }
+.menu-cadena {
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px;
+  min-height: 52px; padding: 6px 12px; border: 1px solid var(--linea); border-radius: 14px; background: #fff; text-align: left;
+}
+.menu-cadena b { font-size: 15px; }
+.menu-cadena span { font-size: 12px; color: var(--suave); }
+.menu-cadena[aria-pressed='true'] { border-color: var(--acento); box-shadow: inset 0 0 0 1px var(--acento); background: var(--acento-tinte); }
+.menu-cadena[aria-pressed='true'] b { color: var(--acento); }
+.menu-nota { margin: -4px 0 12px 52px; }
+
+.menu-desplegable summary { cursor: pointer; list-style: none; }
+.menu-desplegable summary::-webkit-details-marker { display: none; }
+.menu-giro { display: inline-flex; transition: transform 0.2s ease; }
+.menu-desplegable[open] .menu-giro { transform: rotate(180deg); }
+.menu-fuentes { display: flex; flex-direction: column; gap: 10px; padding: 0 0 14px; font-size: 14px; line-height: 1.5; }
+.menu-fuentes p { margin: 0; }
+.menu-fuentes a { color: var(--acento); font-weight: 600; }
+
+/* ---- Formulario de perfil ---- */
+.perfil-form { display: flex; flex-direction: column; gap: 14px; }
+.perfil-form fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.perfil-form legend { padding: 0; margin-bottom: 8px; font-size: 14px; color: var(--suave); }
+.perfil-opciones { display: flex; flex-direction: column; gap: 8px; }
+.perfil-opciones .opcion { min-height: 56px; }
+.perfil-marca {
+  flex: none; width: 22px; height: 22px; margin-top: 1px; border-radius: 999px; border: 2px solid #b7b6ae;
+  display: flex; align-items: center; justify-content: center; background: #fff;
+}
+.opcion[aria-pressed='true'] .perfil-marca { border-color: var(--acento); background: var(--acento); color: #fff; }
+.perfil-texto-opcion { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.perfil-form .opcion span.perfil-texto-opcion { color: var(--tinta); font-size: 15px; }
+.perfil-campo-unidad { position: relative; }
+.perfil-campo-unidad .entrada { padding-right: 48px; }
+.perfil-unidad { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); color: var(--suave); font-size: 15px; pointer-events: none; }
+.perfil-form .entrada[aria-invalid='true'] { border-color: var(--peligro); box-shadow: inset 0 0 0 1px var(--peligro); }
+.perfil-error { margin: 0; color: var(--peligro); font-size: 13px; font-weight: 600; }
+.perfil-ayuda { margin: 0; font-size: 13px; color: var(--suave); line-height: 1.4; }
+.perfil-campo { display: flex; flex-direction: column; gap: 6px; }
+.perfil-campo > label { font-size: 14px; color: var(--suave); }
+
+/* ---- Resultados en vivo ---- */
+.perfil-resultados .caja { display: flex; flex-direction: column; gap: 2px; }
+.perfil-resultados .caja .num { font-size: 20px; font-weight: 700; }
+.perfil-macros { display: flex; flex-direction: column; gap: 10px; }
+.perfil-macro { display: grid; grid-template-columns: 82px 1fr auto; gap: 10px; align-items: center; font-size: 14px; }
+.perfil-macro b { font-variant-numeric: tabular-nums; }
+.perfil-macro .barra { height: 10px; }
+.perfil-detalles summary { min-height: 44px; display: flex; align-items: center; gap: 6px; color: var(--acento); font-weight: 600; font-size: 14px; cursor: pointer; list-style: none; }
+.perfil-detalles summary::-webkit-details-marker { display: none; }
+.perfil-detalles[open] .menu-giro { transform: rotate(180deg); }
+.perfil-detalles ul { margin: 0; padding-left: 18px; font-size: 14px; line-height: 1.5; color: var(--suave); display: flex; flex-direction: column; gap: 6px; }
+
+.perfil-guardar {
+  position: sticky; bottom: -24px; margin: 0 -20px -24px; padding: 12px 20px 24px;
+  background: linear-gradient(to bottom, rgba(243, 242, 238, 0), var(--fondo) 30%);
+  display: flex; flex-direction: column; gap: 8px;
+}
+
+/* ---- Panel de confirmación ---- */
+.menu-confirmar { border: 2px solid var(--acento); }
+.menu-confirmar.peligro { border-color: var(--peligro); }
+.menu-confirmar p { margin: 0; line-height: 1.45; }
+.menu-acciones { display: flex; flex-direction: column; gap: 8px; }
+.boton.rojo { background: var(--peligro); color: #fff; }
+.menu-estado { margin: 0; font-size: 14px; line-height: 1.45; border-radius: 14px; padding: 12px 14px; }
+.menu-estado.ok { background: #e7f5ec; color: #14532d; }
+.menu-estado.error { background: #fdecea; color: #7f1d16; }
+.menu-archivo { position: relative; }
+.menu-archivo input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
+.menu-archivo:focus-within { outline: 3px solid var(--acento); outline-offset: 2px; }
+.menu-parrafo { margin: 0; line-height: 1.5; }
+.perfil-etiqueta { font-size: 14px; color: var(--suave); }

@@ -1,6 +1,208 @@
+import { useEffect, useRef, useState } from 'react';
+import { Cabecera, Icono } from '../../components/comunes.tsx';
+import { EJERCICIOS_POR_ID, type Rutina } from '../../data/ejercicios.ts';
+import { ajustarObjetivo, borrarRutina, LIMITES, moverEjercicio, nuevaRutina } from '../../lib/entreno.ts';
+import { DIAS } from '../../lib/estado.ts';
 import type { PropsPantalla } from '../tipos.ts';
+import { useConfirmar } from './Confirmar.tsx';
+import { SelectorEjercicio } from './SelectorEjercicio.tsx';
+import './entreno.css';
 
-// Pendiente: lo implementa el agente encargado de esta pantalla.
-export default function RutinasPantalla(_props: PropsPantalla) {
-  return <p className="vacio">En construcción</p>;
+export default function RutinasPantalla({ estado, actualizar, volver }: PropsPantalla) {
+  const [abierta, setAbierta] = useState<string | null>(null);
+  const [recienCreada, setRecienCreada] = useState<string | null>(null);
+  const [dialogo, preguntar] = useConfirmar();
+
+  const cambiarRutina = (id: string, f: (r: Rutina) => Rutina) =>
+    actualizar((e) => ({ rutinas: e.rutinas.map((r) => (r.id === id ? f(r) : r)) }));
+
+  const crear = () => {
+    const r = nuevaRutina(estado.rutinas);
+    actualizar((e) => ({ rutinas: [...e.rutinas, r] }));
+    setAbierta(r.id);
+    setRecienCreada(r.id);
+  };
+
+  const borrar = (r: Rutina) => {
+    const dias = estado.semana.flatMap((id, i) => (id === r.id ? [DIAS[i].toLowerCase()] : []));
+    preguntar({
+      titulo: `¿Borrar «${r.nombre}»?`,
+      texto: dias.length
+        ? `La usas el ${dias.join(', el ')}: esos días pasarán a descanso. Tu historial no se borra.`
+        : 'Tu historial de entrenos no se borra.',
+      si: 'Borrar rutina', peligro: true,
+      accion: () => {
+        actualizar((e) => borrarRutina(e.rutinas, e.semana, r.id));
+        setAbierta(null);
+      },
+    });
+  };
+
+  return (
+    <>
+      <button type="button" className="enlace atras" onClick={volver}>
+        <Icono nombre="atras" tam={20} /> Entreno
+      </button>
+      <Cabecera titulo="Rutinas y semana" />
+
+      <h2 className="etiqueta">Semana de entreno</h2>
+      <section className="tarjeta semana" aria-label="Rutina de cada día">
+        <ul className="lista lista-limpia">
+          {DIAS.map((dia, i) => {
+            const id = `dia-${i}`;
+            const valor = estado.semana[i] ?? '';
+            const existe = estado.rutinas.some((r) => r.id === valor);
+            return (
+              <li key={dia} className="fila dia-semana">
+                <label htmlFor={id}>{dia}</label>
+                <select id={id} className={`entrada${existe ? '' : ' descanso-opcion'}`} value={existe ? valor : ''}
+                  onChange={(e) => {
+                    const v = e.currentTarget.value || null;
+                    actualizar((st) => ({ semana: Array.from({ length: 7 }, (_, k) => (k === i ? v : st.semana[k] ?? null)) }));
+                  }}>
+                  <option value="">Descanso</option>
+                  {estado.rutinas.map((r) => <option key={r.id} value={r.id}>{r.nombre}</option>)}
+                </select>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
+      <div className="fila">
+        <h2 className="etiqueta">Rutinas</h2>
+        <button type="button" className="enlace" onClick={crear}><Icono nombre="mas" tam={18} /> Nueva rutina</button>
+      </div>
+      {estado.rutinas.length === 0 && <p className="vacio tarjeta">No tienes rutinas. Crea la primera con «Nueva rutina».</p>}
+      {estado.rutinas.map((r) => (
+        <EditorRutina key={r.id} rutina={r} abierta={abierta === r.id} enfocarNombre={recienCreada === r.id}
+          onAbrir={() => { setAbierta(abierta === r.id ? null : r.id); setRecienCreada(null); }}
+          onCambiar={(f) => cambiarRutina(r.id, f)} onBorrar={() => borrar(r)} />
+      ))}
+      {dialogo}
+    </>
+  );
+}
+
+function EditorRutina({ rutina, abierta, enfocarNombre, onAbrir, onCambiar, onBorrar }: {
+  rutina: Rutina;
+  abierta: boolean;
+  enfocarNombre: boolean;
+  onAbrir: () => void;
+  onCambiar: (f: (r: Rutina) => Rutina) => void;
+  onBorrar: () => void;
+}) {
+  const [eligiendo, setEligiendo] = useState(false);
+  const nombreRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (abierta && enfocarNombre) {
+      nombreRef.current?.focus();
+      nombreRef.current?.select();
+      nombreRef.current?.scrollIntoView({ block: 'center' });
+    }
+  }, [abierta, enfocarNombre]);
+  const idPanel = `rutina-${rutina.id}`;
+  const series = rutina.ejercicios.reduce((a, x) => a + x.series, 0);
+
+  return (
+    <section className="tarjeta editor-rutina" aria-label={rutina.nombre || 'Rutina sin nombre'}>
+      <button type="button" className="sesion-boton" aria-expanded={abierta} aria-controls={idPanel} onClick={onAbrir}>
+        <span className="sesion-texto">
+          <b>{rutina.nombre || 'Sin nombre'}</b>
+          <small className="suave">
+            {rutina.ejercicios.length} {rutina.ejercicios.length === 1 ? 'ejercicio' : 'ejercicios'} · {series} series
+          </small>
+        </span>
+        <span className="fila-inicio suave pequeno">
+          {abierta ? 'Cerrar' : 'Editar'}
+          <span className={`chevron${abierta ? ' abierto' : ''}`} aria-hidden="true"><Icono nombre="atras" tam={20} /></span>
+        </span>
+      </button>
+
+      {abierta && (
+        <div id={idPanel} className="panel-rutina">
+          <label className="campo">
+            Nombre
+            <input ref={nombreRef} type="text" value={rutina.nombre} maxLength={40} autoComplete="off"
+              onChange={(e) => { const nombre = e.currentTarget.value; onCambiar((r) => ({ ...r, nombre })); }}
+              onBlur={(e) => { if (!e.currentTarget.value.trim()) onCambiar((r) => ({ ...r, nombre: 'Rutina' })); }} />
+          </label>
+
+          {rutina.ejercicios.length === 0 && <p className="vacio">Esta rutina aún no tiene ejercicios.</p>}
+          <ol className="lista lista-limpia ejercicios-rutina">
+            {rutina.ejercicios.map((x, i) => {
+              const info = EJERCICIOS_POR_ID[x.id];
+              const nombre = info?.nombre ?? x.id;
+              return (
+                <li key={x.id} className="ejercicio-rutina">
+                  <div className="fila">
+                    <div style={{ minWidth: 0 }}>
+                      <b className="nombre-ejercicio">{nombre}</b>
+                      <small className="suave">{info?.musculo}</small>
+                    </div>
+                    <div className="fila-inicio acciones-ejercicio">
+                      <button type="button" className="icono-boton" aria-label={`Subir ${nombre}`} disabled={i === 0}
+                        onClick={() => onCambiar((r) => moverEjercicio(r, i, -1))}>
+                        <span className="girar-arriba" aria-hidden="true"><Icono nombre="atras" tam={20} /></span>
+                      </button>
+                      <button type="button" className="icono-boton" aria-label={`Bajar ${nombre}`}
+                        disabled={i === rutina.ejercicios.length - 1}
+                        onClick={() => onCambiar((r) => moverEjercicio(r, i, 1))}>
+                        <span className="girar-abajo" aria-hidden="true"><Icono nombre="atras" tam={20} /></span>
+                      </button>
+                      <button type="button" className="icono-boton peligro-icono" aria-label={`Quitar ${nombre}`}
+                        onClick={() => onCambiar((r) => ({ ...r, ejercicios: r.ejercicios.filter((_, k) => k !== i) }))}>
+                        <Icono nombre="papelera" tam={20} />
+                      </button>
+                    </div>
+                  </div>
+                  <div className="rejilla-2">
+                    <Contador etiqueta="Series" nombre={nombre} valor={x.series} limites={LIMITES.series}
+                      onCambio={(d) => onCambiar((r) => ajustarObjetivo(r, i, 'series', d))} />
+                    <Contador etiqueta="Repeticiones" nombre={nombre} valor={x.reps} limites={LIMITES.reps}
+                      onCambio={(d) => onCambiar((r) => ajustarObjetivo(r, i, 'reps', d))} />
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+
+          <button type="button" className="boton borde bloque" onClick={() => setEligiendo(true)}>
+            <Icono nombre="mas" tam={20} /> Añadir ejercicio
+          </button>
+          <button type="button" className="boton peligro bloque" onClick={onBorrar}>
+            <Icono nombre="papelera" tam={18} /> Borrar rutina
+          </button>
+        </div>
+      )}
+
+      {eligiendo && (
+        <SelectorEjercicio titulo={`Añadir a ${rutina.nombre}`} yaAnadidos={rutina.ejercicios.map((x) => x.id)}
+          onCerrar={() => setEligiendo(false)}
+          onElegir={(id) => {
+            onCambiar((r) => ({ ...r, ejercicios: [...r.ejercicios, { id, series: 3, reps: 10 }] }));
+            setEligiendo(false);
+          }} />
+      )}
+    </section>
+  );
+}
+
+function Contador({ etiqueta, nombre, valor, limites: [min, max], onCambio }: {
+  etiqueta: string;
+  nombre: string;
+  valor: number;
+  limites: readonly [number, number];
+  onCambio: (delta: number) => void;
+}) {
+  return (
+    <div className="contador" role="group" aria-label={`${etiqueta} de ${nombre}`}>
+      <small className="suave">{etiqueta}</small>
+      <div className="fila contador-controles">
+        <button type="button" aria-label={`Menos ${etiqueta.toLowerCase()}`} disabled={valor <= min} onClick={() => onCambio(-1)}>−</button>
+        <output className="num" aria-live="polite">{valor}</output>
+        <button type="button" aria-label={`Más ${etiqueta.toLowerCase()}`} disabled={valor >= max} onClick={() => onCambio(1)}>+</button>
+      </div>
+    </div>
+  );
 }

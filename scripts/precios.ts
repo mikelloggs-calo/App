@@ -11,7 +11,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { EXCLUIR_SIEMPRE, INGREDIENTES, type Ingrediente } from '../src/data/ingredientes.ts';
-import { gramosEnvase, norm, precioPorKg, type ProductoCrudo } from '../src/lib/precio.ts';
+import { gramosEnvase, norm, precioPorKg, precioPorKgDetalle, type ProductoCrudo } from '../src/lib/precio.ts';
 
 const BASE = 'https://raw.githubusercontent.com/elopositor/EasyCompra-datos/main/';
 const CADENAS: Record<string, string> = {
@@ -53,13 +53,15 @@ export function candidatos(productos: ProductoCrudo[], ing: Ingrediente): Opcion
   const buscar = new RegExp(ing.buscar);
   const excluir = ing.excluir ? new RegExp(ing.excluir) : null;
   const siempre = new RegExp(EXCLUIR_SIEMPRE);
-  const lista: OpcionProducto[] = [];
+  const lista: (OpcionProducto & { fiable: boolean })[] = [];
   for (const p of productos) {
     const n = norm(p.name);
     if (!buscar.test(n) || siempre.test(n) || (excluir && excluir.test(n))) continue;
-    const eurKg = precioPorKg(p, ing);
-    if (eurKg == null || !isFinite(eurKg)) continue;
+    const det = precioPorKgDetalle(p, ing);
+    if (!det || !isFinite(det.eurKg)) continue;
+    const eurKg = det.eurKg;
     lista.push({
+      fiable: det.origen !== 'nombre',
       nombre: p.name.trim(),
       marca: p.brand ?? null,
       precio: p.unit_price as number,
@@ -69,12 +71,15 @@ export function candidatos(productos: ProductoCrudo[], ing: Ingrediente): Opcion
       foto: p.photo_url ?? null,
     });
   }
-  if (!lista.length) return lista;
-  // Quita precios por kg absurdamente bajos (suelen ser tamaños mal leídos).
+  if (!lista.length) return [];
+  // Quita precios por kg absurdamente bajos cuando salen de leer el tamaño en el nombre
+  // (suelen ser tamaños mal leídos). El precio de referencia de la tienda no se toca:
+  // una bolsa de zanahorias a 1,20 €/kg es real aunque las ralladas cuesten 6 €/kg.
   const orden = lista.map((o) => o.eurKg).sort((a, b) => a - b);
   const mediana = orden[Math.floor(orden.length / 2)];
   return lista
-    .filter((o) => o.eurKg >= mediana * 0.3)
+    .filter((o) => o.fiable || o.eurKg >= mediana * 0.3)
+    .map(({ fiable: _, ...o }): OpcionProducto => o)
     .sort((a, b) => a.eurKg - b.eurKg || a.precio - b.precio)
     // Sin duplicados con el mismo nombre y precio.
     .filter((o, i, arr) => arr.findIndex((x) => x.nombre === o.nombre && x.precio === o.precio) === i);

@@ -41,8 +41,9 @@ export function leerTamano(nombre: string): { g?: number; uds?: number } {
   // "6 x 125 g", "pack de 4 x 120 g", "2x80g"
   let m = t.match(/(\d+)\s*x\s*(\d+(?:[.,]\d+)?)\s*(kg|gr|g|l|ml|cl)\b/);
   if (m) return { g: parseInt(m[1], 10) * aG(num(m[2]), m[3]) };
-  // "pack 3 latas de 80 g" (con "de": cada envase pesa eso; "3 ud 600 g" es el total)
-  m = t.match(/(\d+)\s*(?:latas|botes|tarrinas|uds?|unidades|envases|sobres|bolsas)\s*de\s*(\d+(?:[.,]\d+)?)\s*(kg|gr|g|l|ml|cl)\b/);
+  // "pack 3 latas de 80 g", "pack de 6 briks de 200 ml" (con "de": cada envase pesa eso;
+  // "3 ud 600 g" es el total)
+  m = t.match(/(\d+)\s*(?:latas?|botes?|tarrinas?|uds?|unidades|envases?|sobres?|bolsas?|briks?|bricks?|botellas?)\s*de\s*(\d+(?:[.,]\d+)?)\s*(kg|gr|g|l|ml|cl)\b/);
   if (m) return { g: parseInt(m[1], 10) * aG(num(m[2]), m[3]) };
   // "5 kg + 1 kg" (promociones con producto de regalo)
   m = t.match(/(\d+(?:[.,]\d+)?)\s*(kg|gr|g|l|ml|cl)\s*\+\s*(\d+(?:[.,]\d+)?)\s*(kg|gr|g|l|ml|cl)\b/);
@@ -62,40 +63,71 @@ export function leerTamano(nombre: string): { g?: number; uds?: number } {
   return out;
 }
 
+/** Venta a peso sin tamaño en el nombre: el precio que publica la tienda es el del kilo. */
+function esGranel(nombre: string): boolean {
+  return /\bgranel\b/.test(norm(nombre));
+}
+
+export type OrigenPrecio = 'referencia' | 'nombre' | 'granel';
+
 /**
- * Precio por kg (o por litro) de un producto para un ingrediente dado.
- * Devuelve null si no se puede determinar con seguridad.
+ * Precio por kg y de dónde sale: del precio de referencia que publica la tienda (fiable),
+ * del tamaño leído en el nombre (puede fallar) o de la venta a granel.
  */
-export function precioPorKg(p: ProductoCrudo, ing?: Pick<Ingrediente, 'unidad'>): number | null {
+export function precioPorKgDetalle(
+  p: ProductoCrudo,
+  ing?: Pick<Ingrediente, 'unidad'>,
+): { eurKg: number; origen: OrigenPrecio } | null {
   if (p.unit_price == null || !(p.unit_price > 0)) return null;
   const f = norm(p.reference_format ?? '');
   const rp = p.reference_price;
   const gUnidad = ing?.unidad?.g;
 
   if (rp != null && rp > 0) {
-    if (['kg', 'kilo', 'l', 'litro'].includes(f)) return rp;
-    if (['100 g', '100g', '100 ml', '100 ml.', '100ml'].includes(f)) return rp * 10;
-    if (['dz', 'docena'].includes(f) && gUnidad) return rp / ((12 * gUnidad) / 1000);
-    if (['ud', 'unidad', 'u'].includes(f) && gUnidad) return rp / (gUnidad / 1000);
+    if (['kg', 'kilo', 'l', 'litro'].includes(f)) return { eurKg: rp, origen: 'referencia' };
+    if (['100 g', '100g', '100 ml', '100 ml.', '100ml'].includes(f)) return { eurKg: rp * 10, origen: 'referencia' };
+    // Mercadona usa "dz" y "dc"; Dia, "DOCENA".
+    if (['dz', 'dc', 'docena'].includes(f) && gUnidad) return { eurKg: rp / ((12 * gUnidad) / 1000), origen: 'referencia' };
+    if (['ud', 'unidad', 'u'].includes(f) && gUnidad) return { eurKg: rp / (gUnidad / 1000), origen: 'referencia' };
   }
 
   // Sin precio de referencia: lo calculamos con el tamaño que indica el nombre.
   const tam = leerTamano(p.name);
-  if (tam.uds && gUnidad) return p.unit_price / ((tam.uds * gUnidad) / 1000);
-  if (tam.g && tam.g >= 20) return p.unit_price / (tam.g / 1000);
+  if (tam.uds && gUnidad) return { eurKg: p.unit_price / ((tam.uds * gUnidad) / 1000), origen: 'nombre' };
+  if (tam.g && tam.g >= 20) return { eurKg: p.unit_price / (tam.g / 1000), origen: 'nombre' };
+  if (!tam.g && !tam.uds && rp == null && esGranel(p.name)) return { eurKg: p.unit_price, origen: 'granel' };
   return null;
 }
 
-/** Gramos que trae un envase (para saber cuántos hay que comprar). */
+/**
+ * Precio por kg (o por litro) de un producto para un ingrediente dado.
+ * Devuelve null si no se puede determinar con seguridad.
+ */
+export function precioPorKg(p: ProductoCrudo, ing?: Pick<Ingrediente, 'unidad'>): number | null {
+  return precioPorKgDetalle(p, ing)?.eurKg ?? null;
+}
+
+/**
+ * Quita el ruido de céntimos al deducir el envase de precio ÷ precio por kg:
+ * 8995 g → 9000 g, 559,7 g → 560 g, pero 720 g se queda en 720 g.
+ */
+export function redondearEnvase(g: number): number {
+  for (const paso of [100, 50, 25, 10]) {
+    const r = Math.round(g / paso) * paso;
+    if (r > 0 && Math.abs(r - g) / g < 0.002) return r;
+  }
+  return Math.max(5, Math.round(g / 5) * 5);
+}
+
+/** Gramos que trae un envase (para saber cuántos hay que comprar). Null si se vende a peso. */
 export function gramosEnvase(p: ProductoCrudo, ing?: Pick<Ingrediente, 'unidad'>): number | null {
   const tam = leerTamano(p.name);
   if (tam.uds && ing?.unidad) return tam.uds * ing.unidad.g;
   if (tam.g && tam.g >= 20) return tam.g;
-  const kg = precioPorKg(p, ing);
-  if (kg && p.unit_price) {
-    const g = (p.unit_price / kg) * 1000;
-    // Redondeo a 5 g para quitar ruido de céntimos.
-    return Math.round(g / 5) * 5 || null;
-  }
-  return null;
+  const d = precioPorKgDetalle(p, ing);
+  if (!d || d.origen === 'granel' || !p.unit_price) return null;
+  const g = (p.unit_price / d.eurKg) * 1000;
+  // Productos que se cuentan por piezas (huevos): múltiplo exacto de la pieza.
+  if (ing?.unidad) return Math.max(1, Math.round(g / ing.unidad.g)) * ing.unidad.g;
+  return redondearEnvase(g);
 }

@@ -49,8 +49,18 @@ export function recetasPermitidas(momento: Momento, estilo: Estilo): Receta[] {
   });
 }
 
-/** Genera un plan de 7 días rotando las recetas para que haya variedad. */
-export function generarPlan(estilo: Estilo, comidasDia: 3 | 4, semilla = 0): PlanSemana {
+/**
+ * Genera un plan de 7 días.
+ * - Sin `objetivos`: rota las recetas para que haya variedad.
+ * - Con `objetivos`: elige cada día la combinación de recetas que, una vez escalada a tus
+ *   calorías, mejor cuadra con tu proteína, grasa e hidratos, evitando repetir (ver `planOptimizado`).
+ */
+export function generarPlan(estilo: Estilo, comidasDia: 3 | 4, semilla = 0, objetivos?: Objetivos): PlanSemana {
+  if (objetivos) return planOptimizado(estilo, comidasDia, objetivos, semilla);
+  return planRotativo(estilo, comidasDia, semilla);
+}
+
+function planRotativo(estilo: Estilo, comidasDia: 3 | 4, semilla: number): PlanSemana {
   return Array.from({ length: 7 }, (_, dia) => {
     const comidas: Partial<Record<Momento, string>> = {};
     momentosDelDia(comidasDia).forEach((momento, k) => {
@@ -59,6 +69,110 @@ export function generarPlan(estilo: Estilo, comidasDia: 3 | 4, semilla = 0): Pla
     });
     return comidas;
   });
+}
+
+/** Generador pseudoaleatorio con semilla (mulberry32): mismo número, mismo plan. */
+export function aleatorio(semilla: number): () => number {
+  let a = semilla >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Proteína mínima por toma que la ISSN asocia a una buena síntesis muscular (20–40 g cada 3–4 h). */
+export const PROTEINA_MIN_TOMA = 20;
+
+/**
+ * Puntuación de un día (menor = mejor): error de calorías, déficit de proteína (pesa más
+ * que el exceso), desajuste de grasa e hidratos y tomas con menos de 20 g de proteína.
+ */
+export function puntuarDia(comidas: Macros[], objetivo: Objetivos): number {
+  const base = comidas.reduce(sumar, MACROS_CERO);
+  if (base.kcal <= 0) return Infinity;
+  const f = Math.min(FACTOR_MAX, Math.max(FACTOR_MIN, objetivo.kcal / base.kcal));
+  const kcal = base.kcal * f;
+  const prot = base.proteina * f;
+  let s = (2 * Math.abs(kcal - objetivo.kcal)) / objetivo.kcal;
+  const dp = (objetivo.proteina - prot) / Math.max(1, objetivo.proteina);
+  s += dp > 0 ? 3 * dp : 0.5 * Math.max(0, -dp - 0.15);
+  s += Math.abs(base.grasa * f - objetivo.grasa) / Math.max(1, objetivo.grasa);
+  s += (0.5 * Math.abs(base.hidratos * f - objetivo.hidratos)) / Math.max(1, objetivo.hidratos);
+  for (const c of comidas) if (c.proteina * f < PROTEINA_MIN_TOMA) s += 0.08;
+  return s;
+}
+
+/**
+ * Plan "por calorías": para cada día prueba todas las combinaciones de recetas permitidas
+ * y se queda con la que mejor cuadra con tus macros tras escalarla a tus calorías.
+ * Penaliza repetir recetas en la semana (y sobre todo en días seguidos) y añade un poco
+ * de azar con semilla para que "Regenerar semana" dé planes distintos.
+ */
+export function planOptimizado(estilo: Estilo, comidasDia: 3 | 4, objetivo: Objetivos, semilla = 0): PlanSemana {
+  const momentos = momentosDelDia(comidasDia);
+  const opciones = momentos.map((m) => recetasPermitidas(m, estilo).map((r) => ({ id: r.id, macros: macrosReceta(r) })));
+  if (opciones.some((o) => !o.length)) return planRotativo(estilo, comidasDia, semilla);
+  const azar = aleatorio(semilla * 7919 + 17);
+  const usos: Record<string, number> = {};
+  let ayer: string[] = [];
+  const plan: PlanSemana = [];
+  for (let dia = 0; dia < 7; dia++) {
+    const ruido = opciones.map((ops) => ops.map(() => azar() * 0.25));
+    const extra = opciones.map((ops, k) =>
+      ops.map((o, j) => 0.35 * (usos[o.id] ?? 0) + (ayer[k] === o.id ? 0.6 : 0) + ruido[k][j]),
+    );
+    let mejor = Infinity;
+    let eleccion: number[] = momentos.map(() => 0);
+    const actual: number[] = [];
+    const recorrer = (k: number, penal: number) => {
+      if (k === momentos.length) {
+        const s = penal + puntuarDia(actual.map((j, i) => opciones[i][j].macros), objetivo);
+        if (s < mejor) {
+          mejor = s;
+          eleccion = [...actual];
+        }
+        return;
+      }
+      for (let j = 0; j < opciones[k].length; j++) {
+        actual[k] = j;
+        recorrer(k + 1, penal + extra[k][j]);
+      }
+    };
+    recorrer(0, 0);
+    const comidas: Partial<Record<Momento, string>> = {};
+    eleccion.forEach((j, k) => {
+      const id = opciones[k][j].id;
+      comidas[momentos[k]] = id;
+      usos[id] = (usos[id] ?? 0) + 1;
+    });
+    ayer = eleccion.map((j, k) => opciones[k][j].id);
+    plan.push(comidas);
+  }
+  return plan;
+}
+
+/**
+ * Adapta un plan guardado al estilo y número de comidas actuales: rellena las tomas que
+ * faltan y sustituye las recetas que ya no encajan (p. ej. al pasar a vegetariano).
+ * Devuelve null si no hay nada que cambiar.
+ */
+export function ajustarPlan(plan: PlanSemana, estilo: Estilo, comidasDia: 3 | 4): PlanSemana | null {
+  const momentos = momentosDelDia(comidasDia);
+  let cambiado = plan.length !== 7;
+  const nuevo = Array.from({ length: 7 }, (_, dia) => {
+    const comidas = { ...(plan[dia] ?? {}) };
+    momentos.forEach((m, k) => {
+      const opciones = recetasPermitidas(m, estilo);
+      if (!opciones.length || opciones.some((r) => r.id === comidas[m])) return;
+      comidas[m] = opciones[(dia * (k + 1) + k) % opciones.length].id;
+      cambiado = true;
+    });
+    return comidas;
+  });
+  return cambiado ? nuevo : null;
 }
 
 /** Siguiente receta válida para un momento (botón "Cambiar"). */

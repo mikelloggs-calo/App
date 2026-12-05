@@ -1,0 +1,75 @@
+/* Pestaña Hoy */
+.hoy-texto { margin: 0; font-size: 15px; line-height: 1.45; }
+.hoy-ante { margin: 0; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
+.tarjeta.acento .hoy-ante { color: rgba(255, 255, 255, 0.88); }
+.hoy-rutina { font-size: 26px; }
+.hoy-cabeza { align-items: baseline; }
+.hoy-tinta { color: var(--tinta); }
+.hoy-nota { margin: 0; }
+.hoy-botones { display: flex; flex-wrap: wrap; gap: 8px; }
+.hoy-botones .boton { flex: 1 1 auto; }
+
+.hoy-bienvenida { border: 2px solid var(--acento); }
+.hoy-icono {
+  flex: none; width: 36px; height: 36px; border-radius: 12px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--acento-tinte); color: var(--acento);
+}
+.hoy-icono.hecho { background: var(--acento); color: #fff; }
+
+.hoy-ver { margin-right: -4px; }
+.hoy-flecha { display: inline-flex; transform: rotate(180deg); }
+
+/* Ejercicios de la rutina de hoy */
+.hoy-ejercicios { list-style: none; margin: 2px 0 4px; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 15px; }
+.hoy-ejercicios li { display: flex; justify-content: space-between; gap: 12px; }
+.hoy-ejercicios li > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tarjeta.acento .hoy-ejercicios .num, .tarjeta.acento .hoy-ejercicios .suave { color: rgba(255, 255, 255, 0.88); }
+
+/* Semana */
+.hoy-semana { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.hoy-dia { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.hoy-letra { font-size: 12px; font-weight: 600; color: var(--suave); }
+.hoy-marca {
+  width: 38px; height: 38px; border-radius: 999px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums;
+  color: var(--suave); border: 2px solid transparent;
+}
+.hoy-dia.e-planificado .hoy-marca,
+.hoy-dia.e-hoy.con-rutina .hoy-marca { background: #dfe5fb; color: var(--acento); }
+.hoy-dia.e-hecho .hoy-marca { background: var(--acento); color: #fff; }
+.hoy-dia.e-sin-hacer .hoy-marca { border: 2px dashed #9a9ea6; }
+.hoy-dia.e-hoy .hoy-marca { border-color: var(--acento); color: var(--acento); font-weight: 700; }
+.hoy-dia.e-hoy .hoy-letra { color: var(--acento); }
+
+.hoy-leyenda { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.hoy-leyenda span { display: inline-flex; align-items: center; gap: 6px; }
+.hoy-punto { width: 12px; height: 12px; border-radius: 999px; display: inline-block; border: 2px solid transparent; }
+.hoy-punto.e-hecho { background: var(--acento); }
+.hoy-punto.e-planificado { background: #dfe5fb; border-color: #b9c5f3; }
+.hoy-punto.e-sin-hacer { border: 2px dashed #9a9ea6; }
+.hoy-punto.e-descanso { background: var(--linea); }
+
+/* Nutrición */
+.hoy-macro { display: flex; flex-direction: column; gap: 6px; }
+.hoy-valor { font-family: var(--titulo); font-size: 22px; }
+.hoy-comidas { list-style: none; margin: 0; padding: 0; }
+.hoy-comidas li {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'momento kcal' 'plato kcal';
+  column-gap: 12px; align-items: center; padding: 10px 0;
+}
+.hoy-momento { grid-area: momento; font-size: 12px; font-weight: 600; color: var(--suave); text-transform: uppercase; letter-spacing: 0.05em; }
+.hoy-plato { grid-area: plato; font-size: 15px; font-weight: 500; }
+.hoy-comidas li > .num { grid-area: kcal; }
+
+/* Compra */
+.hoy-pendientes { display: flex; align-items: center; gap: 12px; line-height: 1.3; }
+.hoy-precio { display: flex; flex-direction: column; gap: 8px; }
+.hoy-precio p { margin: 0; }
+.hoy-precio .fila b { font-size: 18px; }
+.hoy-ahorro { align-self: flex-start; }
+
+/* Último entreno */
+.hoy-dato { display: flex; flex-direction: column; gap: 4px; }
+.hoy-dato b { font-size: 16px; }
