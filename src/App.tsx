@@ -25,8 +25,14 @@ const PAGINAS: Pagina[] = ['perfil', 'rutinas', 'progreso', 'copia'];
 export default function App() {
   const [estado, actualizar] = useEstado();
   const precios = usePrecios();
-  const [pestana, setPestana] = useState<Pestana>('hoy');
-  const [pagina, setPagina] = useState<Pagina | null>(null);
+  // Se puede abrir directamente una sección con #nombre (útil para pruebas): #perfil, #compra…
+  const inicial = location.hash.slice(1);
+  const [pestana, setPestana] = useState<Pestana>(
+    PESTANAS.some((p) => p.id === inicial) ? (inicial as Pestana) : 'hoy',
+  );
+  const [pagina, setPagina] = useState<Pagina | null>(
+    (PAGINAS as string[]).includes(inicial) ? (inicial as Pagina) : null,
+  );
 
   const ir = useCallback((d: Destino) => {
     if ((PAGINAS as string[]).includes(d)) setPagina(d as Pagina);
