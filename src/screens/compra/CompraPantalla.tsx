@@ -131,7 +131,7 @@ export default function CompraPantalla({ estado, actualizar, precios: estadoPrec
       ) : (
         <>
           <TarjetaResumen resumen={resumen} nombre={nombreCadena(precios, cadena)} conPrecios={!!precios} cargando={cargando} />
-          {cargando && <EsqueletoComparativa />}
+          {cargando && estado.cadenasActivas.length > 1 && <EsqueletoComparativa />}
           {comp && <TarjetaComparativa comp={comp} cadena={cadena} total={lineas.length} onCadena={cambiarCadena} />}
           {precios && !varias && <SoloUnaCadena nombre={nombreCadena(precios, cadena)} ir={ir} />}
           {secciones.map((s) => (
@@ -212,7 +212,12 @@ const TarjetaResumen = memo(function TarjetaResumen({ resumen, nombre, conPrecio
           </p>
         </div>
       ) : (
-        <p className="cp-sin-margen cp-resumen-total">Lista de la semana</p>
+        <div className="cp-resumen-cifras">
+          <p className="cp-sin-margen cp-resumen-ante">{completo ? 'Todo en el carro' : 'Te queda por comprar'}</p>
+          <p className="cp-sin-margen cp-resumen-total num">
+            {productos - comprados} {productos - comprados === 1 ? 'producto' : 'productos'}
+          </p>
+        </div>
       )}
       <div className="cp-barra" role="progressbar" aria-label="Productos en el carro" aria-valuemin={0}
         aria-valuemax={productos} aria-valuenow={comprados} aria-valuetext={`${comprados} de ${productos}`}>

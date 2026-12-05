@@ -46,7 +46,6 @@
 .aj-fila[aria-checked='true'] .aj-interruptor > span { transform: translateX(20px); }
 .aj-fila:active:not([aria-disabled='true']) .aj-interruptor > span { transform: scale(1.06, 0.94); }
 .aj-fila[aria-checked='true']:active:not([aria-disabled='true']) .aj-interruptor > span { transform: translateX(20px) scale(1.06, 0.94); }
-.aj-fila[aria-disabled='true'] .aj-interruptor { opacity: 0.55; }
 @media (hover: hover) and (pointer: fine) {
   .aj-fila:not([aria-disabled='true']):hover { background: var(--relleno); }
 }

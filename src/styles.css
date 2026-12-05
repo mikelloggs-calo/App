@@ -159,6 +159,8 @@ body {
 button, input, select, textarea { font: inherit; color: inherit; letter-spacing: inherit; }
 button { cursor: pointer; touch-action: manipulation; }
 img { max-width: 100%; }
+/* Colores explícitos en select nativos (Windows en oscuro no los hereda) */
+select { background-color: var(--tarjeta); color: var(--tinta); }
 p { text-wrap: pretty; }
 :focus-visible { outline: 2.5px solid var(--acento); outline-offset: 2px; border-radius: 6px; }
 ::selection { background: var(--acento-tinte); }

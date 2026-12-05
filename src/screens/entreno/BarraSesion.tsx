@@ -63,7 +63,7 @@ export default function BarraSesion({ estado, actualizar, ir, pestana }: PropsPa
   }
 
   return (
-    <button type="button" className="aviso-en-curso pulsable" onClick={() => ir('entreno')}>
+    <button type="button" className="aviso-en-curso" onClick={() => ir('entreno')}>
       <span className="aviso-en-curso-texto">
         <span className="en-vivo-punto" aria-hidden="true" />
         <span className="aviso-en-curso-nombre">{sesion.nombre}</span>

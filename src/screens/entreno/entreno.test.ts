@@ -3,8 +3,9 @@ import { RUTINAS_INICIALES, SEMANA_INICIAL } from '../../data/ejercicios.ts';
 import {
   ajustarObjetivo, anadirEjercicio, anadirSerie, borrarRutina, buscarEjercicios, cerrarSesion, duracionTexto,
   editarSerie, escribirNumero, leerNumero, marcarSerie, moverEjercicio, nuevaRutina, nuevaSesion, quitarEjercicio,
-  quitarSerie, type Sesion,
+  quitarSerie, type Sesion, progresoDescanso, ajustarDescanso,
 } from '../../lib/entreno.ts';
+import { desplazamientos, duracionToken } from './movimiento.ts';
 
 const rutina = RUTINAS_INICIALES[0];
 
@@ -96,5 +97,45 @@ describe('rutinas', () => {
     expect(rutinas.some((r) => r.id === 'empuje')).toBe(false);
     expect(semana[0]).toBeNull();
     expect(semana[2]).toBe('tiron');
+  });
+});
+
+describe('descanso', () => {
+  it('calcula segundos y fracción restantes', () => {
+    expect(progresoDescanso(null, 90, 0)).toEqual({ segundos: 0, fraccion: 0 });
+    expect(progresoDescanso(90_000, 90, 0)).toEqual({ segundos: 90, fraccion: 1 });
+    expect(progresoDescanso(90_000, 90, 45_000)).toEqual({ segundos: 45, fraccion: 0.5 });
+    // Redondea los segundos hacia arriba y no baja de 0.
+    expect(progresoDescanso(90_000, 90, 89_100).segundos).toBe(1);
+    expect(progresoDescanso(90_000, 90, 100_000)).toEqual({ segundos: 0, fraccion: 0 });
+    // Si se alarga por encima del total, la fracción no pasa de 1.
+    expect(progresoDescanso(120_000, 90, 0).fraccion).toBe(1);
+  });
+  it('ajusta el descanso sin bajar de ahora ni de 15 s de total', () => {
+    expect(ajustarDescanso(60_000, 90, 15, 0)).toEqual({ descansoFin: 75_000, descansoTotal: 105 });
+    expect(ajustarDescanso(10_000, 20, -15, 5_000)).toEqual({ descansoFin: 5_000, descansoTotal: 15 });
+  });
+});
+
+describe('movimiento', () => {
+  it('FLIP: solo mueve los elementos que siguen y han cambiado de sitio', () => {
+    const antes = new Map([['a', 0], ['b', 60], ['c', 120]]);
+    const ahora = new Map([['b', 0], ['a', 60], ['c', 120], ['d', 180]]);
+    expect([...desplazamientos(antes, ahora)]).toEqual([['b', 60], ['a', -60]]);
+    expect(desplazamientos(new Map(), ahora).size).toBe(0);
+  });
+  it('lee duraciones de tokens en ms o s', () => {
+    const el = {} as Element;
+    const original = globalThis.getComputedStyle;
+    const valores: Record<string, string> = { '--a': '200ms', '--b': '0.3s', '--c': '0ms', '--d': '' };
+    globalThis.getComputedStyle = (() => ({ getPropertyValue: (k: string) => valores[k] ?? '' })) as unknown as typeof getComputedStyle;
+    try {
+      expect(duracionToken(el, '--a', 1)).toBe(200);
+      expect(duracionToken(el, '--b', 1)).toBe(300);
+      expect(duracionToken(el, '--c', 1)).toBe(0);
+      expect(duracionToken(el, '--d', 7)).toBe(7);
+    } finally {
+      globalThis.getComputedStyle = original;
+    }
   });
 });

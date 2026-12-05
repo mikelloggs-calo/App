@@ -138,7 +138,7 @@
 
 /* Marcador: se queda arriba al hacer scroll (cronómetro siempre a la vista). */
 .marcador {
-  position: sticky; top: calc(env(safe-area-inset-top) * -1); z-index: 2;
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 2;
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
   background: var(--tarjeta); border-radius: var(--radio); box-shadow: var(--sombra-1);
   padding: 14px 4px 17px; overflow: hidden;
@@ -237,8 +237,7 @@ span.serie-anterior { display: flex; align-items: center; }
 .serie-fila.recien.con-record .insignia-pr { animation: pr-entra 420ms var(--ease-spring) 120ms both; }
 .serie-fila.recien.con-record .insignia-pr::after {
   content: ''; position: absolute; inset: 0;
-  background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--aviso-fondo) 20%, transparent) 45%,
-    var(--tarjeta) 50%, transparent 65%);
+  background: linear-gradient(100deg, transparent 35%, color-mix(in srgb, var(--tarjeta) 75%, transparent) 50%, transparent 65%);
   transform: translateX(-110%); animation: pr-brillo 700ms var(--ease-in-out) 420ms both;
 }
 .serie-fila.recien.con-record::after {
@@ -301,7 +300,6 @@ span.serie-anterior { display: flex; align-items: center; }
   display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left;
   background: var(--invertido); color: var(--sobre-invertido); font-weight: 600; font-size: 14px;
 }
-.aviso-en-curso:active { transform: none; }
 .aviso-en-curso:focus-visible { outline-color: var(--sobre-invertido); outline-offset: -4px; }
 .aviso-en-curso-texto { display: flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; }
 .aviso-en-curso .en-vivo-punto { background: color-mix(in srgb, var(--exito) 55%, var(--sobre-invertido)); }

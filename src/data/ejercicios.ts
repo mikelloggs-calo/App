@@ -7,11 +7,19 @@ export type Musculo =
   | 'Cuádriceps'
   | 'Femoral'
   | 'Glúteo'
+  | 'Aductores'
   | 'Gemelo'
   | 'Core';
 
 /** Orden en que se muestran los grupos musculares (biblioteca de ejercicios). */
-export const MUSCULOS: Musculo[] = ['Pecho', 'Espalda', 'Hombro', 'Bíceps', 'Tríceps', 'Cuádriceps', 'Femoral', 'Glúteo', 'Gemelo', 'Core'];
+export const MUSCULOS: Musculo[] = ['Pecho', 'Espalda', 'Hombro', 'Bíceps', 'Tríceps', 'Cuádriceps', 'Femoral', 'Glúteo', 'Aductores', 'Gemelo', 'Core'];
+
+/**
+ * Qué mide el ejercicio cuando no es peso × repeticiones. Hoy las series solo guardan kg y
+ * reps, así que 'tiempo' significa «segundos en reps» (kg = lastre). 'distancia' queda para
+ * cuando las series puedan guardar metros (p. ej. caminar); aún no hay ejercicios con ella.
+ */
+export type Medida = 'tiempo' | 'distancia';
 
 export interface Ejercicio {
   id: string;
@@ -21,10 +29,12 @@ export interface Ejercicio {
   descanso: number;
   /** Se hace sin pesas (kg = lastre extra) */
   corporal?: boolean;
+  /** Ausente = peso × repeticiones */
+  medida?: Medida;
 }
 
-const e = (id: string, nombre: string, musculo: Musculo, descanso: number, corporal = false): Ejercicio => ({
-  id, nombre, musculo, descanso, corporal,
+const e = (id: string, nombre: string, musculo: Musculo, descanso: number, corporal = false, medida?: Medida): Ejercicio => ({
+  id, nombre, musculo, descanso, corporal, ...(medida ? { medida } : {}),
 });
 
 export const EJERCICIOS: Ejercicio[] = [
@@ -32,12 +42,17 @@ export const EJERCICIOS: Ejercicio[] = [
   e('press-inclinado-manc', 'Press inclinado con mancuernas', 'Pecho', 120),
   e('press-mancuernas', 'Press con mancuernas', 'Pecho', 120),
   e('aperturas', 'Aperturas con mancuernas', 'Pecho', 60),
+  e('press-pecho-maquina', 'Press de pecho (máquina)', 'Pecho', 120),
+  e('press-inclinado-maquina', 'Press de pecho inclinado (máquina)', 'Pecho', 90),
+  e('mariposa-maquina', 'Mariposa (pec deck)', 'Pecho', 90),
   e('cruce-poleas', 'Cruce de poleas', 'Pecho', 60),
   e('fondos', 'Fondos en paralelas', 'Tríceps', 90, true),
   e('flexiones', 'Flexiones', 'Pecho', 60, true),
 
   e('dominadas', 'Dominadas', 'Espalda', 120, true),
   e('jalon', 'Jalón al pecho', 'Espalda', 90),
+  e('jalon-maquina', 'Jalón al pecho (máquina)', 'Espalda', 120),
+  e('remo-sentado-maquina', 'Remo sentado (máquina)', 'Espalda', 90),
   e('remo-barra', 'Remo con barra', 'Espalda', 120),
   e('remo-mancuerna', 'Remo con mancuerna', 'Espalda', 90),
   e('remo-polea', 'Remo en polea baja', 'Espalda', 90),
@@ -48,25 +63,39 @@ export const EJERCICIOS: Ejercicio[] = [
   e('press-hombro-manc', 'Press de hombro con mancuernas', 'Hombro', 90),
   e('elevaciones-laterales', 'Elevaciones laterales', 'Hombro', 60),
   e('pajaros', 'Pájaros', 'Hombro', 60),
+  e('press-hombro-maquina', 'Press de hombros sentado (máquina)', 'Hombro', 90),
+  e('elevacion-lateral-maquina', 'Elevación lateral (máquina)', 'Hombro', 90),
+  e('vuelos-posteriores-maquina', 'Vuelos posteriores (máquina)', 'Hombro', 90),
 
   e('curl-barra', 'Curl con barra', 'Bíceps', 60),
   e('curl-mancuernas', 'Curl con mancuernas', 'Bíceps', 60),
   e('curl-martillo', 'Curl martillo', 'Bíceps', 60),
+  e('curl-biceps-maquina', 'Curl de bíceps (máquina)', 'Bíceps', 90),
+  e('curl-biceps-polea', 'Curl de bíceps (polea)', 'Bíceps', 60),
   e('extension-polea', 'Extensión de tríceps en polea', 'Tríceps', 60),
   e('press-frances', 'Press francés', 'Tríceps', 60),
+  e('jalon-triceps-cuerda', 'Jalón de tríceps con cuerda', 'Tríceps', 60),
 
   e('sentadilla', 'Sentadilla', 'Cuádriceps', 180),
   e('sentadilla-frontal', 'Sentadilla frontal', 'Cuádriceps', 150),
   e('prensa', 'Prensa', 'Cuádriceps', 120),
+  e('prensa-horizontal', 'Press de piernas sentado (máquina)', 'Cuádriceps', 120),
+  e('sentadilla-split-manc', 'Sentadilla split (mancuerna)', 'Cuádriceps', 90),
   e('zancadas', 'Zancadas', 'Cuádriceps', 90),
   e('sentadilla-bulgara', 'Sentadilla búlgara', 'Cuádriceps', 90),
   e('extension-cuadriceps', 'Extensión de cuádriceps', 'Cuádriceps', 60),
   e('peso-muerto-rumano', 'Peso muerto rumano', 'Femoral', 120),
+  e('peso-muerto-rumano-manc', 'Peso muerto rumano (mancuerna)', 'Femoral', 60),
+  e('peso-muerto-piernas-estiradas', 'Peso muerto piernas estiradas', 'Femoral', 60),
   e('curl-femoral', 'Curl femoral', 'Femoral', 60),
   e('hip-thrust', 'Hip thrust', 'Glúteo', 120),
+  e('hip-thrust-maquina', 'Empuje de cadera (máquina)', 'Glúteo', 120),
+  e('abduccion-cadera-maquina', 'Abducción de cadera (máquina)', 'Glúteo', 90),
+  e('aduccion-cadera-maquina', 'Aducción de cadera (máquina)', 'Aductores', 90),
   e('gemelos', 'Elevación de gemelos', 'Gemelo', 60),
+  e('extension-gemelos-maquina', 'Extensión de pantorrilla (máquina)', 'Gemelo', 120),
 
-  e('plancha', 'Plancha (segundos en reps)', 'Core', 60, true),
+  e('plancha', 'Plancha (segundos en reps)', 'Core', 60, true, 'tiempo'),
   e('rueda', 'Rueda abdominal', 'Core', 60, true),
   e('elevacion-piernas', 'Elevación de piernas colgado', 'Core', 60, true),
 ];
