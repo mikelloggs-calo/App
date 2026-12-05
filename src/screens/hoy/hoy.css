@@ -1,33 +1,89 @@
-/* Pestaña Hoy */
-.hoy-texto { margin: 0; font-size: 15px; line-height: 1.45; }
-.hoy-ante { margin: 0; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
-.tarjeta.acento .hoy-ante { color: rgba(255, 255, 255, 0.88); }
-.hoy-rutina { font-size: 26px; }
-.hoy-cabeza { align-items: baseline; }
-.hoy-tinta { color: var(--tinta); }
-.hoy-nota { margin: 0; }
+/* Pestaña Hoy. Todo cuelga de .hoy: este CSS se carga antes que styles.css y así no lo pisan las clases globales. */
+.hoy { display: flex; flex-direction: column; gap: 14px; }
+.hoy .hoy-texto { margin: 0; font-size: 15px; line-height: 1.45; text-wrap: pretty; }
+.hoy .hoy-tinta { color: var(--tinta); font-weight: 600; }
+.hoy .h2 { text-wrap: balance; }
+.hoy .titulo { text-wrap: balance; }
+.hoy .hoy-ajustes { color: var(--suave); margin-right: -10px; }
 .hoy-botones { display: flex; flex-wrap: wrap; gap: 8px; }
 .hoy-botones .boton { flex: 1 1 auto; }
 
-.hoy-bienvenida { border: 2px solid var(--acento); }
-.hoy-icono {
-  flex: none; width: 36px; height: 36px; border-radius: 12px;
-  display: inline-flex; align-items: center; justify-content: center;
-  background: var(--acento-tinte); color: var(--acento);
+/* Cabecera de tarjeta: título y enlace "Ver …" alineados por la línea base. */
+.hoy-cabeza { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 28px; }
+.hoy .hoy-ver { margin: -10px -8px -10px 0; padding: 0 8px; gap: 2px; }
+.hoy .hoy-sub { margin-top: -6px; font-size: 14px; }
+
+/* ---- Bienvenida ---- */
+.hoy .hoy-bienvenida { background: var(--acento-tinte); box-shadow: inset 0 0 0 1px var(--acento-tinte); gap: 12px; }
+.hoy .hoy-bienvenida .h2 { color: var(--tinta); }
+
+/* ---- Entreno de hoy: la tarjeta protagonista ---- */
+.hoy .hoy-hero {
+  --sobre-suave: color-mix(in srgb, var(--sobre-acento) 84%, transparent);
+  background: var(--acento);
+  color: var(--sobre-acento);
+  padding: 20px 20px 18px;
+  gap: 8px;
+  box-shadow: var(--sombra-2);
 }
-.hoy-icono.hecho { background: var(--acento); color: #fff; }
+.hoy-ante { margin: 0; font-size: 14px; font-weight: 600; }
+.hoy-hero .hoy-ante { color: var(--sobre-suave); }
+.hoy-rutina {
+  margin: 0; min-width: 0;
+  font-family: var(--titulo); font-size: 34px; font-weight: 700; line-height: 1.05; letter-spacing: -0.025em;
+  text-wrap: balance; overflow-wrap: anywhere;
+}
+.hoy-meta { margin: 0; font-size: 15px; color: var(--sobre-suave); }
+.hoy-meta b { color: var(--sobre-acento); font-weight: 600; }
+.hoy-hero-fila { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.hoy-reloj { flex: none; font-family: var(--titulo); font-size: 30px; font-weight: 600; letter-spacing: -0.01em; }
+.hoy-avance { display: flex; flex-direction: column; gap: 10px; margin: 4px 0 6px; }
+.hoy .hoy-hero .barra { background: color-mix(in srgb, var(--sobre-acento) 24%, transparent); }
+.hoy .hoy-hero .barra > span { background: var(--sobre-acento); }
 
-.hoy-ver { margin-right: -4px; }
-.hoy-flecha { display: inline-flex; transform: rotate(180deg); }
-
-/* Ejercicios de la rutina de hoy */
-.hoy-ejercicios { list-style: none; margin: 2px 0 4px; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 15px; }
+.hoy-ejercicios {
+  list-style: none; margin: 6px 0 8px; padding: 12px 0 0;
+  display: flex; flex-direction: column; gap: 8px; font-size: 15px;
+  border-top: 1px solid color-mix(in srgb, var(--sobre-acento) 22%, transparent);
+}
 .hoy-ejercicios li { display: flex; justify-content: space-between; gap: 12px; }
 .hoy-ejercicios li > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tarjeta.acento .hoy-ejercicios .num, .tarjeta.acento .hoy-ejercicios .suave { color: rgba(255, 255, 255, 0.88); }
+.hoy-ejercicios .num, .hoy-ejercicios .hoy-mas { color: var(--sobre-suave); }
 
-/* Semana */
-.hoy-semana { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.hoy .hoy-cta {
+  min-height: 52px; margin-top: 4px; font-size: 16px; border-radius: 14px;
+  background: var(--sobre-acento); color: var(--acento);
+}
+/* El triángulo de "play" pesa a la izquierda: lo corremos un poco para centrarlo a la vista. */
+.hoy-cta svg { margin-left: 2px; }
+
+/* Punto "en directo": un anillo que late para llamar la atención sin texto extra. */
+.hoy-vivo { position: relative; width: 8px; height: 8px; border-radius: 999px; background: var(--sobre-acento); display: inline-block; }
+.hoy-vivo::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; background: var(--sobre-acento);
+  animation: hoy-latido 1.8s var(--ease-out) infinite;
+}
+@keyframes hoy-latido {
+  from { transform: scale(1); opacity: 0.7; }
+  to { transform: scale(2.8); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hoy-vivo::after { animation: none; }
+}
+
+/* Día de descanso o entreno ya hecho: tarjeta tranquila. */
+.hoy-reposo-cabeza { display: flex; align-items: center; gap: 12px; }
+.hoy-reposo-cabeza .hoy-ante { font-size: 13px; }
+.hoy-sello {
+  flex: none; width: 44px; height: 44px; border-radius: 14px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--tarjeta-2); color: var(--suave);
+}
+.hoy-sello.hecho { background: var(--acento); color: var(--sobre-acento); }
+.hoy-sello.pequeno-sello { width: 32px; height: 32px; border-radius: 10px; }
+
+/* ---- Semana ---- */
+.hoy-semana { list-style: none; margin: 2px 0 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .hoy-dia { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .hoy-letra { font-size: 12px; font-weight: 600; color: var(--suave); }
 .hoy-marca {
@@ -37,9 +93,9 @@
   color: var(--suave); border: 2px solid transparent;
 }
 .hoy-dia.e-planificado .hoy-marca,
-.hoy-dia.e-hoy.con-rutina .hoy-marca { background: #dfe5fb; color: var(--acento); }
-.hoy-dia.e-hecho .hoy-marca { background: var(--acento); color: #fff; }
-.hoy-dia.e-sin-hacer .hoy-marca { border: 2px dashed #9a9ea6; }
+.hoy-dia.e-hoy.con-rutina .hoy-marca { background: var(--acento-tinte); color: var(--acento); }
+.hoy-dia.e-hecho .hoy-marca { background: var(--acento); color: var(--sobre-acento); }
+.hoy-dia.e-sin-hacer .hoy-marca { border: 2px dashed var(--linea); }
 .hoy-dia.e-hoy .hoy-marca { border-color: var(--acento); color: var(--acento); font-weight: 700; }
 .hoy-dia.e-hoy .hoy-letra { color: var(--acento); }
 
@@ -47,23 +103,44 @@
 .hoy-leyenda span { display: inline-flex; align-items: center; gap: 6px; }
 .hoy-punto { width: 12px; height: 12px; border-radius: 999px; display: inline-block; border: 2px solid transparent; }
 .hoy-punto.e-hecho { background: var(--acento); }
-.hoy-punto.e-planificado { background: #dfe5fb; border-color: #b9c5f3; }
-.hoy-punto.e-sin-hacer { border: 2px dashed #9a9ea6; }
-.hoy-punto.e-descanso { background: var(--linea); }
+.hoy-punto.e-planificado { background: var(--acento-tinte); }
+.hoy-punto.e-sin-hacer { border: 2px dashed var(--linea); }
+.hoy-punto.e-descanso { background: var(--linea-suave); }
 
-/* Comidas */
+/* Tira de cifras: tres números en una fila, separados por filetes. */
+.hoy-cifras {
+  margin: 6px 0 0; padding: 14px 0 0;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: 1px solid var(--linea-suave);
+}
+.hoy-cifra { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 2px; padding: 0 10px; min-width: 0; }
+.hoy-cifra:first-child { padding-left: 0; }
+.hoy-cifra + .hoy-cifra { border-left: 1px solid var(--linea-suave); }
+.hoy-cifra dd { margin: 0; font-family: var(--titulo); font-size: 30px; font-weight: 700; line-height: 1.1; letter-spacing: -0.02em; color: var(--acento); }
+.hoy-cifra dt { font-size: 13px; line-height: 1.3; color: var(--suave); text-wrap: balance; }
+.hoy-cifra.cero dd { color: var(--suave); }
+.hoy .hoy-pista { margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--linea-suave); font-size: 14px; }
+
+/* ---- Comidas ---- */
 .hoy-comidas { list-style: none; margin: 0; padding: 0; }
 .hoy-comidas li { display: flex; flex-direction: column; gap: 2px; padding: 10px 0; }
-.hoy-momento { font-size: 12px; font-weight: 600; color: var(--suave); text-transform: uppercase; letter-spacing: 0.05em; }
-.hoy-plato { font-size: 15px; font-weight: 500; }
+.hoy-comidas li + li { border-top: 1px solid var(--linea-suave); }
+.hoy-comidas li:first-child { padding-top: 2px; }
+.hoy-momento { font-size: 13px; font-weight: 600; color: var(--suave); }
+.hoy-plato { font-size: 16px; font-weight: 500; line-height: 1.35; text-wrap: pretty; }
+.hoy .hoy-pie { margin: 0; padding-top: 12px; border-top: 1px solid var(--linea-suave); min-height: 30px; line-height: 1.45; }
 
-/* Compra */
-.hoy-pendientes { display: flex; align-items: center; gap: 12px; line-height: 1.3; }
-.hoy-precio { display: flex; flex-direction: column; gap: 8px; }
-.hoy-precio p { margin: 0; }
-.hoy-precio .fila b { font-size: 18px; }
-.hoy-ahorro { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; line-height: 1.4; }
+/* ---- Compra ---- */
+.hoy-pendientes { margin: 0; display: flex; align-items: center; gap: 12px; font-size: 15px; line-height: 1.3; }
+.hoy-pendientes b { font-family: var(--titulo); font-size: 34px; font-weight: 700; letter-spacing: -0.02em; line-height: 1; }
+.hoy-caja { background: var(--tarjeta-2); border-radius: var(--radio-sm); padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; min-height: 72px; }
+.hoy-caja p { margin: 0; line-height: 1.4; }
+.hoy-total { font-family: var(--titulo); font-size: 20px; }
+.hoy-ahorro { color: var(--acento); font-weight: 600; }
 
-/* Último entreno */
-.hoy-dato { display: flex; flex-direction: column; gap: 4px; }
-.hoy-dato b { font-size: 16px; }
+/* ---- Último entreno ---- */
+.hoy .hoy-ultimo-nombre { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.hoy-datos { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.hoy-datos > div { background: var(--tarjeta-2); border-radius: var(--radio-sm); padding: 10px 12px; display: flex; flex-direction: column-reverse; gap: 2px; }
+.hoy-datos dt { font-size: 13px; color: var(--suave); }
+.hoy-datos dd { margin: 0; font-size: 16px; font-weight: 700; }

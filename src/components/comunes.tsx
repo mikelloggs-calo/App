@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
 const RUTAS: Record<string, ReactNode> = {
   hoy: <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" />,
@@ -33,6 +33,32 @@ const RUTAS: Record<string, ReactNode> = {
   editar: <path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" />,
   externo: <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />,
   play: <path d="M7 4.5v15a1 1 0 0 0 1.5.9l12-7.5a1 1 0 0 0 0-1.8l-12-7.5A1 1 0 0 0 7 4.5z" fill="currentColor" />,
+  adelante: <path d="m9 6 6 6-6 6" />,
+  arriba: <path d="m6 15 6-6 6 6" />,
+  abajo: <path d="m6 9 6 6 6-6" />,
+  menos: <path d="M5 12h14" />,
+  ajustes: (
+    <>
+      <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
+      <circle cx="15" cy="7" r="2" />
+      <circle cx="9" cy="17" r="2" />
+    </>
+  ),
+  sol: (
+    <>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" />
+    </>
+  ),
+  luna: <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z" />,
+  grafica: <path d="M4 4v15a1 1 0 0 0 1 1h15M8 15l3.5-4 3 2.5L20 7" />,
+  tienda: <path d="M4 10v9a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-9M3 9.5 4.6 4.7A1 1 0 0 1 5.5 4h13a1 1 0 0 1 .9.7L21 9.5a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0zM10 20v-5h4v5" />,
+  escudo: (
+    <>
+      <path d="M12 3 5 5.8V11c0 4.6 3 8.4 7 10 4-1.6 7-5.4 7-10V5.8z" />
+      <path d="m9 12 2 2 4-4" />
+    </>
+  ),
 };
 
 export function Icono({ nombre, tam = 22, grosor = 2 }: { nombre: keyof typeof RUTAS | string; tam?: number; grosor?: number }) {
@@ -49,7 +75,7 @@ export function Barra({ pct, etiqueta }: { pct: number; etiqueta?: string }) {
   return (
     <div className="barra" role={etiqueta ? 'progressbar' : undefined} aria-label={etiqueta}
       aria-valuenow={etiqueta ? Math.round(v) : undefined} aria-valuemin={etiqueta ? 0 : undefined} aria-valuemax={etiqueta ? 100 : undefined}>
-      <span style={{ width: `${v}%` }} />
+      <span style={{ width: '100%', transform: `translateX(${v - 100}%)` }} />
     </div>
   );
 }
@@ -92,6 +118,56 @@ export function Segmentos<T extends string>({ valor, opciones, onCambio, etiquet
       {opciones.map((o) => (
         <button key={o.id} type="button" aria-pressed={o.id === valor} onClick={() => onCambio(o.id)}>{o.nombre}</button>
       ))}
+    </div>
+  );
+}
+
+/** Medida CSS: los números son píxeles. */
+const medida = (v: number | string | undefined) => (typeof v === 'number' ? `${v}px` : v);
+
+/** Bloque de carga con brillo animado. Decorativo: los lectores de pantalla lo ignoran. */
+export function Esqueleto({ alto, ancho, radio, className }: {
+  alto?: number | string; ancho?: number | string; radio?: number | string; className?: string;
+}) {
+  const style: CSSProperties = { height: medida(alto), width: medida(ancho), borderRadius: medida(radio) };
+  return <span className={className ? `esqueleto ${className}` : 'esqueleto'} style={style} aria-hidden="true" />;
+}
+
+const ANCHOS = ['92%', '74%', '84%', '58%', '68%'];
+
+/** Tarjeta de carga genérica: un título y unas líneas de texto. */
+export function EsqueletoTarjeta({ lineas = 3 }: { lineas?: number }) {
+  return (
+    <div className="tarjeta esqueleto-tarjeta" role="status">
+      <span className="solo-lector">Cargando…</span>
+      <Esqueleto alto={18} ancho="45%" radio={6} />
+      {Array.from({ length: lineas }, (_, i) => (
+        <Esqueleto key={i} alto={12} ancho={ANCHOS[i % ANCHOS.length]} radio={6} />
+      ))}
+    </div>
+  );
+}
+
+/** Pantalla de carga: cabecera y un par de tarjetas (respaldo de las pantallas perezosas). */
+export function EsqueletoPantalla() {
+  return (
+    <div className="esqueleto-pantalla" role="status">
+      <span className="solo-lector">Cargando…</span>
+      <div aria-hidden="true" style={{ display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 2 }}>
+        <Esqueleto alto={14} ancho={96} radio={6} />
+        <Esqueleto alto={32} ancho="58%" radio={8} />
+      </div>
+      <div className="tarjeta esqueleto-tarjeta" aria-hidden="true">
+        <Esqueleto alto={18} ancho="40%" radio={6} />
+        <Esqueleto alto={12} ancho="88%" radio={6} />
+        <Esqueleto alto={12} ancho="70%" radio={6} />
+        <Esqueleto alto={48} radio={14} />
+      </div>
+      <div className="tarjeta esqueleto-tarjeta" aria-hidden="true">
+        <Esqueleto alto={18} ancho="52%" radio={6} />
+        <Esqueleto alto={12} ancho="80%" radio={6} />
+        <Esqueleto alto={12} ancho="64%" radio={6} />
+      </div>
     </div>
   );
 }

@@ -37,7 +37,19 @@ export function avisarFinDescanso(): void {
     // Sin audio: no pasa nada.
   }
   try {
-    if ('vibrate' in navigator) navigator.vibrate([150, 80, 150]);
+    if (typeof navigator.vibrate === 'function') navigator.vibrate([150, 80, 150]);
+  } catch {
+    // Sin vibración.
+  }
+}
+
+/**
+ * Vibración corta de confirmación (al marcar una serie, un récord…). iOS Safari no la tiene: no hace nada.
+ */
+export function vibrar(patron: number | number[] = 12): void {
+  try {
+    if (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') return;
+    navigator.vibrate(patron);
   } catch {
     // Sin vibración.
   }

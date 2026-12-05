@@ -7,7 +7,7 @@ import type { PropsPantalla } from '../tipos.ts';
 import { CabeceraPagina } from './comun.tsx';
 import {
   alternarEvitar, borradorAPerfil, cambiaPlan, CLAVE_BORRADOR, hayCambios, ingredientesPorSeccion, leerBorrador,
-  limitarRaciones, momentosSinRecetas, perfilABorrador, type Borrador,
+  limitarRaciones, momentosSinRecetas, perfilABorrador, textoMarcados, type Borrador,
 } from './formulario.ts';
 
 function leerBorradorGuardado(): Borrador | null {
@@ -42,6 +42,7 @@ export default function PerfilPantalla({ estado, actualizar, volver }: PropsPant
   const [recuperado, setRecuperado] = useState(inicio.recuperado);
   const [confirmarSalida, setConfirmarSalida] = useState(false);
   const refConfirmar = useRef<HTMLDivElement>(null);
+  const [direccion, setDireccion] = useState<'sube' | 'baja'>('sube');
 
   const cambios = hayCambios(b, guardado);
   const perfil = borradorAPerfil(b);
@@ -82,28 +83,37 @@ export default function PerfilPantalla({ estado, actualizar, volver }: PropsPant
   }
 
   const raciones = b.raciones;
+  const mostrarGuardar = cambios || !estado.perfilConfigurado;
+
+  function pasoRaciones(d: 1 | -1) {
+    setDireccion(d === 1 ? 'sube' : 'baja');
+    cambiar('raciones', limitarRaciones(raciones + d));
+  }
+
+  function deshacer() {
+    setB(perfilABorrador(guardado));
+    setRecuperado(false);
+  }
 
   return (
     <>
       <CabeceraPagina titulo="Mis preferencias" ante={estado.perfilConfigurado ? 'Comidas y compra' : 'Primeros pasos'} onAtras={salir} />
 
       {recuperado && (
-        <div className="aviso fila" role="status">
+        <div className="aviso fila aparecer" role="status">
           <span>Hemos recuperado los cambios que no llegaste a guardar.</span>
-          <button type="button" className="enlace" onClick={() => { setB(perfilABorrador(guardado)); setRecuperado(false); }}>
-            Descartar
-          </button>
+          <button type="button" className="enlace" onClick={deshacer}>Descartar</button>
         </div>
       )}
 
       {confirmarSalida && (
-        <div className="tarjeta menu-confirmar" ref={refConfirmar} tabIndex={-1} role="alertdialog"
+        <div className="tarjeta menu-confirmar aparecer" ref={refConfirmar} tabIndex={-1} role="alertdialog"
           aria-labelledby="perfil-salir-titulo" aria-describedby="perfil-salir-texto">
           <p className="h3" id="perfil-salir-titulo">Tienes cambios sin guardar</p>
           <p className="suave" id="perfil-salir-texto">¿Quieres guardarlos antes de salir?</p>
           <div className="menu-acciones">
-            <button type="button" className="boton bloque" onClick={guardar}>Guardar y salir</button>
-            <button type="button" className="boton secundario bloque" onClick={() => setConfirmarSalida(false)}>Seguir editando</button>
+            <button type="button" className="boton bloque pulsable" onClick={guardar}>Guardar y salir</button>
+            <button type="button" className="boton secundario bloque pulsable" onClick={() => setConfirmarSalida(false)}>Seguir editando</button>
             <button type="button" className="boton peligro bloque" onClick={descartar}>Salir sin guardar</button>
           </div>
         </div>
@@ -145,15 +155,18 @@ export default function PerfilPantalla({ estado, actualizar, volver }: PropsPant
           <div className="perfil-campo">
             <span className="perfil-etiqueta" id="perfil-raciones">Personas que comen</span>
             <div className="perfil-contador" role="group" aria-labelledby="perfil-raciones">
-              <button type="button" className="icono-boton perfil-paso" aria-label="Una persona menos"
-                disabled={raciones <= RACIONES_MIN} onClick={() => cambiar('raciones', limitarRaciones(raciones - 1))}>
-                <span aria-hidden="true" className="perfil-signo">−</span>
+              <button type="button" className="perfil-paso pulsable" aria-label="Una persona menos"
+                disabled={raciones <= RACIONES_MIN} onClick={() => pasoRaciones(-1)}>
+                <Icono nombre="menos" />
               </button>
-              <output className="perfil-valor num" aria-live="polite">
-                {raciones} {raciones === 1 ? 'persona' : 'personas'}
+              <output className="perfil-valor" aria-live="polite" aria-atomic="true">
+                <span className="perfil-numero-caja">
+                  <span key={raciones} className="perfil-numero num" data-direccion={direccion}>{raciones}</span>
+                </span>
+                <span className="perfil-unidad">{raciones === 1 ? 'persona' : 'personas'}</span>
               </output>
-              <button type="button" className="icono-boton perfil-paso" aria-label="Una persona más"
-                disabled={raciones >= RACIONES_MAX} onClick={() => cambiar('raciones', limitarRaciones(raciones + 1))}>
+              <button type="button" className="perfil-paso pulsable" aria-label="Una persona más"
+                disabled={raciones >= RACIONES_MAX} onClick={() => pasoRaciones(1)}>
                 <Icono nombre="mas" />
               </button>
             </div>
@@ -162,32 +175,33 @@ export default function PerfilPantalla({ estado, actualizar, volver }: PropsPant
         </section>
 
         <section className="tarjeta" aria-labelledby="perfil-evitar">
-          <div className="fila">
-            <h2 className="h2" id="perfil-evitar">Alimentos que prefieres evitar</h2>
-          </div>
-          <p className="perfil-ayuda" style={{ fontSize: 14 }}>
-            Marca lo que no quieras en tu plan: no se usarán recetas que lo lleven. Si tienes alguna alergia o intolerancia, revisa
+          <h2 className="h2" id="perfil-evitar">Alimentos que prefieres evitar</h2>
+          <p className="perfil-ayuda perfil-ayuda-larga">
+            Toca lo que no quieras en tu plan: no se usarán recetas que lo lleven. Si tienes alguna alergia o intolerancia, revisa
             siempre también las etiquetas de los productos.
           </p>
-          <div className="fila">
-            <span className="chip" aria-live="polite">
-              {b.evitar.length === 0 ? 'Ninguno marcado' : b.evitar.length === 1 ? '1 marcado' : `${b.evitar.length} marcados`}
-            </span>
-            {b.evitar.length > 0 && (
-              <button type="button" className="enlace" onClick={() => cambiar('evitar', [])}>Desmarcar todos</button>
-            )}
+          <div className="fila perfil-marcados">
+            <span className={`chip num${b.evitar.length ? ' acento' : ''}`} aria-live="polite">{textoMarcados(b.evitar.length)}</span>
+            <button type="button" className="enlace" onClick={() => cambiar('evitar', [])} disabled={b.evitar.length === 0}
+              data-oculto={b.evitar.length === 0 || undefined}>
+              Desmarcar todos
+            </button>
           </div>
           {GRUPOS.map((g) => (
             <fieldset key={g.seccion} className="perfil-grupo">
               <legend>{g.seccion}</legend>
-              <div className="perfil-casillas">
+              <div className="perfil-chips">
                 {g.ingredientes.map((i) => {
                   const marcado = b.evitar.includes(i.id);
                   return (
-                    <label key={i.id} className="perfil-casilla">
-                      <input type="checkbox" checked={marcado} onChange={() => cambiar('evitar', alternarEvitar(b.evitar, i.id))} />
-                      <span className="caja-check" aria-hidden="true">{marcado && <Icono nombre="check" tam={16} grosor={3} />}</span>
-                      <span>{i.nombre}</span>
+                    <label key={i.id} className="perfil-chip" data-marcado={marcado || undefined}>
+                      <input type="checkbox" className="solo-lector" checked={marcado}
+                        onChange={() => cambiar('evitar', alternarEvitar(b.evitar, i.id))} />
+                      <span className="perfil-chip-marca" aria-hidden="true">
+                        <span className="perfil-chip-mas"><Icono nombre="mas" tam={14} grosor={2.5} /></span>
+                        <span className="perfil-chip-check"><Icono nombre="check" tam={14} grosor={3} /></span>
+                      </span>
+                      {i.nombre}
                     </label>
                   );
                 })}
@@ -195,21 +209,29 @@ export default function PerfilPantalla({ estado, actualizar, volver }: PropsPant
             </fieldset>
           ))}
           {sinRecetas.length > 0 && (
-            <p className="aviso" role="status" style={{ margin: 0 }}>
+            <p className="aviso aparecer" role="status" style={{ margin: 0 }}>
               Con estas preferencias no queda ninguna receta para {lista(sinRecetas.map((m) => NOMBRE_MOMENTO[m]))}. Desmarca algún
               alimento o cambia el estilo para que el plan quede completo.
             </p>
           )}
         </section>
 
-        <div className="perfil-guardar">
-          {nuevoPlan && (
-            <p className="perfil-ayuda perfil-nota-plan">Al guardar se creará un plan de comidas nuevo con estas preferencias.</p>
-          )}
-          <button type="submit" className="boton bloque">
-            <Icono nombre="check" />
-            {estado.perfilConfigurado ? 'Guardar cambios' : 'Guardar preferencias'}
-          </button>
+        <div className="perfil-guardar" data-visible={mostrarGuardar || undefined} inert={!mostrarGuardar}>
+          <div className="perfil-guardar-panel">
+            <p className="perfil-guardar-nota" aria-live="polite">
+              {!cambios ? 'Puedes guardar las opciones tal como están.'
+                : nuevoPlan ? 'Al guardar se creará un plan de comidas nuevo.' : 'Tienes cambios sin guardar.'}
+            </p>
+            <div className="perfil-guardar-botones">
+              {cambios && estado.perfilConfigurado && (
+                <button type="button" className="boton secundario pulsable" onClick={deshacer}>Deshacer</button>
+              )}
+              <button type="submit" className="boton pulsable">
+                <Icono nombre="check" />
+                {estado.perfilConfigurado ? 'Guardar cambios' : 'Guardar preferencias'}
+              </button>
+            </div>
+          </div>
         </div>
       </form>
     </>
@@ -230,8 +252,8 @@ function Opciones<T extends string>({ titulo, valor, opciones, onCambio }: {
       <h2 className="h2" id={id}>{titulo}</h2>
       <div className="perfil-opciones" role="group" aria-labelledby={id}>
         {opciones.map((o) => (
-          <button key={o.id} type="button" className="opcion" aria-pressed={o.id === valor} onClick={() => onCambio(o.id)}>
-            <span className="perfil-marca" aria-hidden="true">{o.id === valor && <Icono nombre="check" tam={14} grosor={3} />}</span>
+          <button key={o.id} type="button" className="perfil-opcion pulsable" aria-pressed={o.id === valor} onClick={() => onCambio(o.id)}>
+            <span className="perfil-marca" aria-hidden="true"><Icono nombre="check" tam={13} grosor={3.25} /></span>
             <span className="perfil-texto-opcion">
               <b>{o.nombre}</b>
               <span>{o.detalle}</span>

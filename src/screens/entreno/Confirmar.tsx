@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
+import { useDialogoAnimado } from './movimiento.ts';
 import './entreno.css';
 
 export interface Pregunta {
@@ -11,23 +12,29 @@ export interface Pregunta {
   accion: () => void;
 }
 
-/** Diálogo modal nativo (<dialog>): atrapa el foco y se cierra con Escape. */
-export function Confirmar({ titulo, texto, si, no = 'Cancelar', peligro, onSi, onNo }: Omit<Pregunta, 'accion'> & {
-  onSi: () => void; onNo: () => void;
+/**
+ * Diálogo modal nativo (<dialog>): atrapa el foco, se cierra con Escape o tocando el fondo.
+ * Entra con un ligero escalado y sale desvaneciéndose; la acción se ejecuta al terminar de salir.
+ */
+export function Confirmar({ titulo, texto, si, no = 'Cancelar', peligro, onSi, onCerrar }: Omit<Pregunta, 'accion'> & {
+  /** Se llama tras cerrar con «sí» (después de onCerrar). */
+  onSi: () => void;
+  /** Se llama siempre al terminar de cerrarse (sí, no, Escape o toque en el fondo). */
+  onCerrar: () => void;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const d = ref.current;
-    if (d && !d.open) d.showModal?.();
-    return () => d?.close?.();
-  }, []);
+  const { props, cerrar } = useDialogoAnimado(onCerrar);
+  const idTitulo = useId();
+  const idTexto = useId();
   return (
-    <dialog ref={ref} className="dialogo" aria-labelledby="dialogo-titulo" onCancel={(e) => { e.preventDefault(); onNo(); }}>
-      <h2 id="dialogo-titulo" className="h2">{titulo}</h2>
-      {texto && <p className="suave dialogo-texto">{texto}</p>}
+    <dialog {...props} className="dialogo-entreno" aria-labelledby={idTitulo} aria-describedby={texto ? idTexto : undefined}>
+      <h2 id={idTitulo} className="dialogo-titulo">{titulo}</h2>
+      {texto && <p id={idTexto} className="dialogo-texto">{texto}</p>}
       <div className="dialogo-botones">
-        <button type="button" className="boton secundario" onClick={onNo} autoFocus={peligro}>{no}</button>
-        <button type="button" className={`boton${peligro ? ' rojo' : ''}`} onClick={onSi} autoFocus={!peligro}>{si}</button>
+        <button type="button" className="boton secundario pulsable" onClick={() => cerrar()} autoFocus={peligro}>{no}</button>
+        <button type="button" className={`boton pulsable${peligro ? ' boton-peligro' : ''}`} onClick={() => cerrar(onSi)}
+          autoFocus={!peligro}>
+          {si}
+        </button>
       </div>
     </dialog>
   );
@@ -37,8 +44,7 @@ export function Confirmar({ titulo, texto, si, no = 'Cancelar', peligro, onSi, o
 export function useConfirmar() {
   const [pregunta, setPregunta] = useState<Pregunta | null>(null);
   const dialogo = pregunta ? (
-    <Confirmar {...pregunta} onNo={() => setPregunta(null)}
-      onSi={() => { setPregunta(null); pregunta.accion(); }} />
+    <Confirmar {...pregunta} onCerrar={() => setPregunta(null)} onSi={pregunta.accion} />
   ) : null;
   return [dialogo, setPregunta] as const;
 }

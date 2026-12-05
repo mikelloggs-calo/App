@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { Sesion } from '../../lib/entreno.ts';
 import {
-  conSigno, ejerciciosPorFrecuencia, escala, etiquetasVisibles, franja, haceTiempo, posicionesX, recordsPersonales, resumen,
+  calendarioDias, clavesRecord, comparativaCompra, comparativaMeses, conSigno, ejerciciosPorFrecuencia, escala,
+  etiquetasVisibles, haceTiempo, horas, masMejorados, musculosEnRango, posicionesX, rachaSemanas, rangoPeriodo,
+  recordsPersonales, resumenPeriodo, serieEjercicio, textoVariacion, variacion, volumenPorTramo,
 } from './datos.ts';
 
 const dia = (y: number, m: number, d: number, h = 18) => new Date(y, m - 1, d, h).getTime();
@@ -35,16 +37,6 @@ describe('progreso: datos', () => {
     expect(ejerciciosPorFrecuencia(HISTORIAL)[0].nombre).toBe('Press de banca');
   });
 
-  it('resume la semana actual frente a la anterior', () => {
-    const r = resumen(HISTORIAL, HOY);
-    expect(r.total).toBe(4);
-    expect(r.semana).toBe(2);
-    expect(r.volumen).toBe(85 * 5 + 85 * 6);
-    expect(r.volumenAnterior).toBe(800 + 500);
-    expect(r.cambio).toBeCloseTo((935 - 1300) / 1300);
-    expect(resumen([], HOY)).toMatchObject({ total: 0, semana: 0, volumen: 0, cambio: null });
-  });
-
   it('escala con valores redondos que contienen los datos', () => {
     const e = escala([93.3, 99.2, 102]);
     expect(e.min).toBeLessThanOrEqual(93.3);
@@ -65,17 +57,6 @@ describe('progreso: datos', () => {
     expect(posicionesX([10])).toEqual([0.5]);
     expect(posicionesX([0, 25, 100])).toEqual([0, 0.25, 1]);
     expect(posicionesX([5, 5, 5])).toEqual([0, 0.5, 1]);
-  });
-
-  it('reparte el ancho en franjas táctiles sin huecos ni solapes', () => {
-    const xs = [0, 0.1, 0.5, 1];
-    const f = xs.map((_, i) => franja(xs, i));
-    for (let i = 0; i < xs.length; i++) {
-      expect(f[i][0]).toBeLessThanOrEqual(xs[i]);
-      expect(f[i][1]).toBeGreaterThanOrEqual(xs[i]);
-      if (i) expect(f[i][0]).toBeCloseTo(f[i - 1][1]);
-    }
-    expect(franja([0.5], 0)).toEqual([0, 1]);
   });
 
   it('elige etiquetas del eje X sin solaparse', () => {
@@ -112,5 +93,142 @@ describe('progreso: datos', () => {
     expect(conSigno(12.5)).toBe('+12,5');
     expect(conSigno(-3)).toBe('−3');
     expect(conSigno(0)).toBe('0');
+  });
+
+  it('calcula la ventana del periodo y la anterior', () => {
+    const r = rangoPeriodo('4s', HISTORIAL, HOY);
+    expect(new Date(r.actual.desde)).toEqual(new Date(2026, 10, 8));
+    expect(new Date(r.actual.hasta)).toEqual(new Date(2026, 11, 6));
+    expect(r.anterior!.hasta).toBe(r.actual.desde);
+    expect(r.actual.hasta - r.actual.desde).toBe(r.anterior!.hasta - r.anterior!.desde);
+    expect(new Date(rangoPeriodo('3m', HISTORIAL, HOY).actual.desde)).toEqual(new Date(2026, 8, 6));
+    expect(new Date(rangoPeriodo('1a', HISTORIAL, HOY).actual.desde)).toEqual(new Date(2025, 11, 6));
+    const todo = rangoPeriodo('todo', HISTORIAL, HOY);
+    expect(new Date(todo.actual.desde)).toEqual(new Date(2026, 10, 24));
+    expect(todo.anterior).toBeNull();
+  });
+
+  it('cuenta un récord cada vez que se supera la marca anterior (no la primera vez)', () => {
+    const r = clavesRecord(HISTORIAL);
+    // Banca: 80×5 (primera) → 85×5 (récord) → 85×6 (récord). Dominadas: 10 reps → 12 reps (récord).
+    expect([...r].sort()).toEqual([
+      `${dia(2026, 12, 1)}|dominadas`, `${dia(2026, 12, 1)}|press-banca`, `${dia(2026, 12, 3)}|press-banca`,
+    ].sort());
+  });
+
+  it('resume el periodo frente al anterior', () => {
+    const conFin = HISTORIAL.map((s) => ({ ...s, fin: s.inicio + 50 * 60_000 }));
+    const r = resumenPeriodo(conFin, '4s', HOY);
+    expect(r.actual).toEqual({ entrenos: 4, volumen: 800 + 500 + 425 + 510, series: 2 + 3 + 2 + 1, tiempo: 200 * 60_000, records: 3 });
+    expect(r.anterior).toEqual({ entrenos: 0, volumen: 0, series: 0, tiempo: 0, records: 0 });
+    expect(resumenPeriodo(conFin, 'todo', HOY).anterior).toBeNull();
+    expect(resumenPeriodo([], '4s', HOY).actual.entrenos).toBe(0);
+  });
+
+  it('variación y su texto', () => {
+    expect(variacion(12, 10)).toEqual({ diff: 2, pct: 0.2 });
+    expect(variacion(3, 0)).toEqual({ diff: 3, pct: null });
+    expect(variacion(3, null)).toBeNull();
+    expect(textoVariacion(variacion(12, 10))).toBe('+20 %');
+    expect(textoVariacion(variacion(5, 5))).toBe('Igual');
+    expect(textoVariacion(variacion(3, 0))).toBe('+3');
+    expect(textoVariacion(null)).toBeNull();
+  });
+
+  it('racha de semanas seguidas (la semana en curso no la rompe)', () => {
+    expect(rachaSemanas(HISTORIAL, HOY)).toEqual({ actual: 2, mejor: 2 });
+    // El lunes siguiente, sin entrenar aún esa semana, la racha sigue viva.
+    expect(rachaSemanas(HISTORIAL, new Date(2026, 11, 7, 9)).actual).toBe(2);
+    // Dos semanas después sin entrenar, se rompe; la mejor se conserva.
+    expect(rachaSemanas(HISTORIAL, new Date(2026, 11, 16))).toEqual({ actual: 0, mejor: 2 });
+    expect(rachaSemanas([], HOY)).toEqual({ actual: 0, mejor: 0 });
+  });
+
+  it('evolución de un ejercicio con peso: 1RM, mejor peso y récords', () => {
+    const s = serieEjercicio(HISTORIAL, 'press-banca');
+    expect(s.tipo).toBe('peso');
+    expect(s.puntos.map((p) => [p.peso, p.repsPeso, p.record])).toEqual([[80, 5, false], [85, 5, true], [85, 6, true]]);
+    expect(s.puntos[2].marca).toBeCloseTo(85 * (1 + 6 / 30));
+    // Solo dentro del rango
+    const r = { desde: dia(2026, 12, 1, 0), hasta: dia(2026, 12, 6, 0) };
+    expect(serieEjercicio(HISTORIAL, 'press-banca', r).puntos).toHaveLength(2);
+  });
+
+  it('en los ejercicios sin pesas cuenta repeticiones, no peso', () => {
+    const s = serieEjercicio(HISTORIAL, 'dominadas');
+    expect(s.tipo).toBe('reps');
+    expect(s.puntos.map((p) => [p.marca, p.record])).toEqual([[10, false], [12, true]]);
+  });
+
+  it('ejercicios que más han mejorado en el periodo', () => {
+    const r = rangoPeriodo('4s', HISTORIAL, HOY).actual;
+    const m = masMejorados(HISTORIAL, r);
+    expect(m.map((x) => x.id)).toEqual(['dominadas', 'press-banca']);
+    expect(m[0].cambio).toBeCloseTo(0.2);
+    expect(m[0].tipo).toBe('reps');
+  });
+
+  it('volumen por semana (o por mes en periodos largos) y su media', () => {
+    const r = rangoPeriodo('4s', HISTORIAL, HOY).actual;
+    const v = volumenPorTramo(HISTORIAL, r, HOY);
+    expect(v.unidad).toBe('semana');
+    expect(v.tramos).toHaveLength(5);
+    expect(v.tramos.map((t) => t.volumen)).toEqual([0, 0, 0, 1300, 935]);
+    expect(v.tramos[4].enCurso).toBe(true);
+    expect(v.media).toBeCloseTo(1300 / 4);
+    const anual = volumenPorTramo(HISTORIAL, rangoPeriodo('1a', HISTORIAL, HOY).actual, HOY);
+    expect(anual.unidad).toBe('mes');
+    expect(anual.tramos).toHaveLength(13);
+    expect(anual.tramos.slice(-2).map((t) => t.volumen)).toEqual([1300, 935]);
+  });
+
+  it('calendario de días entrenados con niveles relativos', () => {
+    const c = calendarioDias(HISTORIAL, 2, HOY);
+    expect(c).toHaveLength(2);
+    expect(c[0][0].fecha).toBe(new Date(2026, 10, 23).getTime());
+    expect(c[0][1]).toMatchObject({ entrenos: 1, series: 2 });
+    expect(c[0][3]).toMatchObject({ entrenos: 1, series: 3, nivel: 4 });
+    expect(c[1][1].nivel).toBe(3);
+    expect(c[1][6].futuro).toBe(true);
+    expect(c[1][5].futuro).toBe(false);
+    expect(c[0][0].nivel).toBe(0);
+  });
+
+  it('series por músculo dentro del periodo', () => {
+    const r = { desde: dia(2026, 11, 26, 0), hasta: dia(2026, 12, 2, 0) };
+    expect(musculosEnRango(HISTORIAL, r)).toEqual([
+      { musculo: 'Espalda', series: 3 },
+      { musculo: 'Cuádriceps', series: 1 },
+      { musculo: 'Pecho', series: 1 },
+    ]);
+  });
+
+  it('compara este mes con el anterior', () => {
+    const c = comparativaMeses(HISTORIAL, HOY);
+    expect(c.nombreActual).toBe('Diciembre');
+    expect(c.nombreAnterior).toBe('Noviembre');
+    expect(c.metricas.map((m) => [m.id, m.actual, m.anterior])).toEqual([
+      ['entrenos', 2, 2], ['volumen', 935, 1300], ['series', 3, 5],
+    ]);
+  });
+
+  it('compara el coste de la compra: el más barato entre los más completos', () => {
+    const f = comparativaCompra([
+      { id: 'a', nombre: 'A', total: 40, encontrados: 20, faltan: [] },
+      { id: 'b', nombre: 'B', total: 30, encontrados: 18, faltan: ['x', 'y'] },
+      { id: 'c', nombre: 'C', total: 38, encontrados: 20, faltan: [] },
+      { id: 'd', nombre: 'D', total: 10, encontrados: 20, faltan: [] },
+    ], ['a', 'b', 'c']);
+    expect(f.map((x) => x.id)).toEqual(['c', 'a', 'b']);
+    expect(f.map((x) => x.masBarata)).toEqual([true, false, false]);
+    expect(f[2]).toMatchObject({ productos: 20, completa: false });
+    expect(comparativaCompra([{ id: 'a', nombre: 'A', total: 0, encontrados: 0, faltan: ['x'] }])[0].masBarata).toBe(false);
+  });
+
+  it('formatea horas', () => {
+    expect(horas(0)).toBe('0 min');
+    expect(horas(45 * 60_000)).toBe('45 min');
+    expect(horas(125 * 60_000)).toBe('2 h 5 min');
+    expect(horas(120 * 60_000)).toBe('2 h');
   });
 });

@@ -1,9 +1,18 @@
-import { useId, useMemo, useState, type FormEvent } from 'react';
-import { Barra, Cabecera, Icono, Segmentos } from '../../components/comunes.tsx';
-import { claveEleccion, eleccionDe, euros, lineaCompra, listaCompra, opcionPorDefecto, type LineaCompra, type Precios } from '../../lib/compra.ts';
-import type { Actualizar, Estado, Extra } from '../../lib/estado.ts';
+import { memo, useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { Cabecera, Esqueleto, Icono } from '../../components/comunes.tsx';
+import {
+  claveEleccion,
+  eleccionDe,
+  euros,
+  lineaCompra,
+  listaCompra,
+  opcionPorDefecto,
+  type LineaCompra,
+  type Precios,
+} from '../../lib/compra.ts';
+import type { Actualizar, Extra } from '../../lib/estado.ts';
 import { textoCantidad } from '../../lib/plan.ts';
-import type { PropsPantalla } from '../tipos.ts';
+import type { Destino, PropsPantalla } from '../tipos.ts';
 import {
   agruparPorSeccion,
   alternativaFuera,
@@ -11,9 +20,12 @@ import {
   comparativa,
   detalleProducto,
   fechaPrecios,
+  hayComparativa,
   idExtra,
+  marcadosAlFinal,
   necesidadesSemana,
   nuevaCompra,
+  progresoCarro,
   quitarExtrasMarcados,
   resumenSemana,
   textoEnvases,
@@ -23,45 +35,77 @@ import {
 import Confirmacion from './Confirmacion.tsx';
 import './compra.css';
 
-function Flecha({ abierta }: { abierta: boolean }) {
-  return (
-    <svg className="cp-flecha" data-abierta={abierta} width={20} height={20} viewBox="0 0 24 24" fill="none"
-      stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="m6 9 6 6 6-6" />
+const nombreCadena = (precios: Precios | null, id: string) => precios?.cadenas.find((c) => c.id === id)?.nombre ?? id;
+
+/** Flecha de desplegar (estática: se hoista fuera de los renders). */
+const FLECHA = (
+  <svg className="cp-flecha" width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}
+    strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="m6 9 6 6 6-6" />
+  </svg>
+);
+
+/** Casilla con fondo que crece y un check que se dibuja (ver .cp-caja en compra.css). */
+const CASILLA = (
+  <span className="cp-caja" aria-hidden="true">
+    <svg viewBox="0 0 24 24" width={18} height={18} fill="none" stroke="currentColor" strokeWidth={3}
+      strokeLinecap="round" strokeLinejoin="round">
+      <path className="cp-tic" d="m5 12.5 4.5 4.5L19 7" pathLength={1} />
     </svg>
+  </span>
+);
+
+/** Foto de un producto de la web del súper: perezosa, sin enviar referer y oculta si falla. */
+function Foto({ src }: { src: string }) {
+  const [fallo, setFallo] = useState(false);
+  if (fallo) return null;
+  return (
+    <img src={src} alt="" width={44} height={44} className="cp-foto" loading="lazy" decoding="async"
+      referrerPolicy="no-referrer" onError={() => setFallo(true)} />
   );
 }
 
-const nombreCadena = (precios: Precios | null, id: string) => precios?.cadenas.find((c) => c.id === id)?.nombre ?? id;
+function EnlaceExterno({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <a className="enlace" href={href} target="_blank" rel="noopener noreferrer">
+      <Icono nombre="externo" tam={18} /> {children}
+      <span className="solo-lector"> (se abre en otra pestaña)</span>
+    </a>
+  );
+}
 
 export default function CompraPantalla({ estado, actualizar, precios: estadoPrecios, ir }: PropsPantalla) {
   const precios = estadoPrecios.precios;
+  const cargando = estadoPrecios.cargando && !precios;
   const cadena = cadenaActiva(precios, estado.cadena);
-  const { perfil, plan } = estado;
-  const necesidades = useMemo(() => necesidadesSemana({ perfil, plan }), [perfil, plan]);
-  const lineas = useMemo(
-    () => listaCompra(precios, cadena, necesidades, estado.elecciones),
-    [precios, cadena, necesidades, estado.elecciones],
-  );
-  const resumen = useMemo(() => resumenSemana(lineas, estado.marcados), [lineas, estado.marcados]);
-  const comp = useMemo(() => (precios ? comparativa(precios, cadena, necesidades) : null), [precios, cadena, necesidades]);
-  const secciones = useMemo(() => agruparPorSeccion(lineas), [lineas]);
-  const [confirmarNueva, setConfirmarNueva] = useState(false);
+  const { perfil, plan, marcados, elecciones, extras } = estado;
 
-  const alternar = (id: string) => actualizar((e) => ({ marcados: { ...e.marcados, [id]: !e.marcados[id] } }));
-  const hayMarcas = Object.values(estado.marcados).some(Boolean);
+  const necesidades = useMemo(() => necesidadesSemana({ perfil, plan }), [perfil, plan]);
+  // Marcar un producto solo cambia `marcados`: la lista y la comparativa no se recalculan.
+  const lineas = useMemo(() => listaCompra(precios, cadena, necesidades, elecciones), [precios, cadena, necesidades, elecciones]);
+  const secciones = useMemo(() => agruparPorSeccion(lineas), [lineas]);
+  const resumen = useMemo(() => resumenSemana(lineas, marcados), [lineas, marcados]);
+  const varias = hayComparativa(precios);
+  const comp = useMemo(
+    () => (precios && varias ? comparativa(precios, cadena, necesidades) : null),
+    [precios, varias, cadena, necesidades],
+  );
+
+  const alternar = useCallback((id: string) => actualizar((e) => ({ marcados: { ...e.marcados, [id]: !e.marcados[id] } })), [actualizar]);
+  const elegir = useCallback(
+    (id: string, i: number) => actualizar((e) => ({ elecciones: { ...e.elecciones, [claveEleccion(cadena, id)]: i } })),
+    [actualizar, cadena],
+  );
+  const cambiarCadena = useCallback((c: string) => actualizar({ cadena: c }), [actualizar]);
+  const [confirmarNueva, setConfirmarNueva] = useState(false);
+  const hayMarcas = resumen.comprados > 0 || extras.some((x) => marcados[x.id]);
 
   return (
     <>
       <Cabecera ante="Para tu plan de la semana" titulo="Compra" />
 
-      {estadoPrecios.cargando && (
-        <div className="tarjeta cargando" role="status">
-          <p className="cp-sin-margen">Cargando los precios del día…</p>
-        </div>
-      )}
-      {estadoPrecios.error && (
-        <div className="aviso" role="alert">
+      {estadoPrecios.error && !precios && (
+        <div className="aviso cp-aviso" role="alert">
           <p className="cp-sin-margen">
             <b>No se han podido cargar los precios</b> ({estadoPrecios.error}). La lista funciona igual, pero sin importes.
           </p>
@@ -71,43 +115,33 @@ export default function CompraPantalla({ estado, actualizar, precios: estadoPrec
         </div>
       )}
 
-      {precios && precios.cadenas.length > 0 && (
-        <Segmentos etiqueta="Supermercado" valor={cadena} onCambio={(c) => actualizar({ cadena: c })}
-          opciones={precios.cadenas.map((c) => ({ id: c.id, nombre: c.nombre }))} />
-      )}
-      {precios && (
-        <p className="cp-sin-margen suave pequeno cp-fecha">
-          Precios del {fechaPrecios(precios.fuente.actualizado, false)}
-        </p>
+      {cargando ? (
+        <div className="cp-selector-carga" aria-hidden="true">
+          <Esqueleto alto={40} ancho="100%" radio={999} />
+        </div>
+      ) : (
+        precios && <SelectorCadena precios={precios} cadena={cadena} onCadena={cambiarCadena} />
       )}
 
       {lineas.length === 0 ? (
-        <div className="tarjeta">
+        <div className="tarjeta cp-vacia">
           <p className="vacio">Tu plan de comidas no tiene recetas esta semana, así que no hay nada que comprar.</p>
           <button type="button" className="boton" onClick={() => ir('comidas')}>Ir al plan de comidas</button>
         </div>
       ) : (
         <>
-          <TarjetaResumen resumen={resumen} nombre={nombreCadena(precios, cadena)} conPrecios={!!precios} />
-          {precios && comp && (
-            <TarjetaComparativa comp={comp} cadena={cadena} total={lineas.length}
-              onCadena={(c) => actualizar({ cadena: c })} />
-          )}
+          <TarjetaResumen resumen={resumen} nombre={nombreCadena(precios, cadena)} conPrecios={!!precios} cargando={cargando} />
+          {cargando && <EsqueletoComparativa />}
+          {comp && <TarjetaComparativa comp={comp} cadena={cadena} total={lineas.length} onCadena={cambiarCadena} />}
+          {precios && !varias && <SoloUnaCadena nombre={nombreCadena(precios, cadena)} ir={ir} />}
           {secciones.map((s) => (
-            <section key={s.seccion} aria-labelledby={`cp-${s.seccion}`} className="cp-seccion">
-              <h2 className="etiqueta" id={`cp-${s.seccion}`}>{s.seccion}</h2>
-              <ul className="tarjeta lista cp-lista">
-                {s.lineas.map((l) => (
-                  <Articulo key={l.id} linea={l} estado={estado} actualizar={actualizar} precios={precios}
-                    cadena={cadena} marcado={!!estado.marcados[l.id]} onMarcar={() => alternar(l.id)} />
-                ))}
-              </ul>
-            </section>
+            <SeccionLista key={s.seccion} seccion={s.seccion} lineas={s.lineas} marcados={marcados} elecciones={elecciones}
+              precios={precios} cadena={cadena} cargando={cargando} onMarcar={alternar} onElegir={elegir} />
           ))}
         </>
       )}
 
-      <Extras estado={estado} actualizar={actualizar} onMarcar={alternar} />
+      <Extras extras={extras} marcados={marcados} actualizar={actualizar} onMarcar={alternar} />
 
       {confirmarNueva ? (
         <Confirmacion texto="¿Empezar una nueva compra? Se desmarcará todo y se borrarán los artículos extra que ya hayas marcado."
@@ -117,7 +151,7 @@ export default function CompraPantalla({ estado, actualizar, precios: estadoPrec
             setConfirmarNueva(false);
           }} />
       ) : (
-        <button type="button" className="boton borde" disabled={!hayMarcas} onClick={() => setConfirmarNueva(true)}>
+        <button type="button" className="boton borde pulsable" disabled={!hayMarcas} onClick={() => setConfirmarNueva(true)}>
           <Icono nombre="cambiar" tam={18} /> Nueva compra
         </button>
       )}
@@ -127,54 +161,135 @@ export default function CompraPantalla({ estado, actualizar, precios: estadoPrec
   );
 }
 
-function TarjetaResumen({ resumen, nombre, conPrecios }: { resumen: ResumenSemana; nombre: string; conPrecios: boolean }) {
-  const { comprados, productos } = resumen;
-  return (
-    <div className="tarjeta acento">
-      {conPrecios ? (
-        <>
-          <p className="cp-sin-margen suave">Total de la semana en {nombre}</p>
-          <p className="grande num cp-sin-margen">{euros(resumen.total)}</p>
-          <p className="cp-sin-margen">
-            Te queda por comprar <b className="num">{euros(resumen.pendiente)}</b>
-          </p>
-        </>
-      ) : (
-        <p className="cp-sin-margen h3">Lista de la semana</p>
-      )}
-      <Barra pct={productos ? (comprados / productos) * 100 : 0} etiqueta="Productos comprados" />
-      <p className="cp-sin-margen suave pequeno">
-        {comprados} de {productos} productos en el carro
-        {conPrecios && resumen.sinPrecio.length > 0 &&
-          ` · ${resumen.sinPrecio.length} sin precio en ${nombre} (no suman al total)`}
+// ---------------------------------------------------------------- Supermercado
+
+const SelectorCadena = memo(function SelectorCadena({ precios, cadena, onCadena }: {
+  precios: Precios; cadena: string; onCadena: (c: string) => void;
+}) {
+  const fecha = fechaPrecios(precios.fuente.actualizado, false);
+  if (precios.cadenas.length <= 1)
+    return (
+      <p className="cp-sin-margen suave pequeno cp-fecha">
+        Precios de <b className="cp-tinta">{nombreCadena(precios, cadena)}</b> del {fecha}
       </p>
+    );
+  return (
+    <div className="cp-selector">
+      <div className="cp-cadenas-chips" role="group" aria-label="Supermercado">
+        {precios.cadenas.map((c) => (
+          <button key={c.id} type="button" className="pulsable" aria-pressed={c.id === cadena} onClick={() => onCadena(c.id)}>
+            {c.nombre}
+          </button>
+        ))}
+      </div>
+      <p className="cp-sin-margen suave pequeno cp-fecha">Precios del {fecha}</p>
+    </div>
+  );
+});
+
+// ---------------------------------------------------------------- Resumen
+
+const TarjetaResumen = memo(function TarjetaResumen({ resumen, nombre, conPrecios, cargando }: {
+  resumen: ResumenSemana; nombre: string; conPrecios: boolean; cargando: boolean;
+}) {
+  const { comprados, productos } = resumen;
+  const pct = progresoCarro(resumen);
+  const completo = productos > 0 && comprados === productos;
+  return (
+    <section className="cp-resumen" aria-label="Resumen de la compra">
+      {cargando ? (
+        <div className="cp-resumen-cifras" aria-hidden="true">
+          <Esqueleto alto={14} ancho="55%" className="cp-esq-claro" />
+          <Esqueleto alto={34} ancho={140} className="cp-esq-claro" />
+          <Esqueleto alto={14} ancho="40%" className="cp-esq-claro" />
+        </div>
+      ) : conPrecios ? (
+        <div className="cp-resumen-cifras">
+          <p className="cp-sin-margen cp-resumen-ante">{completo ? 'Todo en el carro' : 'Te queda por comprar'}</p>
+          <p className="cp-sin-margen cp-resumen-total num">{euros(resumen.pendiente)}</p>
+          <p className="cp-sin-margen cp-resumen-ante">
+            de <span className="num">{euros(resumen.total)}</span> en {nombre}
+          </p>
+        </div>
+      ) : (
+        <p className="cp-sin-margen cp-resumen-total">Lista de la semana</p>
+      )}
+      <div className="cp-barra" role="progressbar" aria-label="Productos en el carro" aria-valuemin={0}
+        aria-valuemax={productos} aria-valuenow={comprados} aria-valuetext={`${comprados} de ${productos}`}>
+        <span style={{ transform: `scaleX(${pct})` }} />
+      </div>
+      <p className="cp-sin-margen cp-resumen-pie">
+        <span className="num">{comprados} de {productos}</span> productos en el carro
+        {conPrecios && resumen.sinPrecio.length > 0 &&
+          ` · ${resumen.sinPrecio.length} sin precio en ${nombre} (no suman)`}
+      </p>
+      {cargando && <span className="solo-lector" role="status">Cargando los precios del día</span>}
+    </section>
+  );
+});
+
+// ---------------------------------------------------------------- Comparativa
+
+function EsqueletoComparativa() {
+  return (
+    <div className="tarjeta cp-comp" aria-hidden="true">
+      <Esqueleto alto={20} ancho="70%" />
+      <Esqueleto alto={14} ancho="90%" />
+      {[0, 1, 2].map((i) => <Esqueleto key={i} alto={58} radio={14} />)}
     </div>
   );
 }
 
-function TarjetaComparativa({ comp, cadena, total, onCadena }: {
+function SoloUnaCadena({ nombre, ir }: { nombre: string; ir: (d: Destino) => void }) {
+  return (
+    <section className="tarjeta cp-comp" aria-labelledby="cp-comparar">
+      <h2 className="h2" id="cp-comparar">Compara supermercados</h2>
+      <p className="cp-sin-margen suave cp-parrafo">
+        Ahora solo tienes activado {nombre}. Activa otro en Ajustes para ver dónde sale más barata la semana y la cesta
+        óptima repartida entre tiendas.
+      </p>
+      <button type="button" className="boton secundario pulsable" onClick={() => ir('ajustes')}>
+        <Icono nombre="ajustes" tam={18} /> Elegir supermercados
+      </button>
+    </section>
+  );
+}
+
+const TarjetaComparativa = memo(function TarjetaComparativa({ comp, cadena, total, onCadena }: {
   comp: Comparativa; cadena: string; total: number; onCadena: (c: string) => void;
 }) {
-  const baratoCompleto = comp.cadenas
-    .filter((c) => c.encontrados === total)
-    .reduce<string | null>((a, c) => (a == null || c.total < (comp.cadenas.find((x) => x.id === a)?.total ?? Infinity) ? c.id : a), null);
+  const { baratoCompleto, maximo } = useMemo(() => {
+    let barato: { id: string; total: number } | null = null;
+    let max = 0;
+    for (const c of comp.cadenas) {
+      if (c.total > max) max = c.total;
+      if (c.encontrados === total && (!barato || c.total < barato.total)) barato = c;
+    }
+    return { baratoCompleto: barato?.id ?? null, maximo: max };
+  }, [comp, total]);
+
   return (
-    <section className="tarjeta" aria-labelledby="cp-comparativa">
-      <h2 className="h2" id="cp-comparativa">Comparativa por supermercado</h2>
-      <p className="cp-sin-margen suave pequeno">Con el producto más barato de cada tienda para todo el plan de la semana.</p>
+    <section className="tarjeta cp-comp" aria-labelledby="cp-comparativa">
+      <h2 className="h2" id="cp-comparativa">Comparativa</h2>
+      <p className="cp-sin-margen suave pequeno cp-parrafo">
+        Toda la semana con el producto más barato de cada tienda. Toca una para usar sus precios.
+      </p>
       <ul className="cp-cadenas">
         {comp.cadenas.map((c) => (
           <li key={c.id}>
-            <button type="button" className="cp-cadena" aria-pressed={c.id === cadena} onClick={() => onCadena(c.id)}>
+            <button type="button" className="cp-cadena pulsable" aria-pressed={c.id === cadena} onClick={() => onCadena(c.id)}>
               <span className="cp-cadena-fila">
                 <b>{c.nombre}</b>
                 <b className="num">{c.encontrados ? euros(c.total) : '—'}</b>
               </span>
+              <span className="cp-cadena-barra" aria-hidden="true">
+                <span style={{ transform: `scaleX(${maximo ? c.total / maximo : 0})` }} />
+              </span>
               <span className="cp-cadena-fila suave pequeno">
                 <span>
                   {c.encontrados} de {total} productos
-                  {c.id === baratoCompleto && <span className="chip acento cp-chip">Lo tiene todo y es la más barata</span>}
                 </span>
+                {c.id === baratoCompleto && <span className="chip acento cp-chip">La más barata con todo</span>}
               </span>
               {c.faltan.length > 0 && (
                 <span className="suave pequeno cp-faltan">
@@ -186,9 +301,12 @@ function TarjetaComparativa({ comp, cadena, total, onCadena }: {
         ))}
       </ul>
 
-      <div className="caja cp-optima">
-        <p className="cp-sin-margen h3">Cesta óptima: <span className="num">{euros(comp.optima.total)}</span></p>
-        <p className="cp-sin-margen pequeno">
+      <div className="cp-optima">
+        <p className="cp-sin-margen cp-optima-titulo">
+          <span>Cesta óptima</span>
+          <b className="num">{euros(comp.optima.total)}</b>
+        </p>
+        <p className="cp-sin-margen pequeno suave">
           Comprando cada cosa donde sale más barata
           {comp.optima.sinPrecio > 0 && ` (${comp.optima.sinPrecio} sin precio en ninguna tienda)`}.
         </p>
@@ -212,112 +330,220 @@ function TarjetaComparativa({ comp, cadena, total, onCadena }: {
       </div>
     </section>
   );
+});
+
+// ---------------------------------------------------------------- Lista por secciones
+
+/**
+ * Animación FLIP al reordenar: antes de que React mueva los nodos se guarda su posición y,
+ * tras el cambio, cada uno sale desde donde estaba (solo transform).
+ */
+function useReordenAnimado(claves: string) {
+  const nodos = useRef(new Map<string, HTMLElement>());
+  const previas = useRef<Map<string, number> | null>(null);
+  const ultima = useRef(claves);
+  if (ultima.current !== claves) {
+    ultima.current = claves;
+    // Posición visual actual (incluye una animación anterior a medias: así se puede interrumpir).
+    previas.current = new Map([...nodos.current].map(([k, el]) => [k, el.getBoundingClientRect().top]));
+  }
+  useLayoutEffect(() => {
+    const antes = previas.current;
+    previas.current = null;
+    if (!antes || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const els = [...nodos.current];
+    for (const [, el] of els) {
+      el.style.transition = 'none';
+      el.style.transform = '';
+    }
+    const movidos: HTMLElement[] = [];
+    for (const [k, el] of els) {
+      const y = antes.get(k);
+      const d = y == null ? 0 : y - el.getBoundingClientRect().top;
+      if (Math.abs(d) < 1) continue;
+      el.style.transform = `translateY(${d}px)`;
+      movidos.push(el);
+    }
+    if (movidos.length) void movidos[0].offsetHeight; // fija la posición de partida antes de animar
+    for (const [, el] of els) {
+      el.style.transition = '';
+      el.style.transform = '';
+    }
+  }, [claves]);
+  return nodos.current;
 }
 
-function Articulo({ linea, estado, actualizar, precios, cadena, marcado, onMarcar }: {
-  linea: LineaCompra;
-  estado: Estado;
-  actualizar: Actualizar;
+const SeccionLista = memo(function SeccionLista({ seccion, lineas, marcados, elecciones, precios, cadena, cargando, onMarcar, onElegir }: {
+  seccion: string;
+  lineas: LineaCompra[];
+  marcados: Record<string, boolean>;
+  elecciones: Record<string, number>;
   precios: Precios | null;
   cadena: string;
+  cargando: boolean;
+  onMarcar: (id: string) => void;
+  onElegir: (id: string, i: number) => void;
+}) {
+  const id = useId();
+  const orden = useMemo(() => marcadosAlFinal(lineas, marcados), [lineas, marcados]);
+  const nodos = useReordenAnimado(useMemo(() => orden.map((l) => l.id).join('|'), [orden]));
+  const hechos = useMemo(() => lineas.filter((l) => marcados[l.id]).length, [lineas, marcados]);
+  return (
+    <section aria-labelledby={id} className="cp-seccion">
+      <h2 className="etiqueta cp-etiqueta" id={id}>
+        <span>{seccion}</span>
+        <span className="num cp-contador">{hechos}/{lineas.length}</span>
+      </h2>
+      <ul className="tarjeta cp-lista">
+        {orden.map((l) => (
+          <li key={l.id} className="cp-linea" data-marcado={!!marcados[l.id]}
+            ref={(el) => {
+              if (el) nodos.set(l.id, el);
+              return () => void nodos.delete(l.id);
+            }}>
+            <Articulo linea={l} marcado={!!marcados[l.id]} eleccion={eleccionDe(elecciones, cadena, l.id)}
+              precios={precios} cadena={cadena} cargando={cargando} onMarcar={onMarcar} onElegir={onElegir} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+});
+
+const Articulo = memo(function Articulo({ linea, marcado, eleccion, precios, cadena, cargando, onMarcar, onElegir }: {
+  linea: LineaCompra;
   marcado: boolean;
-  onMarcar: () => void;
+  eleccion: number | undefined;
+  precios: Precios | null;
+  cadena: string;
+  cargando: boolean;
+  onMarcar: (id: string) => void;
+  onElegir: (id: string, i: number) => void;
 }) {
   const [abierto, setAbierto] = useState(false);
+  // El panel se monta la primera vez que se abre y se queda para poder animar el cierre.
+  const [montado, setMontado] = useState(false);
   const idPanel = useId();
   const p = linea.producto;
-  const opciones = precios?.ingredientes[linea.id]?.[cadena] ?? [];
-  const porDefecto = precios ? opcionPorDefecto(precios, cadena, linea.id, linea.gramos) : 0;
-  const elegida = Math.min(eleccionDe(estado.elecciones, cadena, linea.id) ?? porDefecto, Math.max(0, opciones.length - 1));
-  const fuera = precios && !p ? alternativaFuera(precios, linea, cadena) : null;
+  const fuera = useMemo(() => (precios && !p ? alternativaFuera(precios, linea, cadena) : null), [precios, p, linea, cadena]);
   const envases = textoEnvases(linea);
 
   return (
-    <li className="cp-linea">
+    <>
       <div className="cp-fila">
-        <button type="button" className="articulo cp-check" aria-pressed={marcado} onClick={onMarcar}>
-          <span className="caja-check">{marcado && <Icono nombre="check" tam={16} grosor={3} />}</span>
+        <button type="button" className="cp-check" aria-pressed={marcado} onClick={() => onMarcar(linea.id)}>
+          {CASILLA}
           <span className="cp-texto">
-            <span className="nombre-articulo">{linea.nombre}</span>
+            <span className="cp-nombre">{linea.nombre}</span>
             <span className="suave pequeno">{textoCantidad(linea.id, linea.gramos)} para la semana</span>
           </span>
         </button>
-        {linea.coste != null && <b className="num cp-coste">{euros(linea.coste)}</b>}
+        {cargando ? (
+          <Esqueleto alto={18} ancho={56} />
+        ) : (
+          linea.coste != null && <b className="num cp-coste">{euros(linea.coste)}</b>
+        )}
       </div>
+
+      {cargando && (
+        <div className="cp-sangria" aria-hidden="true">
+          <Esqueleto alto={56} radio={12} />
+        </div>
+      )}
 
       {p && (
         <>
-          <button type="button" className="cp-producto" aria-expanded={abierto} aria-controls={idPanel}
-            onClick={() => setAbierto((a) => !a)}>
-            {p.foto && <img src={p.foto} alt="" width={40} height={40} loading="lazy" className="cp-foto"
-              onError={(e) => (e.currentTarget.style.display = 'none')} />}
+          <button type="button" className="cp-producto cp-sangria" aria-expanded={abierto} aria-controls={idPanel}
+            onClick={() => {
+              setMontado(true);
+              setAbierto((a) => !a);
+            }}>
+            {p.foto && <Foto key={p.foto} src={p.foto} />}
             <span className="cp-texto">
               <span className="cp-producto-nombre">{p.nombre}</span>
               <span className="suave pequeno">{detalleProducto(p, linea.id)}</span>
               {envases && <span className="suave pequeno">{envases}</span>}
             </span>
             <span className="solo-lector">{abierto ? 'Ocultar alternativas' : 'Ver alternativas'}</span>
-            <Flecha abierta={abierto} />
+            {FLECHA}
           </button>
-          {abierto && (
-            <div id={idPanel} className="cp-panel">
-              {opciones.length > 1 ? (
-                <div role="group" aria-label={`Productos para ${linea.nombre}`} className="cp-opciones">
-                  {opciones.map((op, i) => {
-                    const l = lineaCompra(precios, cadena, linea.id, linea.gramos, i);
-                    return (
-                      <button key={i} type="button" className="opcion" aria-pressed={i === elegida}
-                        onClick={() => actualizar((e) => ({ elecciones: { ...e.elecciones, [claveEleccion(cadena, linea.id)]: i } }))}>
-                        <span className="cp-texto">
-                          <b>{op.nombre}</b>
-                          <span>{detalleProducto(op, linea.id)}</span>
-                          {l.coste != null && <span>Para la semana: {euros(l.coste)}{i === porDefecto ? ' · la opción más barata' : ''}</span>}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              ) : (
-                <p className="cp-sin-margen suave pequeno">No hay más productos equivalentes en {nombreCadena(precios, cadena)}.</p>
-              )}
-              {p.url && (
-                <a className="enlace" href={p.url} target="_blank" rel="noopener noreferrer">
-                  <Icono nombre="externo" tam={18} /> Ver en la tienda
-                  <span className="solo-lector"> (se abre en otra pestaña)</span>
-                </a>
+          <div id={idPanel} className="cp-desplegable cp-sangria" data-abierto={abierto} inert={!abierto}>
+            <div className="cp-desplegable-dentro">
+              {montado && precios && (
+                <Alternativas linea={linea} precios={precios} cadena={cadena} eleccion={eleccion} onElegir={onElegir} />
               )}
             </div>
-          )}
+          </div>
         </>
       )}
 
       {precios && !p && (
-        <div className="cp-falta pequeno">
+        <div className="cp-falta cp-sangria pequeno">
           <p className="cp-sin-margen">No lo hemos encontrado en {nombreCadena(precios, cadena)}.</p>
           {fuera?.linea.producto ? (
-            <p className="cp-sin-margen suave">
-              Más barato en <b>{fuera.nombre}</b>: {fuera.linea.producto.nombre} · {euros(fuera.linea.coste ?? 0)} para la semana.
+            <p className="cp-sin-margen">
+              Más barato en <b>{fuera.nombre}</b>: {fuera.linea.producto.nombre} · <span className="num">{euros(fuera.linea.coste ?? 0)}</span> para la semana.
             </p>
           ) : (
-            <p className="cp-sin-margen suave">Tampoco está en las demás tiendas.</p>
+            <p className="cp-sin-margen">
+              {precios.cadenas.length > 1 ? 'Tampoco está en las demás tiendas.' : 'Activa más supermercados en Ajustes para buscarlo en otras tiendas.'}
+            </p>
           )}
-          {fuera?.linea.producto?.url && (
-            <a className="enlace" href={fuera.linea.producto.url} target="_blank" rel="noopener noreferrer">
-              <Icono nombre="externo" tam={18} /> Ver en {fuera.nombre}
-              <span className="solo-lector"> (se abre en otra pestaña)</span>
-            </a>
-          )}
+          {fuera?.linea.producto?.url && <EnlaceExterno href={fuera.linea.producto.url}>Ver en {fuera.nombre}</EnlaceExterno>}
         </div>
       )}
-    </li>
+    </>
+  );
+});
+
+function Alternativas({ linea, precios, cadena, eleccion, onElegir }: {
+  linea: LineaCompra; precios: Precios; cadena: string; eleccion: number | undefined; onElegir: (id: string, i: number) => void;
+}) {
+  const opciones = precios.ingredientes[linea.id]?.[cadena] ?? [];
+  const porDefecto = opcionPorDefecto(precios, cadena, linea.id, linea.gramos);
+  const elegida = Math.min(eleccion ?? porDefecto, Math.max(0, opciones.length - 1));
+  const costes = useMemo(
+    () => opciones.map((_, i) => lineaCompra(precios, cadena, linea.id, linea.gramos, i).coste),
+    [opciones, precios, cadena, linea.id, linea.gramos],
+  );
+  const url = linea.producto?.url;
+  return (
+    <div className="cp-panel">
+      {opciones.length > 1 ? (
+        <div role="group" aria-label={`Productos para ${linea.nombre}`} className="cp-opciones">
+          {opciones.map((op, i) => (
+            <button key={i} type="button" className="opcion cp-opcion" aria-pressed={i === elegida} onClick={() => onElegir(linea.id, i)}>
+              <span className="cp-texto">
+                <b>{op.nombre}</b>
+                <span>{detalleProducto(op, linea.id)}</span>
+                {costes[i] != null && (
+                  <span>
+                    Para la semana: <span className="num">{euros(costes[i]!)}</span>
+                    {i === porDefecto ? ' · la opción más barata' : ''}
+                  </span>
+                )}
+              </span>
+            </button>
+          ))}
+        </div>
+      ) : (
+        <p className="cp-sin-margen suave pequeno">No hay más productos equivalentes en {nombreCadena(precios, cadena)}.</p>
+      )}
+      {url && <EnlaceExterno href={url}>Ver en la tienda</EnlaceExterno>}
+    </div>
   );
 }
 
-function Extras({ estado, actualizar, onMarcar }: { estado: Estado; actualizar: Actualizar; onMarcar: (id: string) => void }) {
+// ---------------------------------------------------------------- Extras
+
+const Extras = memo(function Extras({ extras, marcados, actualizar, onMarcar }: {
+  extras: Extra[]; marcados: Record<string, boolean>; actualizar: Actualizar; onMarcar: (id: string) => void;
+}) {
   const [texto, setTexto] = useState('');
   const [confirmar, setConfirmar] = useState(false);
   const idCampo = useId();
-  const marcados = estado.extras.filter((x) => estado.marcados[x.id]).length;
+  const idTitulo = useId();
+  const marcadosExtra = extras.filter((x) => marcados[x.id]).length;
 
   const anadir = (e: FormEvent) => {
     e.preventDefault();
@@ -335,26 +561,28 @@ function Extras({ estado, actualizar, onMarcar }: { estado: Estado; actualizar: 
     });
 
   return (
-    <section className="cp-seccion" aria-labelledby="cp-extras">
-      <h2 className="etiqueta" id="cp-extras">Otros artículos</h2>
+    <section className="cp-seccion" aria-labelledby={idTitulo}>
+      <h2 className="etiqueta cp-etiqueta" id={idTitulo}>Otros artículos</h2>
       <div className="tarjeta">
         <form className="cp-anadir" onSubmit={anadir}>
           <label htmlFor={idCampo} className="solo-lector">Añadir un artículo a la lista</label>
           <input id={idCampo} className="entrada" value={texto} onChange={(e) => setTexto(e.target.value)}
             placeholder="Ej.: papel de cocina" autoComplete="off" enterKeyHint="done" maxLength={80} />
-          <button type="submit" className="boton" disabled={!texto.trim()}>
+          <button type="submit" className="boton pulsable" disabled={!texto.trim()}>
             <Icono nombre="mas" tam={18} /> Añadir
           </button>
         </form>
-        {estado.extras.length === 0 ? (
+        {extras.length === 0 ? (
           <p className="cp-sin-margen suave pequeno">Apunta aquí lo que necesites además del plan.</p>
         ) : (
-          <ul className="lista cp-lista cp-sub">
-            {estado.extras.map((x) => (
-              <li key={x.id} className="cp-fila">
-                <button type="button" className="articulo cp-check" aria-pressed={!!estado.marcados[x.id]} onClick={() => onMarcar(x.id)}>
-                  <span className="caja-check">{estado.marcados[x.id] && <Icono nombre="check" tam={16} grosor={3} />}</span>
-                  <span className="nombre-articulo">{x.nombre}</span>
+          <ul className="cp-lista cp-sub">
+            {extras.map((x) => (
+              <li key={x.id} className="cp-linea cp-fila" data-marcado={!!marcados[x.id]}>
+                <button type="button" className="cp-check" aria-pressed={!!marcados[x.id]} onClick={() => onMarcar(x.id)}>
+                  {CASILLA}
+                  <span className="cp-texto">
+                    <span className="cp-nombre">{x.nombre}</span>
+                  </span>
                 </button>
                 <button type="button" className="icono-boton cp-borrar" aria-label={`Borrar ${x.nombre}`} onClick={() => borrar(x.id)}>
                   <Icono nombre="papelera" tam={20} />
@@ -363,9 +591,9 @@ function Extras({ estado, actualizar, onMarcar }: { estado: Estado; actualizar: 
             ))}
           </ul>
         )}
-        {marcados > 0 &&
+        {marcadosExtra > 0 &&
           (confirmar ? (
-            <Confirmacion texto={`¿Quitar de la lista ${marcados === 1 ? 'el artículo marcado' : `los ${marcados} artículos marcados`}?`}
+            <Confirmacion texto={`¿Quitar de la lista ${marcadosExtra === 1 ? 'el artículo marcado' : `los ${marcadosExtra} artículos marcados`}?`}
               si="Quitar" onNo={() => setConfirmar(false)}
               onSi={() => {
                 actualizar((e) => quitarExtrasMarcados(e));
@@ -379,7 +607,7 @@ function Extras({ estado, actualizar, onMarcar }: { estado: Estado; actualizar: 
       </div>
     </section>
   );
-}
+});
 
 function Fuente({ precios }: { precios: Precios }) {
   const atrasadas = precios.cadenas.filter((c) => !c.fresco).map((c) => c.nombre);

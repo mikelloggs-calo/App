@@ -1,5 +1,6 @@
 // Utilidades para normalizar productos de supermercado: precio por kg y tamaño del envase.
 import type { Ingrediente } from '../data/ingredientes.ts';
+import type { OpcionProducto, Precios } from './compra.ts';
 
 export interface ProductoCrudo {
   supermarket?: string;
@@ -128,4 +129,169 @@ export function gramosEnvase(p: ProductoCrudo, ing?: Pick<Ingrediente, 'unidad'>
   // Productos que se cuentan por piezas (huevos): múltiplo exacto de la pieza.
   if (ing?.unidad) return Math.max(1, Math.round(g / ing.unidad.g)) * ing.unidad.g;
   return redondearEnvase(g);
+}
+
+// ---------------------------------------------------------------------------------------
+// Archivos de precios publicados (public/data/precios/), uno por supermercado.
+//
+// - index.json: metadatos (fecha, fuente y cadenas con nº de productos y tamaño del archivo).
+// - <cadena>.json: los productos de esa cadena para cada ingrediente, en formato compacto
+//   para que pese poco (se descarga solo si el supermercado está activo en Ajustes):
+//     { v: 1, id, u: [prefijo, sufijo], f: [prefijo, sufijo], i: { <ingrediente>: Fila[] } }
+//   Fila = [nombre, precio, eurKg, g, url, foto]. `url` y `foto` van sin el prefijo y el
+//   sufijo comunes a toda la cadena (u y f): "30006/pechugas-pollo…" en vez de la URL
+//   entera. `marca` no se publica: la app no la usa.
+// ---------------------------------------------------------------------------------------
+
+/** Opciones de producto por ingrediente de una sola cadena (lo que lleva <cadena>.json). */
+export type IngredientesCadena = Record<string, OpcionProducto[]>;
+
+export interface CadenaIndice {
+  id: string;
+  nombre: string;
+  /** Productos del catálogo leído (no solo los emparejados). */
+  productos: number;
+  fresco: boolean;
+  /** Tamaño de <id>.json en bytes, y comprimido (lo que se descarga de verdad). */
+  bytes: number;
+  gzip: number;
+  /** Ingredientes con al menos un producto en esa cadena. */
+  encontrados: number;
+}
+
+export interface IndicePrecios {
+  v: 1;
+  generado: string;
+  fuente: Precios['fuente'];
+  /** Ingredientes que busca la app (para "32 de 42"). */
+  ingredientes: number;
+  cadenas: CadenaIndice[];
+}
+
+type Fila = [nombre: string, precio: number, eurKg: number, g: number | null, url: string | null, foto: string | null];
+
+export interface ArchivoCadena {
+  v: 1;
+  id: string;
+  u: [string, string];
+  f: [string, string];
+  i: Record<string, Fila[]>;
+}
+
+/** Ids de cadena válidos como nombre de archivo (nada de rutas). */
+export const ID_CADENA = /^[a-z0-9_-]{1,32}$/;
+
+function prefijoComun(textos: string[]): string {
+  if (textos.length < 2) return '';
+  let p = textos[0];
+  for (const t of textos) while (!t.startsWith(p)) p = p.slice(0, -1);
+  return p;
+}
+
+function sufijoComun(textos: string[]): string {
+  if (textos.length < 2) return '';
+  let s = textos[0];
+  for (const t of textos) while (!t.endsWith(s)) s = s.slice(1);
+  return s;
+}
+
+/** Prefijo y sufijo que comparten todas las URL (para no repetirlos en cada producto). */
+function afijos(urls: (string | null)[]): [string, string] {
+  const lista = urls.filter((u): u is string => !!u);
+  const pre = prefijoComun(lista);
+  const suf = sufijoComun(lista.map((u) => u.slice(pre.length)));
+  return [pre, suf];
+}
+
+const recortar = (u: string | null, [pre, suf]: [string, string]) =>
+  u == null ? null : u.slice(pre.length, u.length - suf.length);
+
+export function codificarCadena(id: string, ingredientes: IngredientesCadena): ArchivoCadena {
+  const ops = Object.values(ingredientes).flat();
+  const u = afijos(ops.map((o) => o.url));
+  const f = afijos(ops.map((o) => o.foto));
+  const i: Record<string, Fila[]> = {};
+  for (const [ing, lista] of Object.entries(ingredientes))
+    i[ing] = lista.map((o) => [o.nombre, o.precio, o.eurKg, o.g, recortar(o.url, u), recortar(o.foto, f)]);
+  return { v: 1, id, u, f, i };
+}
+
+const esNum = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
+const texto = (s: unknown): string => (typeof s === 'string' ? s : '');
+
+/** Solo URL https: lo que viene de fuera nunca acaba como `javascript:` en un enlace o imagen. */
+function urlSegura(parte: unknown, [pre, suf]: [string, string]): string | null {
+  if (typeof parte !== 'string') return null;
+  const u = pre + parte + suf;
+  return /^https:\/\/[^\s"'<>]+$/.test(u) ? u : null;
+}
+
+function leerAfijos(a: unknown): [string, string] {
+  return Array.isArray(a) ? [texto(a[0]), texto(a[1])] : ['', ''];
+}
+
+/** Lee <cadena>.json. Descarta filas mal formadas; lanza un error si el archivo no es válido. */
+export function decodificarCadena(datos: unknown): IngredientesCadena {
+  const a = datos as Partial<ArchivoCadena> | null;
+  if (!a || typeof a !== 'object' || a.v !== 1 || !a.i || typeof a.i !== 'object') throw new Error('Archivo de precios no válido');
+  const u = leerAfijos(a.u);
+  const f = leerAfijos(a.f);
+  const res: IngredientesCadena = {};
+  for (const [ing, filas] of Object.entries(a.i)) {
+    if (!Array.isArray(filas)) continue;
+    const ops: OpcionProducto[] = [];
+    for (const fila of filas) {
+      if (!Array.isArray(fila)) continue;
+      const [nombre, precio, eurKg, g] = fila;
+      if (typeof nombre !== 'string' || !esNum(precio) || !esNum(eurKg) || !(eurKg > 0)) continue;
+      ops.push({
+        nombre,
+        marca: null,
+        precio,
+        eurKg,
+        g: esNum(g) && g > 0 ? g : null,
+        url: urlSegura(fila[4], u),
+        foto: urlSegura(fila[5], f),
+      });
+    }
+    if (ops.length) res[ing] = ops;
+  }
+  return res;
+}
+
+/** Lee index.json (y descarta cadenas con un id que no sirva de nombre de archivo). */
+export function leerIndice(datos: unknown): IndicePrecios {
+  const d = datos as Partial<IndicePrecios> | null;
+  if (!d || typeof d !== 'object' || !Array.isArray(d.cadenas)) throw new Error('Índice de precios no válido');
+  const fuente = (d.fuente ?? {}) as Partial<Precios['fuente']>;
+  return {
+    v: 1,
+    generado: texto(d.generado),
+    fuente: { nombre: texto(fuente.nombre), url: urlSegura(fuente.url, ['', '']) ?? '', actualizado: texto(fuente.actualizado) },
+    ingredientes: esNum(d.ingredientes) ? d.ingredientes : 0,
+    cadenas: d.cadenas
+      .filter((c) => c && typeof c === 'object' && typeof c.id === 'string' && ID_CADENA.test(c.id))
+      .map((c) => ({
+        id: c.id,
+        nombre: texto(c.nombre) || c.id,
+        productos: esNum(c.productos) ? c.productos : 0,
+        fresco: c.fresco !== false,
+        bytes: esNum(c.bytes) ? c.bytes : 0,
+        gzip: esNum(c.gzip) ? c.gzip : 0,
+        encontrados: esNum(c.encontrados) ? c.encontrados : 0,
+      })),
+  };
+}
+
+/**
+ * Junta los archivos cargados en el objeto `Precios` de siempre: `cadenas` solo lleva las
+ * cadenas pedidas que estén cargadas, en el orden del índice.
+ */
+export function combinarPrecios(indice: IndicePrecios, datos: Record<string, IngredientesCadena>, ids: readonly string[]): Precios {
+  const cadenas = indice.cadenas
+    .filter((c) => ids.includes(c.id) && datos[c.id])
+    .map(({ id, nombre, productos, fresco }) => ({ id, nombre, productos, fresco }));
+  const ingredientes: Precios['ingredientes'] = {};
+  for (const c of cadenas) for (const [ing, ops] of Object.entries(datos[c.id])) (ingredientes[ing] ??= {})[c.id] = ops;
+  return { generado: indice.generado, fuente: indice.fuente, cadenas, ingredientes };
 }

@@ -1,147 +1,192 @@
-import { useMemo } from 'react';
-import { Barra, Cabecera, Icono } from '../../components/comunes.tsx';
+import { useMemo, type CSSProperties, type ReactNode } from 'react';
+import { Barra, Cabecera, Esqueleto, Icono } from '../../components/comunes.tsx';
 import { euros } from '../../lib/compra.ts';
-import { estadisticas, nuevaSesion } from '../../lib/entreno.ts';
+import { estadisticas, nuevaSesion, type Sesion } from '../../lib/entreno.ts';
 import { entero, hoyIndice, reloj, useReloj, type Estado } from '../../lib/estado.ts';
 import { MOMENTOS } from '../../data/recetas.ts';
 import { EJERCICIOS_POR_ID, type Rutina } from '../../data/ejercicios.ts';
 import type { PropsPantalla } from '../tipos.ts';
 import {
-  comidasHoy, cuandoProximo, duracion, entrenadoHoy, fechaLarga, fechaRelativa, nombrePerfil, proximoEntreno, resumenCompra,
-  rutinaDelDia, semanaEntreno, ultimoEntreno, type EstadoDia,
+  DIAS_RECORDS, cifrasEntreno, comidasHoy, cuandoProximo, duracion, entrenadoHoy, fechaLarga, fechaRelativa, nombrePerfil,
+  proximoEntreno, resumenCompra, rutinaDelDia, saludo, semanaEntreno, siguienteEjercicio, ultimoEntreno, type EstadoDia,
 } from './resumen.ts';
 import './hoy.css';
 
 const NOMBRE_MOMENTO = Object.fromEntries(MOMENTOS.map((m) => [m.id, m.nombre]));
 
-function Ver({ texto, etiqueta, onClick }: { texto: string; etiqueta: string; onClick: () => void }) {
+type Ir = PropsPantalla['ir'];
+/** Índice de la entrada escalonada (`.aparecer-escalonado`). */
+const paso = (i: number) => ({ '--i': i }) as CSSProperties;
+const plural = (n: number, uno: string, varios: string) => (n === 1 ? uno : varios);
+
+export default function HoyPantalla({ estado, actualizar, precios, ir }: PropsPantalla) {
+  const hoy = hoyIndice();
+  const nombre = nombrePerfil(estado.perfil);
+  let i = 0;
+
+  return (
+    <div className="hoy aparecer-escalonado">
+      <div style={paso(i++)}>
+        <Cabecera
+          ante={fechaLarga(new Date())}
+          titulo={saludo(nombre)}
+          accion={
+            <button type="button" className="icono-boton hoy-ajustes pulsable" aria-label="Ajustes" onClick={() => ir('ajustes')}>
+              <Icono nombre="ajustes" />
+            </button>
+          }
+        />
+      </div>
+
+      {!estado.perfilConfigurado && <Bienvenida ir={ir} estilo={paso(i++)} />}
+      <EntrenoHoy estado={estado} hoy={hoy} actualizar={actualizar} ir={ir} estilo={paso(i++)} />
+      <TuSemana estado={estado} ir={ir} estilo={paso(i++)} />
+      <ComidasHoy estado={estado} hoy={hoy} precios={precios} ir={ir} estilo={paso(i++)} />
+      <CompraResumen estado={estado} precios={precios} ir={ir} estilo={paso(i++)} />
+      <UltimoEntreno historial={estado.historial} ir={ir} estilo={paso(i++)} />
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
+/** Enlace "Ver …" de la esquina de una tarjeta. */
+function Ver({ texto, etiqueta, icono = 'adelante', onClick }: { texto: string; etiqueta: string; icono?: string; onClick: () => void }) {
   return (
     <button type="button" className="enlace hoy-ver" aria-label={etiqueta} onClick={onClick}>
       {texto}
-      <span className="hoy-flecha"><Icono nombre="atras" tam={18} /></span>
+      <Icono nombre={icono} tam={18} />
     </button>
   );
 }
 
-export default function HoyPantalla({ estado, actualizar, precios, ir }: PropsPantalla) {
-  const ahora = useReloj(!!estado.sesion);
-  const hoy = hoyIndice();
-  const nombre = nombrePerfil(estado.perfil);
-
+function Tarjeta({ id, titulo, accion, estilo, className = '', ocupado, children }: {
+  id: string; titulo: ReactNode; accion?: ReactNode; estilo: CSSProperties; className?: string; ocupado?: boolean; children: ReactNode;
+}) {
   return (
-    <>
-      <Cabecera ante={fechaLarga(new Date())} titulo={nombre ? `Hola, ${nombre}` : 'Hoy'} />
-
-      {!estado.perfilConfigurado && (
-        <section className="tarjeta hoy-bienvenida" aria-labelledby="hoy-bienvenida">
-          <div className="fila-inicio">
-            <span className="hoy-icono"><Icono nombre="persona" /></span>
-            <h2 className="h2" id="hoy-bienvenida">Configura tus preferencias</h2>
-          </div>
-          <p className="hoy-texto">
-            Elige tu estilo de comida, para cuántas personas cocinas, qué alimentos prefieres evitar y tu supermercado,
-            y adaptamos el plan de comidas y la lista de la compra.
-          </p>
-          <button type="button" className="boton bloque" onClick={() => ir('perfil')}>Configurar preferencias</button>
-        </section>
-      )}
-
-      <EntrenoHoy estado={estado} hoy={hoy} ahora={ahora} actualizar={actualizar} ir={ir} />
-      <SemanaEntreno estado={estado} />
-      <ComidasHoy estado={estado} hoy={hoy} precios={precios} ir={ir} />
-      <CompraResumen estado={estado} precios={precios} ir={ir} />
-      <UltimoEntreno estado={estado} ir={ir} />
-    </>
+    <section className={`tarjeta hoy-tarjeta ${className}`} style={estilo} aria-labelledby={id} aria-busy={ocupado || undefined}>
+      <div className="hoy-cabeza">
+        <h2 className="h2" id={id}>{titulo}</h2>
+        {accion}
+      </div>
+      {children}
+    </section>
   );
 }
 
-type PropsBloque = Pick<PropsPantalla, 'estado' | 'ir'>;
-
-function resumenRutina(r: Rutina) {
-  const series = r.ejercicios.reduce((a, e) => a + e.series, 0);
-  const n = r.ejercicios.length;
-  return `${n} ${n === 1 ? 'ejercicio' : 'ejercicios'} · ${series} series`;
+function Bienvenida({ ir, estilo }: { ir: Ir; estilo: CSSProperties }) {
+  return (
+    <section className="tarjeta hoy-bienvenida" style={estilo} aria-labelledby="hoy-bienvenida">
+      <h2 className="h2" id="hoy-bienvenida">Te damos la bienvenida</h2>
+      <p className="hoy-texto">
+        Cuéntanos cómo comes, para cuántas personas cocinas, qué prefieres evitar y dónde compras, y preparamos tu plan
+        de comidas y tu lista de la compra.
+      </p>
+      <div className="hoy-botones">
+        <button type="button" className="boton pulsable" onClick={() => ir('perfil')}>Configurar preferencias</button>
+        <button type="button" className="boton secundario pulsable" onClick={() => ir('ajustes')}>Tema y supermercados</button>
+      </div>
+    </section>
+  );
 }
 
-function EntrenoHoy({ estado, hoy, ahora, actualizar, ir }: PropsBloque & { hoy: number; ahora: number; actualizar: PropsPantalla['actualizar'] }) {
+// ---------------------------------------------------------------------------
+// Entreno de hoy: la tarjeta principal.
+
+const resumenRutina = (r: Rutina) => {
+  const series = r.ejercicios.reduce((a, e) => a + e.series, 0);
+  const n = r.ejercicios.length;
+  return `${n} ${plural(n, 'ejercicio', 'ejercicios')}, ${series} series`;
+};
+
+function EntrenoHoy({ estado, hoy, actualizar, ir, estilo }: {
+  estado: Estado; hoy: number; actualizar: PropsPantalla['actualizar']; ir: Ir; estilo: CSSProperties;
+}) {
   const rutina = rutinaDelDia(estado, hoy);
   const empezar = (r: Rutina | null) => {
-    actualizar({ sesion: nuevaSesion(r, estado.historial), descansoFin: null });
+    // Si ya hay una sesión (otra pestaña, doble toque), no la pisamos.
+    actualizar((e) => (e.sesion ? {} : { sesion: nuevaSesion(r, e.historial), descansoFin: null }));
     ir('entreno');
   };
 
-  if (estado.sesion) {
-    const st = estadisticas(estado.sesion);
-    return (
-      <section className="tarjeta acento" aria-labelledby="hoy-entreno">
-        <p className="hoy-ante fila-inicio"><span className="punto-vivo" aria-hidden="true" /> Entreno en curso</p>
-        <div className="fila hoy-cabeza">
-          <h2 className="h2" id="hoy-entreno">{estado.sesion.nombre}</h2>
-          <span className="grande num" aria-label={`Tiempo: ${duracion(ahora - estado.sesion.inicio)}`}>
-            {reloj((ahora - estado.sesion.inicio) / 1000)}
-          </span>
-        </div>
-        {st.total > 0 && (
-          <>
-            <p className="suave hoy-texto num">{st.hechas} de {st.total} series hechas</p>
-            <Barra pct={(st.hechas / st.total) * 100} etiqueta="Series hechas" />
-          </>
-        )}
-        <button type="button" className="boton blanco bloque" onClick={() => ir('entreno')}>
-          <Icono nombre="play" tam={18} /> Continuar
-        </button>
-      </section>
-    );
-  }
+  if (estado.sesion) return <SesionEnCurso sesion={estado.sesion} ir={ir} estilo={estilo} />;
 
   const hecho = entrenadoHoy(estado.historial);
-  if (rutina && !hecho) {
+  if (rutina && !hecho)
     return (
-      <section className="tarjeta acento" aria-labelledby="hoy-entreno">
+      <section className="tarjeta hoy-hero" style={estilo} aria-labelledby="hoy-entreno">
         <p className="hoy-ante">Entreno de hoy</p>
-        <h2 className="h2 hoy-rutina" id="hoy-entreno">{rutina.nombre}</h2>
-        <p className="suave hoy-texto">{resumenRutina(rutina)}</p>
+        <h2 className="hoy-rutina" id="hoy-entreno">{rutina.nombre}</h2>
+        <p className="hoy-meta">{resumenRutina(rutina)}</p>
         {rutina.ejercicios.length > 0 && <ListaEjercicios rutina={rutina} />}
-        <button type="button" className="boton blanco bloque" onClick={() => empezar(rutina)}>
-          <Icono nombre="play" tam={18} /> Empezar
+        <button type="button" className="boton bloque hoy-cta pulsable" onClick={() => empezar(rutina)}>
+          <Icono nombre="play" tam={18} /> Empezar entreno
         </button>
       </section>
     );
-  }
 
   const proximo = proximoEntreno(estado, hoy);
+  const textoProximo = proximo && (
+    <>Lo próximo: <b className="hoy-tinta">{proximo.rutina.nombre}</b>, {cuandoProximo(proximo.enDias, proximo.dia)}.</>
+  );
   return (
-    <section className="tarjeta" aria-labelledby="hoy-entreno">
-      <p className="hoy-ante suave">Entreno de hoy</p>
-      {hecho ? (
-        <>
-          <div className="fila-inicio">
-            <span className="hoy-icono hecho"><Icono nombre="check" /></span>
-            <h2 className="h2" id="hoy-entreno">Entreno hecho</h2>
-          </div>
-          <p className="hoy-texto suave">
-            Hoy ya has entrenado. Ahora toca descansar.
-            {proximo && <> Próximo: <b className="hoy-tinta">{proximo.rutina.nombre}</b>, {cuandoProximo(proximo.enDias, proximo.dia)}.</>}
-          </p>
-        </>
-      ) : (
-        <>
-          <h2 className="h2" id="hoy-entreno">Hoy toca descanso</h2>
-          <p className="hoy-texto suave">
-            {proximo
-              ? <>Próximo entreno: <b className="hoy-tinta">{proximo.rutina.nombre}</b>, {cuandoProximo(proximo.enDias, proximo.dia)}.</>
-              : 'No tienes entrenos planificados en la semana.'}
-          </p>
-        </>
-      )}
+    <section className="tarjeta hoy-tarjeta hoy-reposo" style={estilo} aria-labelledby="hoy-entreno">
+      <div className="hoy-reposo-cabeza">
+        <span className={`hoy-sello${hecho ? ' hecho' : ''}`} aria-hidden="true">
+          <Icono nombre={hecho ? 'check' : 'luna'} tam={22} grosor={hecho ? 2.6 : 2} />
+        </span>
+        <div>
+          <p className="hoy-ante suave">Entreno de hoy</p>
+          <h2 className="h2" id="hoy-entreno">{hecho ? 'Hecho, buen trabajo' : 'Hoy toca descanso'}</h2>
+        </div>
+      </div>
+      <p className="hoy-texto suave">
+        {hecho ? 'Descansar también es parte del entreno. ' : 'Recuperar también cuenta. '}
+        {textoProximo ?? (hecho ? '' : 'No tienes entrenos planificados esta semana.')}
+      </p>
       <div className="hoy-botones">
-        {!hecho && !proximo ? (
-          <button type="button" className="boton" onClick={() => ir('rutinas')}>Planificar semana</button>
-        ) : null}
-        <button type="button" className="boton secundario" onClick={() => empezar(hecho ? rutina : null)}>
-          {hecho && rutina ? `Repetir ${rutina.nombre}` : 'Entreno libre'}
+        {!hecho && !proximo && (
+          <button type="button" className="boton pulsable" onClick={() => ir('rutinas')}>Planificar semana</button>
+        )}
+        <button type="button" className="boton secundario pulsable" onClick={() => empezar(null)}>
+          <Icono nombre="mas" tam={18} /> Entreno libre
         </button>
       </div>
+    </section>
+  );
+}
+
+/** Cronómetro aislado: solo él se vuelve a pintar cada segundo. */
+function Cronometro({ inicio }: { inicio: number }) {
+  const ahora = useReloj(true);
+  return (
+    <span className="hoy-reloj num" role="timer" aria-label={`Tiempo: ${duracion(ahora - inicio)}`}>
+      {reloj((ahora - inicio) / 1000)}
+    </span>
+  );
+}
+
+function SesionEnCurso({ sesion, ir, estilo }: { sesion: Sesion; ir: Ir; estilo: CSSProperties }) {
+  const st = estadisticas(sesion);
+  const siguiente = siguienteEjercicio(sesion);
+  return (
+    <section className="tarjeta hoy-hero" style={estilo} aria-labelledby="hoy-entreno">
+      <p className="hoy-ante fila-inicio"><span className="hoy-vivo" aria-hidden="true" /> Entreno en curso</p>
+      <div className="hoy-hero-fila">
+        <h2 className="hoy-rutina" id="hoy-entreno">{sesion.nombre}</h2>
+        <Cronometro inicio={sesion.inicio} />
+      </div>
+      {st.total > 0 && (
+        <div className="hoy-avance">
+          <p className="hoy-meta num">
+            {st.hechas} de {st.total} series{siguiente ? <>. Sigue con <b>{siguiente}</b></> : ', todas hechas'}
+          </p>
+          <Barra pct={(st.hechas / st.total) * 100} etiqueta="Series hechas" />
+        </div>
+      )}
+      <button type="button" className="boton bloque hoy-cta pulsable" onClick={() => ir('entreno')}>
+        <Icono nombre="play" tam={18} /> Continuar entreno
+      </button>
     </section>
   );
 }
@@ -157,17 +202,16 @@ function ListaEjercicios({ rutina }: { rutina: Rutina }) {
           <span className="num" aria-label={`${e.series} series de ${e.reps}`}>{e.series} × {e.reps}</span>
         </li>
       ))}
-      {ejercicios.length > max && <li className="suave">y {ejercicios.length - max} más</li>}
+      {ejercicios.length > max && <li className="hoy-mas">y {ejercicios.length - max} más</li>}
     </ul>
   );
 }
 
+// ---------------------------------------------------------------------------
+// Semana y cifras.
+
 const TEXTO_DIA: Record<EstadoDia, string> = {
-  hecho: 'hecho',
-  hoy: 'hoy',
-  planificado: 'planificado',
-  'sin-hacer': 'sin hacer',
-  descanso: 'descanso',
+  hecho: 'hecho', hoy: 'hoy', planificado: 'planificado', 'sin-hacer': 'sin hacer', descanso: 'descanso',
 };
 
 const LEYENDA: { id: EstadoDia; texto: string }[] = [
@@ -177,16 +221,21 @@ const LEYENDA: { id: EstadoDia; texto: string }[] = [
   { id: 'descanso', texto: 'Descanso' },
 ];
 
-function SemanaEntreno({ estado }: { estado: Estado }) {
-  const { dias, hechos, planificados } = semanaEntreno(estado);
+const MES = (d: Date) => d.toLocaleDateString('es-ES', { month: 'long' });
+
+function TuSemana({ estado, ir, estilo }: { estado: Estado; ir: Ir; estilo: CSSProperties }) {
+  const { dias, hechos, planificados } = useMemo(() => semanaEntreno(estado), [estado.historial, estado.semana, estado.rutinas]);
+  const cifras = useMemo(() => cifrasEntreno(estado.historial), [estado.historial]);
+  const conHistorial = estado.historial.length > 0;
+
   return (
-    <section className="tarjeta" aria-labelledby="hoy-semana">
-      <div className="fila">
-        <h2 className="h2" id="hoy-semana">Tu semana</h2>
-        <span className="suave pequeno num">
-          {planificados > 0 ? `${hechos} de ${planificados} entrenos` : `${hechos} ${hechos === 1 ? 'entreno' : 'entrenos'}`}
-        </span>
-      </div>
+    <Tarjeta id="hoy-semana" titulo="Tu semana" estilo={estilo}
+      accion={<Ver texto="Panel" etiqueta="Abrir el panel de progreso" icono="grafica" onClick={() => ir('progreso')} />}>
+      <p className="hoy-texto suave num hoy-sub">
+        {planificados > 0
+          ? `${hechos} de ${planificados} entrenos planificados`
+          : `${hechos} ${plural(hechos, 'entreno', 'entrenos')} esta semana`}
+      </p>
       <ol className="hoy-semana">
         {dias.map((d) => (
           <li key={d.indice} className={`hoy-dia e-${d.estado}${d.rutina ? ' con-rutina' : ''}`}>
@@ -206,25 +255,50 @@ function SemanaEntreno({ estado }: { estado: Estado }) {
           <span key={l.id}><i className={`hoy-punto e-${l.id}`} /> {l.texto}</span>
         ))}
       </div>
-    </section>
+
+      {conHistorial ? (
+        <dl className="hoy-cifras">
+          <Cifra valor={cifras.racha} texto={plural(cifras.racha, 'semana seguida', 'semanas seguidas')} />
+          <Cifra valor={cifras.mes} texto={`${plural(cifras.mes, 'entreno', 'entrenos')} en ${MES(new Date())}`} />
+          <Cifra valor={cifras.records.length} texto={`${plural(cifras.records.length, 'récord', 'récords')} en ${DIAS_RECORDS} días`}
+            detalle={cifras.records.length ? cifras.records.join(', ') : undefined} />
+        </dl>
+      ) : (
+        <p className="hoy-texto suave pequeno hoy-pista">
+          Cuando guardes tu primer entreno verás aquí tu racha de semanas, tus entrenos del mes y tus récords.
+        </p>
+      )}
+    </Tarjeta>
   );
 }
 
-function ComidasHoy({ estado, hoy, precios, ir }: PropsBloque & { hoy: number; precios: PropsPantalla['precios'] }) {
+function Cifra({ valor, texto, detalle }: { valor: number; texto: string; detalle?: string }) {
+  return (
+    <div className={`hoy-cifra${valor === 0 ? ' cero' : ''}`} title={detalle}>
+      <dt>{texto}{detalle && <span className="solo-lector">: {detalle}</span>}</dt>
+      <dd className="num">{valor}</dd>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Comidas y compra (solo nombres de recetas y precios: nada nutricional).
+
+function ComidasHoy({ estado, hoy, precios, ir, estilo }: {
+  estado: Estado; hoy: number; precios: PropsPantalla['precios']; ir: Ir; estilo: CSSProperties;
+}) {
   const { comidas, coste } = useMemo(
     () => comidasHoy(estado, hoy, precios.precios),
     [estado.plan, estado.perfil, estado.cadena, hoy, precios.precios],
   );
   const cadena = precios.precios?.cadenas.find((c) => c.id === estado.cadena)?.nombre ?? estado.cadena;
+  const cargando = precios.cargando && comidas.length > 0;
 
   return (
-    <section className="tarjeta" aria-labelledby="hoy-comidas">
-      <div className="fila">
-        <h2 className="h2" id="hoy-comidas">Comidas de hoy</h2>
-        <Ver texto="Ver plan" etiqueta="Ver el plan de comidas" onClick={() => ir('comidas')} />
-      </div>
+    <Tarjeta id="hoy-comidas" titulo="Comidas de hoy" estilo={estilo} ocupado={cargando}
+      accion={<Ver texto="Plan" etiqueta="Ver el plan de comidas" onClick={() => ir('comidas')} />}>
       {comidas.length ? (
-        <ul className="lista hoy-comidas">
+        <ul className="hoy-comidas">
           {comidas.map((c) => (
             <li key={c.momento}>
               <span className="hoy-momento">{NOMBRE_MOMENTO[c.momento] ?? c.momento}</span>
@@ -233,46 +307,56 @@ function ComidasHoy({ estado, hoy, precios, ir }: PropsBloque & { hoy: number; p
           ))}
         </ul>
       ) : (
-        <p className="vacio">No hay comidas planificadas para hoy.</p>
+        <p className="hoy-texto suave">No hay comidas planificadas para hoy.</p>
       )}
-      {coste && coste.total > 0 && (
-        <p className="pequeno suave hoy-nota num">
-          Cocinar lo de hoy cuesta unos {euros(coste.total)} en {cadena}
-          {coste.sinPrecio > 0 ? ` (sin contar ${coste.sinPrecio === 1 ? '1 ingrediente sin precio' : `${coste.sinPrecio} ingredientes sin precio`})` : ''}.
+      {cargando ? (
+        <div className="hoy-pie" aria-hidden="true"><Esqueleto alto={14} ancho="62%" /></div>
+      ) : coste && coste.total > 0 ? (
+        <p className="pequeno suave hoy-pie num">
+          Cocinar lo de hoy cuesta unos <b className="hoy-tinta">{euros(coste.total)}</b> en {cadena}
+          {coste.sinPrecio > 0
+            ? ` (sin contar ${coste.sinPrecio === 1 ? '1 ingrediente sin precio' : `${coste.sinPrecio} ingredientes sin precio`})`
+            : ''}.
         </p>
-      )}
-    </section>
+      ) : null}
+    </Tarjeta>
   );
 }
 
-function CompraResumen({ estado, precios, ir }: PropsBloque & { precios: PropsPantalla['precios'] }) {
+function CompraResumen({ estado, precios, ir, estilo }: {
+  estado: Estado; precios: PropsPantalla['precios']; ir: Ir; estilo: CSSProperties;
+}) {
   const r = useMemo(
     () => resumenCompra(estado, precios.precios),
     [estado.perfil, estado.plan, estado.marcados, estado.extras, estado.cadena, estado.elecciones, precios.precios],
   );
   const p = r.precios;
+  const cargando = precios.cargando && r.pendientes > 0;
+
   return (
-    <section className="tarjeta" aria-labelledby="hoy-compra">
-      <div className="fila">
-        <h2 className="h2" id="hoy-compra">Compra</h2>
-        <Ver texto="Ver lista" etiqueta="Ver la lista de la compra" onClick={() => ir('compra')} />
-      </div>
+    <Tarjeta id="hoy-compra" titulo="Compra" estilo={estilo} ocupado={cargando}
+      accion={<Ver texto="Lista" etiqueta="Ver la lista de la compra" onClick={() => ir('compra')} />}>
       {r.pendientes === 0 ? (
         <div className="fila-inicio">
-          <span className="hoy-icono hecho"><Icono nombre="check" /></span>
-          <p className="hoy-texto">Lo tienes todo para la semana.</p>
+          <span className="hoy-sello hecho pequeno-sello" aria-hidden="true"><Icono nombre="check" tam={18} grosor={2.6} /></span>
+          <p className="hoy-texto">Tienes todo lo de la semana.</p>
         </div>
       ) : (
         <>
-          <p className="hoy-texto hoy-pendientes">
-            <b className="grande num">{r.pendientes}</b>
-            <span>{r.pendientes === 1 ? 'producto por comprar' : 'productos por comprar'}<br />de la lista de esta semana</span>
+          <p className="hoy-pendientes">
+            <b className="num">{r.pendientes}</b>
+            <span>{plural(r.pendientes, 'producto por comprar', 'productos por comprar')} de la lista de esta semana</span>
           </p>
-          {p ? (
-            <div className="caja hoy-precio">
+          {cargando ? (
+            <div className="hoy-caja" aria-hidden="true">
+              <div className="fila"><Esqueleto alto={16} ancho="40%" /><Esqueleto alto={20} ancho={64} /></div>
+              <Esqueleto alto={12} ancho="75%" />
+            </div>
+          ) : p ? (
+            <div className="hoy-caja">
               <div className="fila">
-                <span>En {p.cadena}</span>
-                <b className="num">{euros(p.total)}</b>
+                <span>Total en {p.cadena}</span>
+                <b className="num hoy-total">{euros(p.total)}</b>
               </div>
               {p.sinPrecio > 0 && (
                 <p className="pequeno suave">
@@ -280,51 +364,39 @@ function CompraResumen({ estado, precios, ir }: PropsBloque & { precios: PropsPa
                 </p>
               )}
               {p.alternativa && (
-                <p className="hoy-ahorro pequeno">
-                  <span className="chip acento">En {p.alternativa.nombre} ahorrarías {euros(p.alternativa.ahorro)}</span>{' '}
-                  <span className="suave">
-                    comparando {p.alternativa.productos === 1 ? 'el producto' : `los ${p.alternativa.productos} productos`} que tienen los dos.
-                  </span>
+                <p className="pequeno suave">
+                  <b className="hoy-ahorro">En {p.alternativa.nombre} ahorrarías {euros(p.alternativa.ahorro)}</b>, comparando{' '}
+                  {p.alternativa.productos === 1 ? 'el producto' : `los ${p.alternativa.productos} productos`} que tienen los dos.
                 </p>
               )}
             </div>
-          ) : precios.cargando ? (
-            <p className="pequeno suave">Cargando precios…</p>
           ) : precios.error || !precios.precios ? (
-            <p className="pequeno suave">No se han podido cargar los precios. Lo intentaremos de nuevo al abrir la app.</p>
+            <p className="pequeno suave">No se han podido cargar los precios. Se volverán a pedir la próxima vez que abras la app.</p>
           ) : null}
+          {cargando && <span className="solo-lector">Cargando precios</span>}
         </>
       )}
-    </section>
+    </Tarjeta>
   );
 }
 
-function UltimoEntreno({ estado, ir }: PropsBloque) {
-  const u = ultimoEntreno(estado.historial);
+// ---------------------------------------------------------------------------
+
+function UltimoEntreno({ historial, ir, estilo }: { historial: Sesion[]; ir: Ir; estilo: CSSProperties }) {
+  const u = useMemo(() => ultimoEntreno(historial), [historial]);
   if (!u) return null;
   return (
-    <section className="tarjeta" aria-labelledby="hoy-ultimo">
-      <div className="fila">
-        <h2 className="h2" id="hoy-ultimo">Último entreno</h2>
-        <Ver texto="Progreso" etiqueta="Ver tu progreso" onClick={() => ir('progreso')} />
-      </div>
-      <p className="hoy-texto">
-        <b>{u.sesion.nombre}</b> <span className="suave">· {fechaRelativa(u.sesion.inicio)}</span>
+    <Tarjeta id="hoy-ultimo" titulo="Último entreno" estilo={estilo}
+      accion={<Ver texto="Historial" etiqueta="Ver el historial de entrenos" onClick={() => ir('entreno')} />}>
+      <p className="hoy-texto hoy-ultimo-nombre">
+        <b>{u.sesion.nombre}</b> <span className="suave">{fechaRelativa(u.sesion.inicio).toLowerCase()}</span>
+        {u.records > 0 && <span className="chip acento">{u.records} {plural(u.records, 'récord', 'récords')}</span>}
       </p>
-      <div className="rejilla-3">
-        <Dato titulo="Duración" valor={u.ms != null ? duracion(u.ms) : '—'} />
-        <Dato titulo="Volumen" valor={`${entero(u.volumen)} kg`} />
-        <Dato titulo="Series" valor={String(u.series)} />
-      </div>
-    </section>
-  );
-}
-
-function Dato({ titulo, valor }: { titulo: string; valor: string }) {
-  return (
-    <div className="caja hoy-dato">
-      <span className="pequeno suave">{titulo}</span>
-      <b className="num">{valor}</b>
-    </div>
+      <dl className="hoy-datos">
+        <div><dt>Duración</dt><dd className="num">{u.ms != null ? duracion(u.ms) : '—'}</dd></div>
+        <div><dt>Volumen</dt><dd className="num">{entero(u.volumen)} kg</dd></div>
+        <div><dt>Series</dt><dd className="num">{u.series}</dd></div>
+      </dl>
+    </Tarjeta>
   );
 }

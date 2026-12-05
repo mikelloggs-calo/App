@@ -1,10 +1,15 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useDeferredValue, useId, useMemo, useState } from 'react';
 import { Icono } from '../../components/comunes.tsx';
+import type { Musculo } from '../../data/ejercicios.ts';
 import { buscarEjercicios } from '../../lib/entreno.ts';
 import { reloj } from '../../lib/estado.ts';
+import { useDialogoAnimado } from './movimiento.ts';
 import './entreno.css';
 
-/** Biblioteca de ejercicios en una hoja modal, con buscador y agrupada por músculo. */
+/**
+ * Biblioteca de ejercicios en una hoja modal que sube desde abajo, con buscador,
+ * filtro por músculo y agrupada por músculo.
+ */
 export function SelectorEjercicio({ titulo = 'Añadir ejercicio', yaAnadidos = [], onElegir, onCerrar }: {
   titulo?: string;
   /** Ejercicios que ya están: se muestran marcados y no se pueden volver a elegir. */
@@ -12,49 +17,58 @@ export function SelectorEjercicio({ titulo = 'Añadir ejercicio', yaAnadidos = [
   onElegir: (id: string) => void;
   onCerrar: () => void;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
+  const { props, cerrar } = useDialogoAnimado(onCerrar);
   const [busqueda, setBusqueda] = useState('');
+  const [musculo, setMusculo] = useState<Musculo | null>(null);
   const idTitulo = useId();
   const idBuscar = useId();
-  useEffect(() => {
-    const d = ref.current;
-    if (d && !d.open) d.showModal?.();
-    return () => d?.close?.();
-  }, []);
-  const grupos = buscarEjercicios(busqueda);
+  const texto = useDeferredValue(busqueda);
+  const todos = useMemo(() => buscarEjercicios(texto), [texto]);
+  const grupos = musculo ? todos.filter((g) => g.musculo === musculo) : todos;
+  const musculos = useMemo(() => buscarEjercicios('').map((g) => g.musculo), []);
   const ya = new Set(yaAnadidos);
 
   return (
-    <dialog ref={ref} className="hoja" aria-labelledby={idTitulo} onCancel={(e) => { e.preventDefault(); onCerrar(); }}>
+    <dialog {...props} className="hoja-entreno" aria-labelledby={idTitulo}>
       <div className="hoja-cabecera">
+        <span className="hoja-asa" aria-hidden="true" />
         <div className="fila">
-          <h2 id={idTitulo} className="h2">{titulo}</h2>
-          <button type="button" className="enlace" onClick={onCerrar}>Cerrar</button>
+          <h2 id={idTitulo} className="hoja-titulo">{titulo}</h2>
+          <button type="button" className="enlace" onClick={() => cerrar()}>Cerrar</button>
         </div>
         <label htmlFor={idBuscar} className="solo-lector">Buscar ejercicio</label>
         <input id={idBuscar} className="entrada" type="search" placeholder="Buscar por nombre o músculo"
-          autoComplete="off" value={busqueda} onChange={(e) => setBusqueda(e.currentTarget.value)} />
+          autoComplete="off" enterKeyHint="search" value={busqueda} onChange={(e) => setBusqueda(e.currentTarget.value)} />
+        <div className="chips filtro-musculo" role="group" aria-label="Filtrar por músculo">
+          <button type="button" aria-pressed={musculo == null} onClick={() => setMusculo(null)}>Todos</button>
+          {musculos.map((m) => (
+            <button key={m} type="button" aria-pressed={musculo === m} onClick={() => setMusculo(musculo === m ? null : m)}>{m}</button>
+          ))}
+        </div>
       </div>
       <div className="hoja-cuerpo">
-        {grupos.length === 0 && <p className="vacio">No hay ningún ejercicio que coincida con «{busqueda}».</p>}
+        {grupos.length === 0 && (
+          <p className="vacio">
+            {busqueda ? <>No hay ningún ejercicio que coincida con «{busqueda}»{musculo ? ` en ${musculo}` : ''}.</> : 'No hay ejercicios.'}
+          </p>
+        )}
         {grupos.map((g) => (
-          <section key={g.musculo} aria-label={g.musculo}>
-            <h3 className="etiqueta">{g.musculo}</h3>
-            <ul className="lista lista-limpia">
+          <section key={g.musculo} aria-labelledby={`${idTitulo}-${g.musculo}`} className="grupo-ejercicios">
+            <h3 id={`${idTitulo}-${g.musculo}`} className="grupo-titulo">{g.musculo}</h3>
+            <ul className="lista-limpia">
               {g.ejercicios.map((x) => {
                 const anadido = ya.has(x.id);
                 return (
                   <li key={x.id}>
-                    <button type="button" className="ejercicio-opcion" disabled={anadido} onClick={() => onElegir(x.id)}>
-                      <span>
+                    <button type="button" className="ejercicio-opcion" disabled={anadido}
+                      onClick={() => cerrar(() => onElegir(x.id))}>
+                      <span className="ejercicio-opcion-texto">
                         <b>{x.nombre}</b>
-                        <small className="suave">
-                          Descanso {reloj(x.descanso)}{x.corporal ? ' · sin pesas' : ''}
-                        </small>
+                        <small>Descanso {reloj(x.descanso)}{x.corporal ? ' · sin pesas' : ''}</small>
                       </span>
                       {anadido
-                        ? <span className="chip">Añadido</span>
-                        : <span className="redondo" aria-hidden="true"><Icono nombre="mas" tam={18} /></span>}
+                        ? <span className="opcion-anadida"><Icono nombre="check" tam={16} grosor={2.5} /> Añadido</span>
+                        : <span className="opcion-mas" aria-hidden="true"><Icono nombre="mas" tam={18} /></span>}
                     </button>
                   </li>
                 );

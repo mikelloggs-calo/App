@@ -307,3 +307,23 @@ export function borrarRutina(rutinas: Rutina[], semana: (string | null)[], id: s
     semana: semana.map((d) => (d === id ? null : d)),
   };
 }
+
+// ---------------------------------------------------------------------------
+// Descanso entre series.
+
+/**
+ * Cuánto queda de descanso: segundos (redondeados hacia arriba) y fracción restante,
+ * de 1 (recién empezado) a 0 (terminado). Sin descanso en marcha, todo a 0.
+ */
+export function progresoDescanso(fin: number | null, total: number, ahora: number): { segundos: number; fraccion: number } {
+  if (fin == null) return { segundos: 0, fraccion: 0 };
+  const restante = Math.max(0, fin - ahora);
+  const segundos = Math.ceil(restante / 1000);
+  const base = Math.max(total, segundos, 1) * 1000;
+  return { segundos, fraccion: Math.min(1, restante / base) };
+}
+
+/** Ajusta el descanso en marcha `delta` segundos (sin bajar de ahora) y su duración total (mínimo 15 s). */
+export function ajustarDescanso(fin: number, total: number, delta: number, ahora: number): { descansoFin: number; descansoTotal: number } {
+  return { descansoFin: Math.max(ahora, fin + delta * 1000), descansoTotal: Math.max(15, total + delta) };
+}
