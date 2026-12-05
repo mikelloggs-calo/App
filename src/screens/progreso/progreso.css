@@ -1,0 +1,72 @@
+/* Página Progreso. Complementa las clases de gráficas de styles.css. */
+
+.pg-titulo { align-items: flex-start; }
+.pg-titulo .enlace { flex: none; margin: -10px -4px -10px 0; }
+.pg-sub { margin: 2px 0 0; }
+.pg-tarjeta .grande { font-variant-numeric: normal; }
+.pg-seleccion { display: flex; flex-direction: column; gap: 2px; min-height: 66px; }
+.pg-seleccion p { margin: 0; }
+.pg-seleccion .fecha::first-letter { text-transform: uppercase; }
+
+/* Resumen */
+.pg-dato { display: flex; flex-direction: column; gap: 2px; }
+.pg-dato p { margin: 0; }
+
+/* Línea */
+.grafica.pg-linea { height: 160px; margin-top: 22px; }
+.pg-cruz { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1px solid var(--linea); pointer-events: none; }
+.pg-zona {
+  position: absolute; top: -12px; bottom: -12px; border: 0; background: none; padding: 0; border-radius: 8px;
+}
+.pg-punto {
+  position: absolute; width: 8px; height: 8px; border-radius: 999px; background: var(--acento);
+  border: 2px solid var(--tarjeta); box-sizing: content-box; transform: translate(-50%, -50%);
+}
+.pg-zona[aria-pressed='true'] .pg-punto { width: 10px; height: 10px; border-width: 3px; box-shadow: 0 0 0 1px var(--acento); }
+
+/* Columnas */
+.grafica.pg-columnas { height: 140px; margin-top: 22px; }
+.pg-columnas .area { display: flex; align-items: stretch; }
+.pg-columnas .area button {
+  flex: 1 1 0; min-width: 0; height: 100%; border: 0; background: none; padding: 0 1px;
+  display: flex; align-items: flex-end; justify-content: center; border-radius: 6px;
+}
+.pg-columnas .area button span {
+  display: block; width: 100%; max-width: 18px; border-radius: 4px 4px 0 0;
+  background: var(--acento); opacity: 0.5; transition: opacity 0.15s ease;
+}
+.pg-columnas .area button span.cero { height: 2px; max-width: 18px; border-radius: 0; background: #c9c8c1; opacity: 1; }
+.pg-columnas .area button[aria-pressed='true'] span:not(.cero) { opacity: 1; }
+.pg-columnas .area button[aria-pressed='true'] span.cero { background: var(--acento); }
+
+/* Eje X (etiquetas colocadas a mano para que no se solapen) */
+.pg-eje-x { position: relative; height: 16px; margin: 8px 10px 0 40px; font-size: 12px; color: var(--suave); }
+.pg-eje-x span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+.pg-eje-x span.izq { transform: none; }
+.pg-eje-x span.der { transform: translateX(-100%); }
+
+/* Barras horizontales */
+.pg-horizontales { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.pg-horizontales .horizontal { grid-template-columns: 92px 1fr 28px; }
+.pg-horizontales .horizontal b { text-align: right; }
+
+/* Tablas */
+.pg-tabla-envoltorio { max-height: 340px; overflow-y: auto; }
+.pg-tabla { width: 100%; border-collapse: collapse; font-size: 14px; }
+.pg-tabla th, .pg-tabla td { padding: 9px 4px; text-align: left; border-bottom: 1px solid var(--linea-suave); font-weight: 400; }
+.pg-tabla thead th { font-size: 12px; font-weight: 600; color: var(--suave); text-transform: uppercase; letter-spacing: 0.04em; position: sticky; top: 0; background: var(--tarjeta); }
+.pg-tabla tbody th { font-weight: 600; }
+.pg-tabla .n { text-align: right; }
+
+/* Récords */
+.pg-record { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 0; }
+.pg-record p { margin: 0; }
+.pg-record .cuando { flex: none; text-align: right; }
+
+.pg-volver { margin: -8px 0 -8px -12px; align-self: flex-start; }
+
+/* El SVG de la línea ocupa exactamente el área de trazado */
+.grafica.pg-linea .area svg { width: 100%; height: 100%; }
+
+/* .contenido hace scroll: sin esto, la fila de chips (overflow-x) se encoge a 0 de alto */
+.pg-chips { flex: none; }
