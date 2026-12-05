@@ -4,12 +4,12 @@ App web personal, instalable en el iPhone, que junta en un solo sitio el **entre
 
 ## Secciones
 
-- **Hoy**: resumen del día; el entreno que toca, las comidas previstas y tus objetivos de calorías y proteína.
+- **Hoy**: resumen del día; el entreno que toca, las comidas previstas y la compra pendiente.
 - **Entreno**: rutinas y registro de series, repeticiones y pesos.
-- **Progreso**: evolución del peso corporal y de las marcas en cada ejercicio.
-- **Comidas**: plan de comidas semanal ajustado a tus calorías y proteína.
+- **Progreso**: evolución de tus marcas en cada ejercicio, volumen de entrenamiento y récords.
+- **Comidas**: plan de comidas semanal variado según tu estilo de alimentación, las raciones y los alimentos que prefieres evitar.
 - **Compra**: lista de la compra generada a partir del plan, con el precio de cada producto en Mercadona, Dia, Carrefour y Lidl para elegir dónde sale más barato.
-- **Menú / Perfil**: tus datos (edad, peso, actividad, objetivo), ajustes y copia de seguridad.
+- **Menú / Preferencias**: estilo de alimentación, comidas al día, raciones, alimentos a evitar, supermercado preferido, rutinas y copia de seguridad.
 
 ## Instalarla en el iPhone
 
@@ -27,15 +27,15 @@ Se abrirá a pantalla completa, como una app más, y funcionará sin conexión (
 - Se usan solo para **uso personal y no comercial**. Pueden estar **desfasados o tener errores** (precios de otra zona, ofertas que ya han acabado, tamaños mal leídos…): compruébalos en la tienda antes de decidir.
 - Alternativa: OpenCesta, que además guarda el histórico de precios.
 
-### Nutrición
+### Sin conteo de calorías
 
-- Valores genéricos de **tablas de composición de alimentos** y de [Open Food Facts](https://world.openfoodfacts.org) (base de datos con licencia [ODbL](https://opendatacommons.org/licenses/odbl/1-0/)).
-- Las calorías se calculan con la ecuación de **Mifflin-St Jeor** y la proteína diaria sigue la postura de la **ISSN (2017)**.
-- Es una herramienta orientativa: **no sustituye el consejo de un profesional** (médico, dietista-nutricionista o entrenador).
+La app **no cuenta calorías ni nutrientes, ni registra el peso corporal**, a propósito: está pensada para planificar comidas variadas y hacer la compra, sin números que puedan generar una relación negativa con la comida. Las recetas usan raciones normales por persona.
+
+Si la relación con la comida te preocupa, habla con tu médico o con un profesional especializado.
 
 ## Privacidad
 
-Todo lo que introduces (perfil, entrenos, pesos, comidas, lista de la compra) se guarda **solo en el propio iPhone**, en el almacenamiento del navegador. No hay servidor ni cuentas, y nada de eso está en este repositorio.
+Todo lo que introduces (preferencias, entrenos, comidas, lista de la compra) se guarda **solo en el propio iPhone**, en el almacenamiento del navegador. No hay servidor ni cuentas, y nada de eso está en este repositorio.
 
 Haz de vez en cuando una **copia de seguridad desde el Menú**: si borras los datos de Safari o la app de la pantalla de inicio, se pierden.
 
