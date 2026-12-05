@@ -33,11 +33,28 @@ La app **no cuenta calorías ni nutrientes, ni registra el peso corporal**, a pr
 
 Si la relación con la comida te preocupa, habla con tu médico o con un profesional especializado.
 
-## Privacidad
+## Seguridad y privacidad
 
-Todo lo que introduces (preferencias, entrenos, comidas, lista de la compra) se guarda **solo en el propio iPhone**, en el almacenamiento del navegador. No hay servidor ni cuentas, y nada de eso está en este repositorio.
+### Tus datos
 
-Haz de vez en cuando una **copia de seguridad desde el Menú**: si borras los datos de Safari o la app de la pantalla de inicio, se pierden.
+- Todo lo que introduces (preferencias, entrenos, comidas, lista de la compra, ajustes) se guarda **solo en el propio iPhone**, en el almacenamiento del navegador. No hay servidor, cuentas, analítica ni cookies, y nada de eso está en este repositorio.
+- Haz de vez en cuando una **copia de seguridad desde el Menú**: si borras los datos de Safari o la app de la pantalla de inicio, se pierden. La copia es un archivo JSON sin cifrar: guárdala en un sitio de confianza (Archivos, iCloud Drive).
+- Al **importar una copia**, la app la valida antes de usarla (`src/lib/seguridad.ts`): tamaño máximo de 15 MB, tipos y rangos de cada campo, longitud de textos y listas, números finitos y sin claves como `__proto__`. Lo que no es válido se descarta y se sustituye por el valor inicial; los campos desconocidos (p. ej. datos corporales de versiones antiguas) se eliminan.
+
+### Qué se conecta a internet
+
+- Al abrir la app **no se hace ninguna petición a terceros**: las fuentes son las del sistema y todo (código, iconos, precios) se sirve desde el mismo sitio.
+- Solo se descargan los precios de los **supermercados activados en Ajustes** (`data/precios/index.json` y `data/precios/<cadena>.json`).
+- Las **fotos de productos** se cargan desde los servidores de cada tienda solo al ver la lista de la compra, y sin enviar desde qué página se piden (`Referrer-Policy: no-referrer`).
+- Los enlaces a las tiendas se abren en otra pestaña con `rel="noopener noreferrer"`.
+
+### Protecciones del navegador
+
+- **Content Security Policy** estricta (`politicaCSP` en `src/lib/seguridad.ts`): solo se ejecuta código y CSS del propio sitio (nada en línea ni `eval`), las imágenes externas solo pueden venir de los servidores de fotos de las tiendas (`DOMINIOS_FOTOS`), no hay conexiones a otros sitios, ni plugins, ni formularios que envíen datos fuera. Además exige **Trusted Types**: ningún código puede escribir HTML como texto; la única política (`sw`) solo admite la URL del service worker.
+- En **GitHub Pages** la CSP va en una `<meta>` de `index.html`, que `vite.config.ts` inserta al construir (en `npm run dev` no se pone, porque Vite usa código en línea para la recarga en caliente). GitHub Pages **no permite cabeceras HTTP propias**, así que allí no hay `frame-ancestors` (no funciona en `<meta>`), `X-Content-Type-Options` ni `Permissions-Policy`.
+- En **Cloudflare Pages o Netlify** se aplican también las cabeceras de `public/_headers`: la misma CSP más `frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`, `Permissions-Policy` (cámara, micrófono, ubicación, pagos… desactivados), `Referrer-Policy`, `Cross-Origin-Opener-Policy` y caché larga para `/assets/`. Si una cadena cambia el servidor de sus fotos, añádelo a `DOMINIOS_FOTOS`; la prueba de `src/lib/seguridad.test.ts` te recordará actualizar `public/_headers`.
+- El **service worker** (`public/sw.js`) solo guarda en caché archivos del propio sitio con respuesta correcta (nunca las fotos de las tiendas ni respuestas opacas), y la caché de precios está acotada.
+- El workflow de despliegue usa permisos mínimos (el build solo lee el repositorio; publicar se concede solo al job que despliega), `npm ci --ignore-scripts` y no guarda el token de GitHub en el checkout.
 
 ## Cómo se actualizan los precios
 

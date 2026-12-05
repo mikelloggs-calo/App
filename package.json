@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "tamano": "vite build --outDir node_modules/.cache/tamano --emptyOutDir --logLevel warn",
     "preview": "vite preview",
     "precios": "node scripts/precios.ts",
     "iconos": "node scripts/iconos.mjs",
