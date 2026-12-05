@@ -1,6 +1,6 @@
 import { useId, useMemo, useState, type FormEvent } from 'react';
 import { Barra, Cabecera, Icono, Segmentos } from '../../components/comunes.tsx';
-import { claveEleccion, eleccionDe, euros, lineaCompra, listaCompra, type LineaCompra, type Precios } from '../../lib/compra.ts';
+import { claveEleccion, eleccionDe, euros, lineaCompra, listaCompra, opcionPorDefecto, type LineaCompra, type Precios } from '../../lib/compra.ts';
 import type { Actualizar, Estado, Extra } from '../../lib/estado.ts';
 import { textoCantidad } from '../../lib/plan.ts';
 import type { PropsPantalla } from '../tipos.ts';
@@ -74,6 +74,11 @@ export default function CompraPantalla({ estado, actualizar, precios: estadoPrec
       {precios && precios.cadenas.length > 0 && (
         <Segmentos etiqueta="Supermercado" valor={cadena} onCambio={(c) => actualizar({ cadena: c })}
           opciones={precios.cadenas.map((c) => ({ id: c.id, nombre: c.nombre }))} />
+      )}
+      {precios && (
+        <p className="cp-sin-margen suave pequeno cp-fecha">
+          Precios del {fechaPrecios(precios.fuente.actualizado, false)}
+        </p>
       )}
 
       {lineas.length === 0 ? (
@@ -222,7 +227,8 @@ function Articulo({ linea, estado, actualizar, precios, cadena, marcado, onMarca
   const idPanel = useId();
   const p = linea.producto;
   const opciones = precios?.ingredientes[linea.id]?.[cadena] ?? [];
-  const elegida = Math.min(eleccionDe(estado.elecciones, cadena, linea.id) ?? 0, Math.max(0, opciones.length - 1));
+  const porDefecto = precios ? opcionPorDefecto(precios, cadena, linea.id, linea.gramos) : 0;
+  const elegida = Math.min(eleccionDe(estado.elecciones, cadena, linea.id) ?? porDefecto, Math.max(0, opciones.length - 1));
   const fuera = precios && !p ? alternativaFuera(precios, linea, cadena) : null;
   const envases = textoEnvases(linea);
 
@@ -244,7 +250,7 @@ function Articulo({ linea, estado, actualizar, precios, cadena, marcado, onMarca
           <button type="button" className="cp-producto" aria-expanded={abierto} aria-controls={idPanel}
             onClick={() => setAbierto((a) => !a)}>
             {p.foto && <img src={p.foto} alt="" width={40} height={40} loading="lazy" className="cp-foto"
-              onError={(e) => (e.currentTarget.style.visibility = 'hidden')} />}
+              onError={(e) => (e.currentTarget.style.display = 'none')} />}
             <span className="cp-texto">
               <span className="cp-producto-nombre">{p.nombre}</span>
               <span className="suave pequeno">{detalleProducto(p, linea.id)}</span>
@@ -265,7 +271,7 @@ function Articulo({ linea, estado, actualizar, precios, cadena, marcado, onMarca
                         <span className="cp-texto">
                           <b>{op.nombre}</b>
                           <span>{detalleProducto(op, linea.id)}</span>
-                          {l.coste != null && <span>Para la semana: {euros(l.coste)}{i === 0 ? ' · la más barata por kilo' : ''}</span>}
+                          {l.coste != null && <span>Para la semana: {euros(l.coste)}{i === porDefecto ? ' · la opción más barata' : ''}</span>}
                         </span>
                       </button>
                     );
@@ -343,7 +349,7 @@ function Extras({ estado, actualizar, onMarcar }: { estado: Estado; actualizar: 
         {estado.extras.length === 0 ? (
           <p className="cp-sin-margen suave pequeno">Apunta aquí lo que necesites además del plan.</p>
         ) : (
-          <ul className="lista cp-lista">
+          <ul className="lista cp-lista cp-sub">
             {estado.extras.map((x) => (
               <li key={x.id} className="cp-fila">
                 <button type="button" className="articulo cp-check" aria-pressed={!!estado.marcados[x.id]} onClick={() => onMarcar(x.id)}>

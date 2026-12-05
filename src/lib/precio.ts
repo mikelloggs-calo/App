@@ -11,10 +11,6 @@ export interface ProductoCrudo {
   reference_format?: string | null;
   share_url?: string | null;
   photo_url?: string | null;
-  energy_kcal_100g?: number | null;
-  proteins_100g?: number | null;
-  carbohydrates_100g?: number | null;
-  fat_100g?: number | null;
 }
 
 /** Minúsculas y sin tildes, para comparar nombres. */

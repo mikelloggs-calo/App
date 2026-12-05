@@ -3,13 +3,11 @@ import { Barra, Cabecera, Icono } from '../../components/comunes.tsx';
 import { euros } from '../../lib/compra.ts';
 import { estadisticas, nuevaSesion } from '../../lib/entreno.ts';
 import { entero, hoyIndice, reloj, useReloj, type Estado } from '../../lib/estado.ts';
-import { calcularObjetivos } from '../../lib/nutricion.ts';
-import { calcularDia, momentosDelDia } from '../../lib/plan.ts';
 import { MOMENTOS } from '../../data/recetas.ts';
 import { EJERCICIOS_POR_ID, type Rutina } from '../../data/ejercicios.ts';
 import type { PropsPantalla } from '../tipos.ts';
 import {
-  cuandoProximo, duracion, entrenadoHoy, fechaLarga, fechaRelativa, nombrePerfil, proximoEntreno, resumenCompra,
+  comidasHoy, cuandoProximo, duracion, entrenadoHoy, fechaLarga, fechaRelativa, nombrePerfil, proximoEntreno, resumenCompra,
   rutinaDelDia, semanaEntreno, ultimoEntreno, type EstadoDia,
 } from './resumen.ts';
 import './hoy.css';
@@ -38,18 +36,19 @@ export default function HoyPantalla({ estado, actualizar, precios, ir }: PropsPa
         <section className="tarjeta hoy-bienvenida" aria-labelledby="hoy-bienvenida">
           <div className="fila-inicio">
             <span className="hoy-icono"><Icono nombre="persona" /></span>
-            <h2 className="h2" id="hoy-bienvenida">Configura tu perfil</h2>
+            <h2 className="h2" id="hoy-bienvenida">Configura tus preferencias</h2>
           </div>
           <p className="hoy-texto">
-            Con tu edad, peso, actividad y objetivo calculamos tus calorías, tu proteína diaria y tu plan de comidas.
+            Elige tu estilo de comida, para cuántas personas cocinas, qué alimentos prefieres evitar y tu supermercado,
+            y adaptamos el plan de comidas y la lista de la compra.
           </p>
-          <button type="button" className="boton bloque" onClick={() => ir('perfil')}>Configurar perfil</button>
+          <button type="button" className="boton bloque" onClick={() => ir('perfil')}>Configurar preferencias</button>
         </section>
       )}
 
       <EntrenoHoy estado={estado} hoy={hoy} ahora={ahora} actualizar={actualizar} ir={ir} />
       <SemanaEntreno estado={estado} />
-      <NutricionHoy estado={estado} hoy={hoy} ir={ir} />
+      <ComidasHoy estado={estado} hoy={hoy} precios={precios} ir={ir} />
       <CompraResumen estado={estado} precios={precios} ir={ir} />
       <UltimoEntreno estado={estado} ir={ir} />
     </>
@@ -121,7 +120,7 @@ function EntrenoHoy({ estado, hoy, ahora, actualizar, ir }: PropsBloque & { hoy:
             <h2 className="h2" id="hoy-entreno">Entreno hecho</h2>
           </div>
           <p className="hoy-texto suave">
-            Hoy ya has entrenado. Toca recuperar: come bien y descansa.
+            Hoy ya has entrenado. Ahora toca descansar.
             {proximo && <> Próximo: <b className="hoy-tinta">{proximo.rutina.nombre}</b>, {cuandoProximo(proximo.enDias, proximo.dia)}.</>}
           </p>
         </>
@@ -211,12 +210,12 @@ function SemanaEntreno({ estado }: { estado: Estado }) {
   );
 }
 
-function NutricionHoy({ estado, hoy, ir }: PropsBloque & { hoy: number }) {
-  const { objetivos, dia } = useMemo(() => {
-    const objetivos = calcularObjetivos(estado.perfil);
-    const dia = calcularDia(estado.plan[hoy] ?? {}, momentosDelDia(estado.perfil.comidasDia), objetivos);
-    return { objetivos, dia };
-  }, [estado.perfil, estado.plan, hoy]);
+function ComidasHoy({ estado, hoy, precios, ir }: PropsBloque & { hoy: number; precios: PropsPantalla['precios'] }) {
+  const { comidas, coste } = useMemo(
+    () => comidasHoy(estado, hoy, precios.precios),
+    [estado.plan, estado.perfil, estado.cadena, hoy, precios.precios],
+  );
+  const cadena = precios.precios?.cadenas.find((c) => c.id === estado.cadena)?.nombre ?? estado.cadena;
 
   return (
     <section className="tarjeta" aria-labelledby="hoy-comidas">
@@ -224,38 +223,25 @@ function NutricionHoy({ estado, hoy, ir }: PropsBloque & { hoy: number }) {
         <h2 className="h2" id="hoy-comidas">Comidas de hoy</h2>
         <Ver texto="Ver plan" etiqueta="Ver el plan de comidas" onClick={() => ir('comidas')} />
       </div>
-      <div className="rejilla-2">
-        <Macro titulo="Calorías" valor={dia.total.kcal} objetivo={objetivos.kcal} unidad="kcal" />
-        <Macro titulo="Proteína" valor={dia.total.proteina} objetivo={objetivos.proteina} unidad="g" />
-      </div>
-      {dia.comidas.length ? (
+      {comidas.length ? (
         <ul className="lista hoy-comidas">
-          {dia.comidas.map((c) => (
+          {comidas.map((c) => (
             <li key={c.momento}>
               <span className="hoy-momento">{NOMBRE_MOMENTO[c.momento] ?? c.momento}</span>
               <span className="hoy-plato">{c.receta.nombre}</span>
-              <span className="suave pequeno num">{entero(c.macros.kcal)} kcal</span>
             </li>
           ))}
         </ul>
       ) : (
         <p className="vacio">No hay comidas planificadas para hoy.</p>
       )}
-      {!estado.perfilConfigurado && (
-        <p className="pequeno suave hoy-nota">Calculado con un perfil de ejemplo hasta que configures el tuyo.</p>
+      {coste && coste.total > 0 && (
+        <p className="pequeno suave hoy-nota num">
+          Cocinar lo de hoy cuesta unos {euros(coste.total)} en {cadena}
+          {coste.sinPrecio > 0 ? ` (sin contar ${coste.sinPrecio === 1 ? '1 ingrediente sin precio' : `${coste.sinPrecio} ingredientes sin precio`})` : ''}.
+        </p>
       )}
     </section>
-  );
-}
-
-function Macro({ titulo, valor, objetivo, unidad }: { titulo: string; valor: number; objetivo: number; unidad: string }) {
-  return (
-    <div className="caja hoy-macro">
-      <span className="pequeno suave">{titulo}</span>
-      <span className="num"><b className="hoy-valor">{entero(valor)}</b> <span className="pequeno">{unidad}</span></span>
-      <span className="pequeno suave num">Objetivo: {entero(objetivo)} {unidad}</span>
-      <Barra pct={objetivo > 0 ? (valor / objetivo) * 100 : 0} etiqueta={`${titulo} planificadas frente al objetivo`} />
-    </div>
   );
 }
 
@@ -294,8 +280,11 @@ function CompraResumen({ estado, precios, ir }: PropsBloque & { precios: PropsPa
                 </p>
               )}
               {p.alternativa && (
-                <p className="chip acento hoy-ahorro">
-                  En {p.alternativa.nombre} ahorrarías {euros(p.alternativa.ahorro)}
+                <p className="hoy-ahorro pequeno">
+                  <span className="chip acento">En {p.alternativa.nombre} ahorrarías {euros(p.alternativa.ahorro)}</span>{' '}
+                  <span className="suave">
+                    comparando {p.alternativa.productos === 1 ? 'el producto' : `los ${p.alternativa.productos} productos`} que tienen los dos.
+                  </span>
                 </p>
               )}
             </div>

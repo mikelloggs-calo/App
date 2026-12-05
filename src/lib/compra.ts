@@ -11,23 +11,11 @@ export interface OpcionProducto {
   foto: string | null;
 }
 
-export interface ProductoProteina {
-  cadena: string;
-  nombre: string;
-  precio: number;
-  eurKg: number;
-  prot100: number;
-  kcal100: number | null;
-  gProtEuro: number;
-  url: string | null;
-}
-
 export interface Precios {
   generado: string;
   fuente: { nombre: string; url: string; actualizado: string };
   cadenas: { id: string; nombre: string; productos: number; fresco: boolean }[];
   ingredientes: Record<string, Record<string, OpcionProducto[]>>;
-  proteinaPorEuro: ProductoProteina[];
 }
 
 export function mejorOpcion(precios: Precios, cadena: string, id: string, eleccion?: number): OpcionProducto | null {
@@ -52,19 +40,40 @@ export interface LineaCompra {
   coste: number | null;
 }
 
+/** Envases que hay que comprar de un producto y lo que cuestan (al peso si no tiene envase fijo). */
+export function costeCompra(producto: OpcionProducto, gramos: number): { envases: number | null; coste: number } {
+  if (producto.g && producto.g > 0) {
+    const envases = Math.max(1, Math.ceil(gramos / producto.g - 0.05));
+    return { envases, coste: envases * producto.precio };
+  }
+  return { envases: null, coste: (producto.eurKg * gramos) / 1000 };
+}
+
+/**
+ * Producto que sale más barato para la cantidad que hace falta (no siempre el más barato por kilo:
+ * para 140 g de aguacate compensa uno suelto antes que una malla de 730 g).
+ */
+export function opcionPorDefecto(precios: Precios, cadena: string, id: string, gramos: number): number {
+  const ops = precios.ingredientes[id]?.[cadena] ?? [];
+  let mejor = 0;
+  let minimo = Infinity;
+  ops.forEach((op, i) => {
+    const { coste } = costeCompra(op, gramos);
+    if (coste < minimo - 0.005) {
+      minimo = coste;
+      mejor = i;
+    }
+  });
+  return mejor;
+}
+
+/** Sin `eleccion`, elige el producto que sale más barato para esos gramos. */
 export function lineaCompra(precios: Precios | null, cadena: string, id: string, gramos: number, eleccion?: number): LineaCompra {
   const ing = INGREDIENTES_POR_ID[id];
-  const producto = precios ? mejorOpcion(precios, cadena, id, eleccion) : null;
+  const producto = precios ? mejorOpcion(precios, cadena, id, eleccion ?? opcionPorDefecto(precios, cadena, id, gramos)) : null;
   let envases: number | null = null;
   let coste: number | null = null;
-  if (producto) {
-    if (producto.g && producto.g > 0) {
-      envases = Math.max(1, Math.ceil(gramos / producto.g - 0.05));
-      coste = envases * producto.precio;
-    } else {
-      coste = (producto.eurKg * gramos) / 1000;
-    }
-  }
+  if (producto) ({ envases, coste } = costeCompra(producto, gramos));
   return { id, nombre: ing?.nombre ?? id, seccion: ing?.seccion ?? 'Otros', gramos, producto, envases, coste };
 }
 

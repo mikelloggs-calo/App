@@ -1,6 +1,7 @@
 import { Cabecera } from '../../components/comunes.tsx';
-import { entero, kg } from '../../lib/estado.ts';
-import { calcularObjetivos, OBJETIVOS } from '../../lib/nutricion.ts';
+import { INGREDIENTES_POR_ID } from '../../data/ingredientes.ts';
+import { entero } from '../../lib/estado.ts';
+import { ESTILOS } from '../../lib/nutricion.ts';
 import type { Destino, PropsPantalla } from '../tipos.ts';
 import { IconoMenu } from './comun.tsx';
 
@@ -20,7 +21,8 @@ function fechaLarga(iso: string | undefined): string | null {
 
 export default function MenuPantalla({ estado, actualizar, precios, ir }: PropsPantalla) {
   const { perfil, perfilConfigurado } = estado;
-  const objetivos = perfilConfigurado ? calcularObjetivos(perfil) : null;
+  const evitados = (perfil.evitar ?? []).filter((id) => id in INGREDIENTES_POR_ID).length;
+  const raciones = perfil.raciones ?? 1;
   const cadenas = precios.precios?.cadenas?.length
     ? precios.precios.cadenas.map((c) => ({ id: c.id, nombre: c.nombre, productos: c.productos as number | undefined }))
     : CADENAS_POR_DEFECTO.map((c) => ({ ...c, productos: undefined }));
@@ -28,7 +30,7 @@ export default function MenuPantalla({ estado, actualizar, precios, ir }: PropsP
   const actualizado = fechaLarga(fuente?.actualizado);
 
   const secciones: { destino: Destino; icono: string; titulo: string; detalle: string }[] = [
-    { destino: 'perfil', icono: 'persona', titulo: 'Mi perfil', detalle: 'Datos personales y objetivo' },
+    { destino: 'perfil', icono: 'persona', titulo: 'Mis preferencias', detalle: 'Estilo, comidas, personas y alimentos a evitar' },
     { destino: 'rutinas', icono: 'entreno', titulo: 'Rutinas y semana de entreno', detalle: 'Qué entrenas cada día' },
     { destino: 'progreso', icono: 'progreso', titulo: 'Progreso', detalle: 'Historial, marcas y evolución' },
   ];
@@ -37,38 +39,45 @@ export default function MenuPantalla({ estado, actualizar, precios, ir }: PropsP
     <>
       <Cabecera titulo="Menú" />
 
-      {objetivos ? (
+      {perfilConfigurado ? (
         <button type="button" className="tarjeta acento menu-resumen" onClick={() => ir('perfil')}>
           <span className="fila">
             <span className="menu-resumen-texto">
-              <span className="h2">{perfil.nombre ? perfil.nombre : 'Tu perfil'}</span>
-              <span className="suave pequeno">
-                {perfil.sexo === 'hombre' ? 'Hombre' : 'Mujer'} · {perfil.edad} años · {kg(perfil.pesoKg)} · {OBJETIVOS[perfil.objetivo].nombre}
-              </span>
+              <span className="h2">{perfil.nombre ? `Hola, ${perfil.nombre}` : 'Tus preferencias'}</span>
+              <span className="suave pequeno">Con esto se preparan tu plan de comidas y tu compra</span>
             </span>
             <IconoMenu nombre="derecha" />
           </span>
           <span className="rejilla-2">
             <span className="menu-dato">
-              <span className="grande num">{entero(objetivos.kcal)}</span>
-              <span className="suave pequeno">kcal al día</span>
+              <span className="menu-dato-valor">{ESTILOS[perfil.estilo]?.nombre ?? perfil.estilo}</span>
+              <span className="suave pequeno">alimentación</span>
             </span>
             <span className="menu-dato">
-              <span className="grande num">{entero(objetivos.proteina)} g</span>
-              <span className="suave pequeno">de proteína al día</span>
+              <span className="menu-dato-valor num">{perfil.comidasDia} comidas</span>
+              <span className="suave pequeno">al día</span>
+            </span>
+            <span className="menu-dato">
+              <span className="menu-dato-valor num">{raciones} {raciones === 1 ? 'persona' : 'personas'}</span>
+              <span className="suave pequeno">en casa</span>
+            </span>
+            <span className="menu-dato">
+              <span className="menu-dato-valor num">{evitados === 0 ? 'Ninguno' : evitados}</span>
+              <span className="suave pequeno">{evitados === 1 ? 'alimento evitado' : 'alimentos evitados'}</span>
             </span>
           </span>
-          <span className="solo-lector">Editar perfil</span>
+          <span className="solo-lector">Editar preferencias</span>
         </button>
       ) : (
         <div className="tarjeta acento">
-          <p className="h2" style={{ margin: 0 }}>Completa tu perfil</p>
+          <p className="h2" style={{ margin: 0 }}>Cuéntanos cómo comes</p>
           <p className="suave" style={{ margin: 0, lineHeight: 1.45 }}>
-            Con tu edad, altura, peso, actividad y objetivo calculamos tus calorías y tu proteína diarias, y ajustamos el plan de comidas.
+            Elige tu estilo de alimentación, cuántas comidas haces, para cuántas personas cocinas y qué prefieres evitar. Con eso
+            preparamos un plan de comidas variado y la lista de la compra.
           </p>
           <button type="button" className="boton blanco bloque" onClick={() => ir('perfil')}>
             <IconoMenu nombre="persona" />
-            Completar mi perfil
+            Elegir mis preferencias
           </button>
         </div>
       )}
@@ -143,13 +152,15 @@ export default function MenuPantalla({ estado, actualizar, precios, ir }: PropsP
                   {actualizado ? `, actualizados el ${actualizado}` : ''}. Son datos de las webs de los supermercados, recopilados para uso personal: pueden cambiar o no coincidir con tu tienda.
                 </p>
                 <p>
-                  <b>Nutrición.</b> Los valores de los ingredientes son genéricos, de las tablas BEDCA y USDA. En el ranking de proteína por euro se usan los datos de cada producto de Open Food Facts.
+                  <b>Sin cuentas de calorías.</b> A propósito, esta app no cuenta calorías ni nutrientes ni te pide datos del cuerpo.
+                  Se centra en planificar comidas variadas, en organizar la semana y en hacer la compra con precios reales.
                 </p>
                 <p>
-                  <b>Cálculos.</b> El gasto en reposo se calcula con la ecuación de Mifflin-St Jeor; la proteína sigue la postura de la ISSN (2017) para personas que entrenan.
+                  <b>Recetas.</b> Son ideas sencillas de cocina casera. Si tienes alergias o intolerancias, revisa siempre las etiquetas de los productos.
                 </p>
-                <p className="aviso" style={{ margin: 0 }}>
-                  Esta app da orientaciones generales y no sustituye el consejo de un profesional sanitario o de un dietista-nutricionista. Si tienes alguna enfermedad, estás embarazada o tomas medicación, consulta antes de cambiar tu dieta o tu entrenamiento.
+                <p className="menu-amable">
+                  Si la relación con la comida te preocupa o te genera malestar, no estás solo ni sola: habla con tu médico de cabecera o con un
+                  profesional especializado. Pedir ayuda es un buen paso.
                 </p>
               </div>
             </details>

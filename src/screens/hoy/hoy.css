@@ -51,24 +51,18 @@
 .hoy-punto.e-sin-hacer { border: 2px dashed #9a9ea6; }
 .hoy-punto.e-descanso { background: var(--linea); }
 
-/* Nutrición */
-.hoy-macro { display: flex; flex-direction: column; gap: 6px; }
-.hoy-valor { font-family: var(--titulo); font-size: 22px; }
+/* Comidas */
 .hoy-comidas { list-style: none; margin: 0; padding: 0; }
-.hoy-comidas li {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'momento kcal' 'plato kcal';
-  column-gap: 12px; align-items: center; padding: 10px 0;
-}
-.hoy-momento { grid-area: momento; font-size: 12px; font-weight: 600; color: var(--suave); text-transform: uppercase; letter-spacing: 0.05em; }
-.hoy-plato { grid-area: plato; font-size: 15px; font-weight: 500; }
-.hoy-comidas li > .num { grid-area: kcal; }
+.hoy-comidas li { display: flex; flex-direction: column; gap: 2px; padding: 10px 0; }
+.hoy-momento { font-size: 12px; font-weight: 600; color: var(--suave); text-transform: uppercase; letter-spacing: 0.05em; }
+.hoy-plato { font-size: 15px; font-weight: 500; }
 
 /* Compra */
 .hoy-pendientes { display: flex; align-items: center; gap: 12px; line-height: 1.3; }
 .hoy-precio { display: flex; flex-direction: column; gap: 8px; }
 .hoy-precio p { margin: 0; }
 .hoy-precio .fila b { font-size: 18px; }
-.hoy-ahorro { align-self: flex-start; }
+.hoy-ahorro { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; line-height: 1.4; }
 
 /* Último entreno */
 .hoy-dato { display: flex; flex-direction: column; gap: 4px; }

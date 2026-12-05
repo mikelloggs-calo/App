@@ -11,7 +11,9 @@
 .cm-coste { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--linea-suave); padding-top: 12px; }
 .cm-coste p { margin: 0; line-height: 1.45; }
 .cm-precio { font-family: var(--titulo); font-size: 22px; }
-.cm-coste .chips button { min-height: 44px; }
+.cm-cadenas { display: flex; flex-wrap: wrap; gap: 8px; }
+.cm-cadenas button { border: 1px solid var(--linea); border-radius: 999px; padding: 0 16px; min-height: 44px; background: #fff; font-weight: 600; font-size: 14px; }
+.cm-cadenas button[aria-pressed='true'] { background: var(--tinta); border-color: var(--tinta); color: #fff; }
 
 .cm-plan { border-top: 1px solid var(--linea-suave); padding-top: 10px; display: flex; flex-direction: column; gap: 2px; }
 .cm-plan p { margin: 0; line-height: 1.45; }
@@ -44,15 +46,17 @@
 
 .cm-confirmar { display: flex; flex-direction: column; gap: 10px; }
 .cm-confirmar p { margin: 0; line-height: 1.45; }
-.cm-confirmar .cm-cancelar { background: #fff; }
+.cm-confirmar .boton.cm-cancelar { background: #fff; border: 1px solid var(--linea); }
+.cm-filtro .segmentos button { min-height: 44px; }
 
 .cm-ranking { list-style: none; margin: 0; padding: 0; }
 .cm-ranking li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 6px 0; }
 .cm-puesto { color: var(--suave); font-weight: 700; text-align: center; }
-.cm-producto { display: flex; flex-direction: column; min-width: 0; }
-.cm-enlace-producto { color: var(--tinta); font-weight: 600; font-size: 15px; text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; gap: 6px; line-height: 1.3; }
-a.cm-enlace-producto { color: var(--acento); }
-a.cm-enlace-producto svg { flex: none; }
-.cm-producto small { font-size: 12px; margin-top: -6px; }
+.cm-producto { display: flex; flex-direction: column; gap: 2px; min-width: 0; min-height: 44px; justify-content: center; text-decoration: none; color: var(--tinta); padding: 4px 0; }
+.cm-nombre-producto { font-weight: 600; font-size: 15px; line-height: 1.3; }
+a.cm-producto .cm-nombre-producto { color: var(--acento); }
+.cm-nombre-producto svg { vertical-align: -2px; }
+.cm-producto small { font-size: 12px; }
 .cm-gpe { font-family: var(--titulo); font-size: 20px; white-space: nowrap; }
 .cm-gpe small { font-size: 12px; font-weight: 600; color: var(--suave); }
+.cm-hecho { margin: 0; display: inline-flex; align-items: center; gap: 6px; color: var(--acento); font-weight: 600; }

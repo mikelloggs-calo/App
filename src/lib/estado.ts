@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { RUTINAS_INICIALES, SEMANA_INICIAL, type Rutina } from '../data/ejercicios.ts';
 import type { Precios } from './compra.ts';
 import type { Sesion } from './entreno.ts';
-import { PERFIL_INICIAL, type Perfil } from './nutricion.ts';
+import { PERFIL_INICIAL, normalizarPerfil, type Perfil } from './nutricion.ts';
 import { generarPlan, type PlanSemana } from './plan.ts';
 
 export interface Extra {
@@ -53,7 +53,7 @@ export function estadoInicial(): Estado {
 function cargar(): Estado {
   try {
     const crudo = localStorage.getItem(CLAVE);
-    if (crudo) return { ...estadoInicial(), ...JSON.parse(crudo) };
+    if (crudo) return limpiar(JSON.parse(crudo));
   } catch {
     // Datos corruptos: empezamos de cero (el usuario puede restaurar una copia).
   }
@@ -84,7 +84,16 @@ export function exportarCopia(estado: Estado): string {
 export function importarCopia(texto: string): Estado {
   const datos = JSON.parse(texto);
   if (!datos || datos.version !== 1 || !Array.isArray(datos.historial)) throw new Error('No es una copia de esta app');
-  return { ...estadoInicial(), ...datos };
+  return limpiar(datos);
+}
+
+/**
+ * Une lo guardado con el estado inicial y limpia el perfil: las versiones antiguas guardaban
+ * peso, altura y objetivos de calorías, que la app ya no usa y no deben quedarse en el iPhone.
+ */
+function limpiar(datos: Partial<Estado>): Estado {
+  const e = { ...estadoInicial(), ...datos };
+  return { ...e, perfil: normalizarPerfil(e.perfil) };
 }
 
 export type EstadoPrecios = { precios: Precios | null; error: string | null; cargando: boolean };

@@ -1,20 +1,19 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Barra, Icono, Segmentos } from '../../components/comunes.tsx';
-import { entero } from '../../lib/estado.ts';
-import {
-  ACTIVIDADES, calcularObjetivos, ESTILOS, OBJETIVOS, progresoHaciaPeso, repartoPct,
-  type Actividad, type Estilo, type Objetivo, type Sexo,
-} from '../../lib/nutricion.ts';
+import { useEffect, useId, useRef, useState } from 'react';
+import { Icono, Segmentos } from '../../components/comunes.tsx';
+import { MOMENTOS } from '../../data/recetas.ts';
+import { ESTILOS, RACIONES_MAX, RACIONES_MIN, type Estilo } from '../../lib/nutricion.ts';
 import { generarPlan } from '../../lib/plan.ts';
 import type { PropsPantalla } from '../tipos.ts';
-import { CabeceraPagina, IconoMenu } from './comun.tsx';
-import { CLAVE_BORRADOR, hayCambios, perfilABorrador, validarBorrador, type Borrador, type CampoNumerico } from './formulario.ts';
-
+import { CabeceraPagina } from './comun.tsx';
+import {
+  alternarEvitar, borradorAPerfil, cambiaPlan, CLAVE_BORRADOR, hayCambios, ingredientesPorSeccion, leerBorrador,
+  limitarRaciones, momentosSinRecetas, perfilABorrador, type Borrador,
+} from './formulario.ts';
 
 function leerBorradorGuardado(): Borrador | null {
   try {
     const crudo = sessionStorage.getItem(CLAVE_BORRADOR);
-    return crudo ? (JSON.parse(crudo) as Borrador) : null;
+    return crudo ? leerBorrador(JSON.parse(crudo)) : null;
   } catch {
     return null;
   }
@@ -29,28 +28,25 @@ function guardarBorrador(b: Borrador | null) {
   }
 }
 
-const dec = (n: number, d = 1) => n.toLocaleString('es-ES', { maximumFractionDigits: d });
-const conSigno = (n: number) => (n > 0 ? '+' : n < 0 ? '−' : '') + dec(Math.abs(n), 2);
+const GRUPOS = ingredientesPorSeccion();
+const NOMBRE_MOMENTO = Object.fromEntries(MOMENTOS.map((m) => [m.id, m.nombre.toLowerCase()]));
 
 export default function PerfilPantalla({ estado, actualizar, volver }: PropsPantalla) {
   const guardado = estado.perfil;
   const [inicio] = useState(() => {
     const b = leerBorradorGuardado();
-    const valido = b && typeof b === 'object' && 'peso' in b && b.actividad in ACTIVIDADES && b.objetivo in OBJETIVOS && b.estilo in ESTILOS;
-    if (valido && hayCambios(b, guardado)) return { borrador: b, recuperado: true };
+    if (b && hayCambios(b, guardado)) return { borrador: b, recuperado: true };
     return { borrador: perfilABorrador(guardado), recuperado: false };
   });
   const [b, setB] = useState<Borrador>(inicio.borrador);
   const [recuperado, setRecuperado] = useState(inicio.recuperado);
-  const [tocados, setTocados] = useState<Partial<Record<CampoNumerico, boolean>>>({});
-  const [intentado, setIntentado] = useState(false);
   const [confirmarSalida, setConfirmarSalida] = useState(false);
   const refConfirmar = useRef<HTMLDivElement>(null);
-  const refsCampos = useRef<Partial<Record<CampoNumerico, HTMLInputElement | null>>>({});
 
   const cambios = hayCambios(b, guardado);
-  const { perfil, errores } = useMemo(() => validarBorrador(b), [b]);
-  const objetivos = perfil ? calcularObjetivos(perfil) : null;
+  const perfil = borradorAPerfil(b);
+  const nuevoPlan = cambiaPlan(guardado, perfil);
+  const sinRecetas = momentosSinRecetas(b.estilo, b.comidasDia, b.evitar);
 
   useEffect(() => {
     guardarBorrador(cambios ? b : null);
@@ -64,27 +60,15 @@ export default function PerfilPantalla({ estado, actualizar, volver }: PropsPant
   }, [confirmarSalida]);
 
   const cambiar = <K extends keyof Borrador>(k: K, v: Borrador[K]) => setB((x) => ({ ...x, [k]: v }));
-  const error = (c: CampoNumerico) => (tocados[c] || intentado ? errores[c] : undefined);
 
-  function guardar(): boolean {
-    if (!perfil) {
-      setIntentado(true);
-      setConfirmarSalida(false);
-      const primero = (['edad', 'altura', 'peso', 'pesoObjetivo'] as CampoNumerico[]).find((c) => errores[c]);
-      if (primero) refsCampos.current[primero]?.focus();
-      return false;
-    }
-    actualizar((e) => {
-      const cambiaPlan = e.perfil.estilo !== perfil.estilo || e.perfil.comidasDia !== perfil.comidasDia;
-      return {
-        perfil,
-        perfilConfigurado: true,
-        ...(cambiaPlan ? { plan: generarPlan(perfil.estilo, perfil.comidasDia) } : {}),
-      };
-    });
+  function guardar() {
+    actualizar((e) => ({
+      perfil,
+      perfilConfigurado: true,
+      ...(cambiaPlan(e.perfil, perfil) ? { plan: generarPlan(perfil.estilo, perfil.comidasDia, 0, perfil.evitar) } : {}),
+    }));
     guardarBorrador(null);
     volver();
-    return true;
   }
 
   function salir() {
@@ -97,32 +81,11 @@ export default function PerfilPantalla({ estado, actualizar, volver }: PropsPant
     volver();
   }
 
-  const campoNumero = (c: CampoNumerico, etiqueta: string, unidad: string, opts: { decimal?: boolean; ayuda?: string; opcional?: boolean } = {}) => {
-    const id = `perfil-${c}`;
-    const err = error(c);
-    const descritoPor = [err ? `${id}-error` : '', opts.ayuda ? `${id}-ayuda` : ''].filter(Boolean).join(' ') || undefined;
-    return (
-      <div className="perfil-campo">
-        <label htmlFor={id}>{etiqueta}{opts.opcional && <span className="solo-lector"> (opcional)</span>}</label>
-        <div className="perfil-campo-unidad">
-          <input id={id} ref={(el) => { refsCampos.current[c] = el; }} className="entrada num" type="text"
-            inputMode={opts.decimal ? 'decimal' : 'numeric'} autoComplete="off" enterKeyHint="next"
-            placeholder={opts.opcional ? 'Opcional' : undefined} value={b[c]} onChange={(ev) => cambiar(c, ev.target.value)}
-            onBlur={() => setTocados((t) => ({ ...t, [c]: true }))}
-            aria-invalid={err ? true : undefined} aria-describedby={descritoPor} />
-          <span className="perfil-unidad" aria-hidden="true">{unidad}</span>
-        </div>
-        {opts.ayuda && <p className="perfil-ayuda" id={`${id}-ayuda`}>{opts.ayuda}</p>}
-        {err && <p className="perfil-error" id={`${id}-error`}>{err}</p>}
-      </div>
-    );
-  };
-
-  const numErrores = Object.keys(errores).length;
+  const raciones = b.raciones;
 
   return (
     <>
-      <CabeceraPagina titulo="Mi perfil" ante={estado.perfilConfigurado ? 'Datos y objetivo' : 'Primeros pasos'} onAtras={salir} />
+      <CabeceraPagina titulo="Mis preferencias" ante={estado.perfilConfigurado ? 'Comidas y compra' : 'Primeros pasos'} onAtras={salir} />
 
       {recuperado && (
         <div className="aviso fila" role="status">
@@ -137,11 +100,9 @@ export default function PerfilPantalla({ estado, actualizar, volver }: PropsPant
         <div className="tarjeta menu-confirmar" ref={refConfirmar} tabIndex={-1} role="alertdialog"
           aria-labelledby="perfil-salir-titulo" aria-describedby="perfil-salir-texto">
           <p className="h3" id="perfil-salir-titulo">Tienes cambios sin guardar</p>
-          <p className="suave" id="perfil-salir-texto">
-            {perfil ? '¿Quieres guardarlos antes de salir?' : 'Hay datos por corregir. Puedes corregirlos o salir sin guardar.'}
-          </p>
+          <p className="suave" id="perfil-salir-texto">¿Quieres guardarlos antes de salir?</p>
           <div className="menu-acciones">
-            {perfil && <button type="button" className="boton bloque" onClick={guardar}>Guardar y salir</button>}
+            <button type="button" className="boton bloque" onClick={guardar}>Guardar y salir</button>
             <button type="button" className="boton secundario bloque" onClick={() => setConfirmarSalida(false)}>Seguir editando</button>
             <button type="button" className="boton peligro bloque" onClick={descartar}>Salir sin guardar</button>
           </div>
@@ -150,7 +111,7 @@ export default function PerfilPantalla({ estado, actualizar, volver }: PropsPant
 
       {!estado.perfilConfigurado && !recuperado && (
         <p className="suave menu-parrafo">
-          Revisa estos datos: con ellos calculamos tus calorías y tu proteína diarias y ajustamos el plan de comidas.
+          Cuéntanos cómo comes y para cuántas personas cocinas: con esto preparamos un plan de comidas variado y la lista de la compra.
         </p>
       )}
 
@@ -159,77 +120,105 @@ export default function PerfilPantalla({ estado, actualizar, volver }: PropsPant
           <h2 className="h2" id="perfil-sobre-ti">Sobre ti</h2>
           <div className="perfil-campo">
             <label htmlFor="perfil-nombre">Nombre <span className="suave">(opcional)</span></label>
-            <input id="perfil-nombre" className="entrada" type="text" autoComplete="given-name" enterKeyHint="next"
+            <input id="perfil-nombre" className="entrada" type="text" autoComplete="given-name" enterKeyHint="done"
               maxLength={40} value={b.nombre} onChange={(ev) => cambiar('nombre', ev.target.value)} />
+            <p className="perfil-ayuda">Solo para saludarte en la pantalla de inicio.</p>
           </div>
-          <div className="perfil-campo">
-            <span className="perfil-etiqueta" aria-hidden="true">Sexo</span>
-            <Segmentos<Sexo> etiqueta="Sexo" valor={b.sexo} onCambio={(v) => cambiar('sexo', v)}
-              opciones={[{ id: 'hombre', nombre: 'Hombre' }, { id: 'mujer', nombre: 'Mujer' }]} />
-          </div>
-          <div className="rejilla-2">
-            {campoNumero('edad', 'Edad', 'años')}
-            {campoNumero('altura', 'Altura', 'cm')}
-          </div>
-          <div className="rejilla-2">
-            {campoNumero('peso', 'Peso actual', 'kg', { decimal: true })}
-            {campoNumero('pesoObjetivo', 'Peso objetivo', 'kg', { decimal: true, opcional: true })}
-          </div>
-        </section>
-
-        <section className="tarjeta">
-          <Opciones<Actividad> titulo="Nivel de actividad" valor={b.actividad} onCambio={(v) => cambiar('actividad', v)}
-            opciones={Object.entries(ACTIVIDADES).map(([id, a]) => ({ id: id as Actividad, nombre: a.nombre, detalle: a.detalle }))} />
-        </section>
-
-        <section className="tarjeta">
-          <Opciones<Objetivo> titulo="Objetivo" valor={b.objetivo} onCambio={(v) => cambiar('objetivo', v)}
-            opciones={Object.entries(OBJETIVOS).map(([id, o]) => ({ id: id as Objetivo, nombre: o.nombre, detalle: o.descripcion }))} />
         </section>
 
         <section className="tarjeta">
           <Opciones<Estilo> titulo="Estilo de alimentación" valor={b.estilo} onCambio={(v) => cambiar('estilo', v)}
             opciones={Object.entries(ESTILOS).map(([id, e]) => ({ id: id as Estilo, nombre: e.nombre, detalle: e.descripcion }))} />
-          <div className="perfil-campo" style={{ marginTop: 6 }}>
+        </section>
+
+        <section className="tarjeta" aria-labelledby="perfil-organizacion">
+          <h2 className="h2" id="perfil-organizacion">Organización</h2>
+          <div className="perfil-campo">
             <span className="perfil-etiqueta" aria-hidden="true">Comidas al día</span>
             <Segmentos<'3' | '4'> etiqueta="Comidas al día" valor={String(b.comidasDia) as '3' | '4'}
               onCambio={(v) => cambiar('comidasDia', v === '3' ? 3 : 4)}
               opciones={[{ id: '3', nombre: '3 comidas' }, { id: '4', nombre: '4 comidas' }]} />
-            {(b.estilo !== guardado.estilo || b.comidasDia !== guardado.comidasDia) && (
-              <p className="perfil-ayuda">Al guardar se creará un plan de comidas nuevo con este estilo y número de comidas.</p>
-            )}
+            <p className="perfil-ayuda">
+              {b.comidasDia === 4 ? 'Desayuno, comida, merienda y cena.' : 'Desayuno, comida y cena.'}
+            </p>
+          </div>
+          <div className="perfil-campo">
+            <span className="perfil-etiqueta" id="perfil-raciones">Personas que comen</span>
+            <div className="perfil-contador" role="group" aria-labelledby="perfil-raciones">
+              <button type="button" className="icono-boton perfil-paso" aria-label="Una persona menos"
+                disabled={raciones <= RACIONES_MIN} onClick={() => cambiar('raciones', limitarRaciones(raciones - 1))}>
+                <span aria-hidden="true" className="perfil-signo">−</span>
+              </button>
+              <output className="perfil-valor num" aria-live="polite">
+                {raciones} {raciones === 1 ? 'persona' : 'personas'}
+              </output>
+              <button type="button" className="icono-boton perfil-paso" aria-label="Una persona más"
+                disabled={raciones >= RACIONES_MAX} onClick={() => cambiar('raciones', limitarRaciones(raciones + 1))}>
+                <Icono nombre="mas" />
+              </button>
+            </div>
+            <p className="perfil-ayuda">Las cantidades de la lista de la compra se multiplican por este número.</p>
           </div>
         </section>
 
-        <section className="tarjeta perfil-resultados" aria-labelledby="perfil-res-titulo">
+        <section className="tarjeta" aria-labelledby="perfil-evitar">
           <div className="fila">
-            <h2 className="h2" id="perfil-res-titulo">Tus objetivos diarios</h2>
-            {cambios && <span className="chip acento">Sin guardar</span>}
+            <h2 className="h2" id="perfil-evitar">Alimentos que prefieres evitar</h2>
           </div>
-          {objetivos && perfil ? (
-            <Resultados objetivos={objetivos} perfil={perfil} />
-          ) : (
-            <p className="suave menu-parrafo">
-              Corrige {numErrores === 1 ? 'el dato marcado' : 'los datos marcados'} para ver tus calorías y macronutrientes.
+          <p className="perfil-ayuda" style={{ fontSize: 14 }}>
+            Marca lo que no quieras en tu plan: no se usarán recetas que lo lleven. Si tienes alguna alergia o intolerancia, revisa
+            siempre también las etiquetas de los productos.
+          </p>
+          <div className="fila">
+            <span className="chip" aria-live="polite">
+              {b.evitar.length === 0 ? 'Ninguno marcado' : b.evitar.length === 1 ? '1 marcado' : `${b.evitar.length} marcados`}
+            </span>
+            {b.evitar.length > 0 && (
+              <button type="button" className="enlace" onClick={() => cambiar('evitar', [])}>Desmarcar todos</button>
+            )}
+          </div>
+          {GRUPOS.map((g) => (
+            <fieldset key={g.seccion} className="perfil-grupo">
+              <legend>{g.seccion}</legend>
+              <div className="perfil-casillas">
+                {g.ingredientes.map((i) => {
+                  const marcado = b.evitar.includes(i.id);
+                  return (
+                    <label key={i.id} className="perfil-casilla">
+                      <input type="checkbox" checked={marcado} onChange={() => cambiar('evitar', alternarEvitar(b.evitar, i.id))} />
+                      <span className="caja-check" aria-hidden="true">{marcado && <Icono nombre="check" tam={16} grosor={3} />}</span>
+                      <span>{i.nombre}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+          ))}
+          {sinRecetas.length > 0 && (
+            <p className="aviso" role="status" style={{ margin: 0 }}>
+              Con estas preferencias no queda ninguna receta para {lista(sinRecetas.map((m) => NOMBRE_MOMENTO[m]))}. Desmarca algún
+              alimento o cambia el estilo para que el plan quede completo.
             </p>
           )}
         </section>
 
         <div className="perfil-guardar">
-          {intentado && numErrores > 0 && (
-            <p className="perfil-error" role="alert">
-              Revisa {numErrores === 1 ? 'el campo marcado' : `los ${numErrores} campos marcados`} en rojo.
-            </p>
+          {nuevoPlan && (
+            <p className="perfil-ayuda perfil-nota-plan">Al guardar se creará un plan de comidas nuevo con estas preferencias.</p>
           )}
           <button type="submit" className="boton bloque">
             <Icono nombre="check" />
-            {estado.perfilConfigurado ? 'Guardar cambios' : 'Guardar perfil'}
-            {objetivos && <span className="num" style={{ fontWeight: 500, opacity: 0.9 }}>· {entero(objetivos.kcal)} kcal</span>}
+            {estado.perfilConfigurado ? 'Guardar cambios' : 'Guardar preferencias'}
           </button>
         </div>
       </form>
     </>
   );
+}
+
+function lista(xs: string[]): string {
+  if (xs.length <= 1) return xs.join('');
+  return `${xs.slice(0, -1).join(', ')} y ${xs[xs.length - 1]}`;
 }
 
 function Opciones<T extends string>({ titulo, valor, opciones, onCambio }: {
@@ -251,87 +240,5 @@ function Opciones<T extends string>({ titulo, valor, opciones, onCambio }: {
         ))}
       </div>
     </div>
-  );
-}
-
-function Dato({ titulo, valor, unidad }: { titulo: string; valor: string; unidad?: string }) {
-  return (
-    <div className="caja">
-      <span className="suave pequeno">{titulo}</span>
-      <span className="num">{valor}</span>
-      {unidad && <span className="suave pequeno">{unidad}</span>}
-    </div>
-  );
-}
-
-function Resultados({ objetivos: o, perfil }: { objetivos: ReturnType<typeof calcularObjetivos>; perfil: NonNullable<ReturnType<typeof validarBorrador>['perfil']> }) {
-  const pct = repartoPct(o);
-  const plan = OBJETIVOS[perfil.objetivo];
-  const progreso = progresoHaciaPeso(perfil.pesoKg, perfil.pesoObjetivoKg, o.cambioSemanal);
-  const minimo = perfil.sexo === 'hombre' ? 1500 : 1200;
-
-  const estable = Math.abs(o.cambioSemanal) < 0.05;
-
-  return (
-    <>
-      <div className="caja" style={{ background: 'var(--acento-tinte)' }} aria-live="polite">
-        <span className="suave pequeno">Calorías objetivo</span>
-        <span className="grande num" style={{ color: 'var(--acento)' }}>{entero(o.kcal)} kcal</span>
-        <span className="pequeno suave">{plan.nombre}: {Math.round((plan.ajuste - 1) * 100) === 0 ? 'igual que tu gasto total' : `${plan.ajuste > 1 ? '+' : '−'}${Math.abs(Math.round((plan.ajuste - 1) * 100))} % sobre tu gasto total`}</span>
-      </div>
-
-      <div className="rejilla-3">
-        <Dato titulo="En reposo" valor={entero(o.reposo)} unidad="kcal" />
-        <Dato titulo="Gasto total" valor={entero(o.gastoTotal)} unidad="kcal" />
-        <Dato titulo="Peso" valor={estable ? 'Estable' : conSigno(o.cambioSemanal)} unidad={estable ? 'sin cambios' : 'kg/semana'} />
-      </div>
-
-      <div className="perfil-macros" role="list" aria-label="Macronutrientes">
-        {([
-          ['Proteína', o.proteina, pct.proteina],
-          ['Hidratos', o.hidratos, pct.hidratos],
-          ['Grasa', o.grasa, pct.grasa],
-        ] as const).map(([nombre, g, p]) => (
-          <div className="perfil-macro" role="listitem" key={nombre}>
-            <span>{nombre}</span>
-            <Barra pct={p} />
-            <span className="num"><b>{entero(g)} g</b> <span className="suave">· {p} %</span></span>
-          </div>
-        ))}
-      </div>
-      <p className="perfil-ayuda">
-        Proteína: {dec(plan.proteinaKg)} g por kg de peso al día ({dec(o.proteina / Math.max(1, perfil.comidasDia), 0)} g por comida, aprox.).
-      </p>
-
-      {progreso && (
-        <p className="perfil-ayuda">
-          {progreso.tipo === 'alcanzado' && 'Ya estás en tu peso objetivo.'}
-          {progreso.tipo === 'semanas' && `A este ritmo llegarías a ${dec(perfil.pesoObjetivoKg!)} kg en unas ${progreso.semanas} semanas (estimación orientativa).`}
-          {progreso.tipo === 'sin_cambio' && `Con este objetivo tu peso se mantendría estable; para llegar a ${dec(perfil.pesoObjetivoKg!)} kg elige ${perfil.pesoObjetivoKg! < perfil.pesoKg ? 'Definición' : 'Volumen limpio'}.`}
-          {progreso.tipo === 'sentido_contrario' && `Tu peso objetivo (${dec(perfil.pesoObjetivoKg!)} kg) va en sentido contrario a este objetivo; quizá te encaje mejor ${perfil.pesoObjetivoKg! < perfil.pesoKg ? 'Definición' : 'Volumen limpio'}.`}
-        </p>
-      )}
-
-      {o.limitado && (
-        <p className="aviso" style={{ margin: 0 }}>
-          Hemos subido las calorías a {entero(o.kcal)} kcal, el mínimo de seguridad: no conviene comer por debajo de tu gasto en reposo
-          ni de {entero(minimo)} kcal al día sin supervisión profesional.
-        </p>
-      )}
-
-      <details className="perfil-detalles">
-        <summary>
-          ¿Cómo se calcula?
-          <span className="menu-giro"><IconoMenu nombre="abajo" tam={18} /></span>
-        </summary>
-        <ul>
-          <li><b>Gasto en reposo</b> con la ecuación de Mifflin-St Jeor: 10 × peso + 6,25 × altura − 5 × edad {perfil.sexo === 'hombre' ? '+ 5' : '− 161'}.</li>
-          <li><b>Gasto total</b>: el de reposo × {dec(ACTIVIDADES[perfil.actividad].factor, 3)} por tu nivel de actividad ({ACTIVIDADES[perfil.actividad].nombre.toLowerCase()}).</li>
-          <li><b>Calorías objetivo</b>: el gasto total ajustado a tu objetivo, sin bajar del gasto en reposo ni de {entero(minimo)} kcal.</li>
-          <li><b>Proteína</b>: según la ISSN (2017), 1,4–2,0 g/kg si entrenas y algo más en déficit. <b>Grasa</b>: {plan.grasaPct} % de las calorías. <b>Hidratos</b>: el resto.</li>
-          <li><b>Cambio de peso</b>: unas 7700 kcal por kilo; es una estimación y cada cuerpo responde distinto.</li>
-        </ul>
-      </details>
-    </>
   );
 }

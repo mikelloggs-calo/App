@@ -4,26 +4,20 @@ import { RECETAS } from '../data/recetas.ts';
 import { RUTINAS_INICIALES } from '../data/ejercicios.ts';
 import { cestaOptima, listaCompra, type Precios } from './compra.ts';
 import { estadisticas, marcarSerie, nuevaSesion, progresoEjercicio, unoRM, type Sesion } from './entreno.ts';
-import { calcularObjetivos, gastoReposo, PERFIL_INICIAL } from './nutricion.ts';
+import { normalizarPerfil, PERFIL_INICIAL } from './nutricion.ts';
 import { calcularSemana, generarPlan, ingredientesSemana, momentosDelDia, recetasPermitidas, siguienteReceta } from './plan.ts';
 import { leerTamano, precioPorKg } from './precio.ts';
 
-describe('nutrición', () => {
-  it('Mifflin-St Jeor', () => {
-    // 10·80 + 6,25·180 − 5·30 + 5 = 1780
-    expect(gastoReposo({ sexo: 'hombre', edad: 30, alturaCm: 180, pesoKg: 80 })).toBe(1780);
-    expect(gastoReposo({ sexo: 'mujer', edad: 30, alturaCm: 165, pesoKg: 60 })).toBeCloseTo(1320.25);
+describe('perfil', () => {
+  it('descarta datos corporales y objetivos de versiones antiguas', () => {
+    const antiguo = { sexo: 'hombre', edad: 30, alturaCm: 180, pesoKg: 80, objetivo: 'definicion', estilo: 'vegetariana', comidasDia: 3 };
+    const p = normalizarPerfil(antiguo);
+    expect(p).toEqual({ estilo: 'vegetariana', comidasDia: 3, raciones: 1, evitar: [] });
+    for (const campo of ['pesoKg', 'alturaCm', 'edad', 'sexo', 'objetivo']) expect(p).not.toHaveProperty(campo);
   });
-  it('los macros suman las calorías objetivo', () => {
-    const o = calcularObjetivos(PERFIL_INICIAL);
-    const kcal = o.proteina * 4 + o.grasa * 9 + o.hidratos * 4;
-    expect(Math.abs(kcal - o.kcal)).toBeLessThan(15);
-    expect(o.proteina).toBe(Math.round(2.0 * PERFIL_INICIAL.pesoKg));
-  });
-  it('nunca baja del gasto en reposo', () => {
-    const o = calcularObjetivos({ ...PERFIL_INICIAL, sexo: 'mujer', pesoKg: 45, alturaCm: 150, edad: 60, actividad: 'sedentaria', objetivo: 'definicion' });
-    expect(o.kcal).toBeGreaterThanOrEqual(1200);
-    expect(o.limitado).toBe(true);
+  it('corrige valores fuera de rango', () => {
+    expect(normalizarPerfil({ estilo: 'otra', comidasDia: 7, raciones: 99, evitar: ['atun', 'atun', 3] })).toEqual({ ...PERFIL_INICIAL, raciones: 6, evitar: ['atun'] });
+    expect(normalizarPerfil(null)).toEqual(PERFIL_INICIAL);
   });
 });
 
@@ -75,7 +69,6 @@ describe('precios', () => {
       generado: '', fuente: { nombre: '', url: '', actualizado: '' },
       cadenas: [{ id: 'a', nombre: 'A', productos: 1, fresco: true }, { id: 'b', nombre: 'B', productos: 1, fresco: true }],
       ingredientes: { arroz: { a: [op(1, 1, 1000)], b: [op(0.9, 0.9, 1000)] }, pollo: { a: [op(5, 10, 500)] } },
-      proteinaPorEuro: [],
     };
     const lista = listaCompra(precios, 'a', { arroz: 1200, pollo: 450 });
     expect(lista.find((l) => l.id === 'arroz')).toMatchObject({ envases: 2, coste: 2 });

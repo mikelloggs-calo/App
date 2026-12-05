@@ -1,12 +1,14 @@
 // Cálculos de la pestaña Hoy (sin React, para poder probarlos).
 import type { Rutina } from '../../data/ejercicios.ts';
-import { listaCompra, resumenPorCadena, type Precios } from '../../lib/compra.ts';
+import { costeGramos, lineaCompra, listaCompra, type Precios } from '../../lib/compra.ts';
 import { estadisticas, inicioSemana, type Sesion } from '../../lib/entreno.ts';
 import { DIAS, LETRAS, hoyIndice, type Estado } from '../../lib/estado.ts';
-import { calcularObjetivos } from '../../lib/nutricion.ts';
-import { calcularSemana, ingredientesSemana, momentosDelDia } from '../../lib/plan.ts';
+import { calcularDia, calcularSemana, ingredientesSemana, momentosDelDia } from '../../lib/plan.ts';
 
 const DIA_MS = 86_400_000;
+
+/** Personas para las que se cocina (perfiles antiguos pueden no tenerlo). */
+export const raciones = (estado: Estado) => estado.perfil.raciones ?? 1;
 
 const mayuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
@@ -48,6 +50,8 @@ export interface DiaSemana {
 export function semanaEntreno(estado: Estado, ahora = new Date()) {
   const lunes = inicioSemana(ahora);
   const hoy = hoyIndice(ahora);
+  // En el primer uso (sin historial) no marcamos como "sin hacer" los días que ya han pasado.
+  const conHistorial = estado.historial.length > 0;
   const dias: DiaSemana[] = DIAS.map((nombre, i) => {
     const fecha = new Date(lunes);
     fecha.setDate(lunes.getDate() + i);
@@ -60,7 +64,7 @@ export function semanaEntreno(estado: Estado, ahora = new Date()) {
     if (hecho) e = 'hecho';
     else if (i === hoy) e = 'hoy';
     else if (!rutina) e = 'descanso';
-    else e = i < hoy ? 'sin-hacer' : 'planificado';
+    else e = i < hoy && conHistorial ? 'sin-hacer' : 'planificado';
     return { indice: i, nombre, letra: LETRAS[i], fecha, rutina, estado: e };
   });
   const hechos = dias.filter((d) => d.estado === 'hecho').length;
@@ -123,7 +127,8 @@ export interface ResumenCompra {
   sinPrecio: number;
   cadena: string;
   /** Supermercado con todo lo que encuentra el tuyo y más barato */
-  alternativa: { nombre: string; ahorro: number } | null;
+  /** Otra cadena más barata en los productos que tienen las dos */
+  alternativa: { nombre: string; ahorro: number; productos: number } | null;
 }
 
 /**
@@ -131,8 +136,7 @@ export interface ResumenCompra {
  * (sigue contando los productos pendientes).
  */
 export function resumenCompra(estado: Estado, precios: Precios | null): { pendientes: number; precios: ResumenCompra | null } {
-  const objetivos = calcularObjetivos(estado.perfil);
-  const semana = calcularSemana(estado.plan, momentosDelDia(estado.perfil.comidasDia), objetivos);
+  const semana = calcularSemana(estado.plan, momentosDelDia(estado.perfil.comidasDia), raciones(estado));
   const necesidades = ingredientesSemana(semana);
   const pendientesIng: Record<string, number> = {};
   for (const [id, g] of Object.entries(necesidades)) if (g > 0 && !estado.marcados[id]) pendientesIng[id] = g;
@@ -145,17 +149,35 @@ export function resumenCompra(estado: Estado, precios: Precios | null): { pendie
   const sinPrecio = lineas.filter((l) => l.coste == null).length;
   const cadena = precios.cadenas.find((c) => c.id === estado.cadena)?.nombre ?? estado.cadena;
 
-  // Para comparar usamos el producto más barato de cada cadena en todas (también en la tuya)
-  // y solo cadenas que tengan al menos los mismos productos, para no comparar cestas incompletas.
-  const resumen = resumenPorCadena(precios, pendientesIng);
-  const propia = resumen.find((r) => r.id === estado.cadena);
+  // Comparamos con cada otra cadena solo en los productos que tienen precio en las dos
+  // (con el producto más barato de cada una), para no comparar cestas incompletas.
+  const ids = Object.keys(pendientesIng);
+  const costes = (c: string) => Object.fromEntries(ids.map((id) => [id, lineaCompra(precios, c, id, pendientesIng[id]).coste]));
+  const propios = costes(estado.cadena);
+  const conPrecio = ids.filter((id) => propios[id] != null).length;
   let alternativa: ResumenCompra['alternativa'] = null;
-  if (propia && propia.encontrados > 0) {
-    for (const r of resumen) {
-      if (r.id === estado.cadena || r.encontrados < propia.encontrados) continue;
-      const ahorro = propia.total - r.total;
-      if (ahorro >= 0.5 && (!alternativa || ahorro > alternativa.ahorro)) alternativa = { nombre: r.nombre, ahorro };
-    }
+  for (const c of precios.cadenas) {
+    if (c.id === estado.cadena) continue;
+    const otros = costes(c.id);
+    const comunes = ids.filter((id) => propios[id] != null && otros[id] != null);
+    if (!comunes.length || comunes.length < conPrecio / 2) continue;
+    const ahorro = comunes.reduce((t, id) => t + (propios[id] ?? 0) - (otros[id] ?? 0), 0);
+    if (ahorro >= 0.5 && (!alternativa || ahorro > alternativa.ahorro)) alternativa = { nombre: c.nombre, ahorro, productos: comunes.length };
   }
   return { pendientes, precios: { pendientes, total, sinPrecio, cadena, alternativa } };
+}
+
+/** Recetas de hoy y, si hay precios, lo que cuesta aproximadamente cocinarlas en tu supermercado. */
+export function comidasHoy(estado: Estado, hoy: number, precios: Precios | null) {
+  const dia = calcularDia(estado.plan[hoy] ?? {}, momentosDelDia(estado.perfil.comidasDia), raciones(estado));
+  if (!precios || !dia.comidas.length) return { comidas: dia.comidas, coste: null };
+  let total = 0;
+  let sinPrecio = 0;
+  for (const c of dia.comidas)
+    for (const [id, g] of c.gramos) {
+      const v = costeGramos(precios, estado.cadena, id, g);
+      if (v == null) sinPrecio++;
+      else total += v;
+    }
+  return { comidas: dia.comidas, coste: { total, sinPrecio } };
 }

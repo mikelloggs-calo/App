@@ -19,7 +19,7 @@ export interface Ejercicio {
   musculo: Musculo;
   /** Descanso recomendado entre series, en segundos */
   descanso: number;
-  /** Se hace con el peso del cuerpo (kg = lastre extra) */
+  /** Se hace sin pesas (kg = lastre extra) */
   corporal?: boolean;
 }
 

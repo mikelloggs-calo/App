@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { estadoInicial } from '../../lib/estado.ts';
 import type { Precios } from '../../lib/compra.ts';
-import { duracion, fechaLarga, fechaRelativa, nombrePerfil, proximoEntreno, resumenCompra, semanaEntreno } from './resumen.ts';
+import { comidasHoy, duracion, fechaLarga, fechaRelativa, nombrePerfil, proximoEntreno, resumenCompra, semanaEntreno } from './resumen.ts';
 
 // Sábado 5 de diciembre de 2026, 10:00
 const SABADO = new Date(2026, 11, 5, 10);
@@ -37,24 +37,33 @@ describe('pestaña Hoy', () => {
     expect(fechaRelativa(new Date(2026, 11, 4, 20).getTime(), SABADO)).toBe('Ayer');
     expect(fechaRelativa(new Date(2026, 11, 2, 20).getTime(), SABADO)).toBe('Hace 3 días');
   });
+  it('comidas de hoy sin números nutricionales y sin precios no falla', () => {
+    const e = estadoInicial();
+    const r = comidasHoy(e, 0, null);
+    expect(r.comidas.length).toBeGreaterThan(0);
+    expect(r.coste).toBeNull();
+    for (const c of r.comidas) expect(Object.keys(c)).not.toContain('macros');
+  });
   it('compra: sin precios no falla y cuenta pendientes', () => {
     const e = estadoInicial();
     const r = resumenCompra(e, null);
     expect(r.pendientes).toBeGreaterThan(0);
     expect(r.precios).toBeNull();
   });
-  it('compra: ahorro solo frente a cadenas con la misma cesta', () => {
+  it('compra: ahorro comparando solo los productos que tienen las dos cadenas', () => {
     const e = { ...estadoInicial(), cadena: 'a' };
     const op = (precio: number) => [{ nombre: 'x', marca: null, precio, eurKg: precio, g: 1000, url: null, foto: null }];
     const precios: Precios = {
       generado: '', fuente: { nombre: '', url: '', actualizado: '' },
       cadenas: [{ id: 'a', nombre: 'A', productos: 1, fresco: true }, { id: 'b', nombre: 'B', productos: 1, fresco: true }, { id: 'c', nombre: 'C', productos: 1, fresco: true }],
       ingredientes: { arroz: { a: op(3), b: op(1) }, pollo: { a: op(10), b: op(8), c: op(1) } },
-      proteinaPorEuro: [],
     };
     const r = resumenCompra(e, precios);
     expect(r.precios?.cadena).toBe('A');
-    // C tiene menos productos que A: no se compara aunque salga más barata.
-    expect(r.precios?.alternativa?.nombre).toBe('B');
+    // B: (3 − 1) + (10 − 8) = 4 €; C solo tiene pollo: 10 − 1 = 9 € en 1 producto.
+    expect(r.precios?.alternativa).toEqual({ nombre: 'C', ahorro: 9, productos: 1 });
+    // Si ninguna sale más barata en lo que tienen en común, no se sugiere nada.
+    const sinAhorro = { ...precios, ingredientes: { arroz: { a: op(3), b: op(1) }, pollo: { a: op(10), b: op(12) } } };
+    expect(resumenCompra(e, sinAhorro).precios?.alternativa).toBeNull();
   });
 });

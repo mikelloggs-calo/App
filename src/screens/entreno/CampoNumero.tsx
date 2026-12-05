@@ -8,7 +8,8 @@ const PATRON_ENTERO = /^\d{0,4}$/;
  * Campo numérico que respeta lo que se está escribiendo ("72," no se convierte en "72")
  * y avisa del valor leído en cada cambio (null si está vacío).
  */
-export function CampoNumero({ valor, onCambio, decimal = false, etiqueta, sugerencia }: {
+export function CampoNumero({ id, valor, onCambio, decimal = false, etiqueta, sugerencia }: {
+  id?: string;
   valor: number | null;
   onCambio: (n: number | null) => void;
   decimal?: boolean;
@@ -24,6 +25,7 @@ export function CampoNumero({ valor, onCambio, decimal = false, etiqueta, sugere
   }
   return (
     <input
+      id={id}
       type="text"
       inputMode={decimal ? 'decimal' : 'numeric'}
       enterKeyHint="done"

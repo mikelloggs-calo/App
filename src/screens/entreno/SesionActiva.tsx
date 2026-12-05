@@ -32,6 +32,11 @@ export function SesionActiva({ estado, actualizar, onTerminada }: PropsPantalla 
     const serie = sesion.ejercicios[ei].series[si];
     const marcando = !serie.hecha;
     const ej = sesion.ejercicios[ei];
+    if (marcando && serie.reps == null && seriesAnteriores(estado.historial, ej.id)[si]?.reps == null) {
+      // Sin repeticiones no hay serie que guardar: llevamos al campo para rellenarlo.
+      document.getElementById(idCampo(ei, si, 'reps'))?.focus();
+      return;
+    }
     const descanso = EJERCICIOS_POR_ID[ej.id]?.descanso ?? 90;
     cambiar(
       (s, h) => {
@@ -151,6 +156,8 @@ export function SesionActiva({ estado, actualizar, onTerminada }: PropsPantalla 
   );
 }
 
+const idCampo = (ei: number, si: number, campo: 'kg' | 'reps') => `serie-${ei}-${si}-${campo}`;
+
 const anterior = (s?: Serie) => (s ? `${escribirNumero(s.kg ?? 0)} × ${s.reps ?? 0}` : '');
 
 function TarjetaEjercicio({ ej, ei, historial, onEditar, onAlternar, onAnadirSerie, onQuitarSerie, onQuitar }: {
@@ -203,9 +210,9 @@ function TarjetaEjercicio({ ej, ei, historial, onEditar, onAlternar, onAnadirSer
               ) : (
                 <span className="anterior suave" aria-label="Sin datos anteriores">—</span>
               )}
-              <CampoNumero decimal valor={s.kg} etiqueta={`${nombre}, serie ${n}, kilos`}
+              <CampoNumero id={idCampo(ei, si, 'kg')} decimal valor={s.kg} etiqueta={`${nombre}, serie ${n}, kilos`}
                 sugerencia={escribirNumero(prev?.kg) || undefined} onCambio={(kg) => onEditar(si, { kg })} />
-              <CampoNumero valor={s.reps} etiqueta={`${nombre}, serie ${n}, repeticiones`}
+              <CampoNumero id={idCampo(ei, si, 'reps')} valor={s.reps} etiqueta={`${nombre}, serie ${n}, repeticiones`}
                 sugerencia={prev?.reps != null ? String(prev.reps) : undefined} onCambio={(reps) => onEditar(si, { reps })} />
               <button type="button" className="boton-check" aria-pressed={s.hecha} aria-label={`Serie ${n} hecha`}
                 onClick={() => onAlternar(si)}>

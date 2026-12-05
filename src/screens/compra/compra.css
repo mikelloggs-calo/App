@@ -1,7 +1,8 @@
 /* Pestaña Compra. Prefijo cp- para no chocar con otras pantallas. */
 .cp-sin-margen { margin: 0; }
 .cp-seccion { display: flex; flex-direction: column; gap: 8px; }
-.cp-lista { list-style: none; margin: 0; padding-top: 4px; padding-bottom: 4px; gap: 0; }
+.tarjeta.cp-lista { list-style: none; margin: 0; padding-top: 4px; padding-bottom: 4px; gap: 0; }
+.cp-lista.cp-sub { list-style: none; margin: 0; padding: 0; }
 .cp-lista > li { padding: 4px 0; }
 
 /* Línea de un ingrediente */
@@ -59,7 +60,8 @@
 /* Confirmaciones */
 .cp-confirmar { border: 1px solid #f0c6c1; background: #fdf1f0; border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
 .cp-confirmar p { margin: 0; font-size: 15px; line-height: 1.4; }
-.cp-peligro { background: var(--peligro); }
+.boton.cp-peligro { background: var(--peligro); color: #fff; }
 
 .cp-fuente { margin: 0 4px; line-height: 1.5; }
 .cp-fuente a { color: var(--acento); font-weight: 600; }
+.cp-fecha { margin: -6px 4px 0; }

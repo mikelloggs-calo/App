@@ -49,7 +49,7 @@ export function SelectorEjercicio({ titulo = 'Añadir ejercicio', yaAnadidos = [
                       <span>
                         <b>{x.nombre}</b>
                         <small className="suave">
-                          Descanso {reloj(x.descanso)}{x.corporal ? ' · peso corporal' : ''}
+                          Descanso {reloj(x.descanso)}{x.corporal ? ' · sin pesas' : ''}
                         </small>
                       </span>
                       {anadido

@@ -28,7 +28,7 @@ export default function RutinasPantalla({ estado, actualizar, volver }: PropsPan
     preguntar({
       titulo: `¿Borrar «${r.nombre}»?`,
       texto: dias.length
-        ? `La usas el ${dias.join(', el ')}: esos días pasarán a descanso. Tu historial no se borra.`
+        ? `La usas el ${dias.join(', el ')}: ${dias.length === 1 ? 'ese día pasará' : 'esos días pasarán'} a descanso. Tu historial no se borra.`
         : 'Tu historial de entrenos no se borra.',
       si: 'Borrar rutina', peligro: true,
       accion: () => {

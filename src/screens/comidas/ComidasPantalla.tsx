@@ -51,11 +51,14 @@ export default function ComidasPantalla({ estado, actualizar, precios, ir }: Pro
   const momentos = useMemo(() => momentosDelDia(perfil.comidasDia), [perfil.comidasDia]);
   const p = precios.precios;
 
-  // Si has cambiado de estilo o de número de comidas, adapta el plan guardado.
+  // Si has cambiado de estilo o de número de comidas y el plan guardado ya no encaja,
+  // se rehace la semana optimizada para tu perfil actual.
+  const [rehecho, setRehecho] = useState(false);
   useEffect(() => {
-    const ajustado = ajustarPlan(estado.plan, perfil.estilo, perfil.comidasDia);
-    if (ajustado) actualizar({ plan: ajustado });
-  }, [estado.plan, perfil.estilo, perfil.comidasDia, actualizar]);
+    if (!ajustarPlan(estado.plan, perfil.estilo, perfil.comidasDia)) return;
+    actualizar({ plan: generarPlan(perfil.estilo, perfil.comidasDia, 0, calcularObjetivos(perfil)) });
+    setRehecho(true);
+  }, [estado.plan, perfil, actualizar]);
 
   const diaCalc = useMemo(() => calcularDia(estado.plan[dia] ?? {}, momentos, objetivos), [estado.plan, dia, momentos, objetivos]);
   const coste = useMemo(() => (p ? costeDia(p, estado.cadena, diaCalc) : null), [p, estado.cadena, diaCalc]);
@@ -92,6 +95,13 @@ export default function ComidasPantalla({ estado, actualizar, precios, ir }: Pro
             Completar mi perfil
           </button>
         </div>
+      )}
+
+      {rehecho && (
+        <p className="aviso" role="status">
+          Hemos rehecho tu semana para que encaje con tu dieta {ESTILOS[perfil.estilo].nombre.toLowerCase()} y tus{' '}
+          {perfil.comidasDia} comidas al día.
+        </p>
       )}
 
       <SelectorDias dia={dia} onDia={setDia} lunes={lunes} letras={LETRAS} />
@@ -132,6 +142,7 @@ export default function ComidasPantalla({ estado, actualizar, precios, ir }: Pro
         estilo={perfil.estilo}
         pesoKg={perfil.pesoKg}
         rutina={estado.rutinas.find((r) => r.id === estado.semana[dia])?.nombre ?? null}
+        cuando={dia === hoyIndice() ? 'Hoy' : `El ${DIAS[dia].toLowerCase()}`}
       />
 
       <h2 className="etiqueta">Tu semana</h2>
@@ -213,7 +224,7 @@ function Totales(props: {
               </span>
               <b className="cm-precio num">{euros(coste.total)}</b>
             </div>
-            <div className="chips" role="group" aria-label="Supermercado">
+            <div className="cm-cadenas" role="group" aria-label="Supermercado">
               {p.cadenas.map((c) => (
                 <button key={c.id} type="button" aria-pressed={c.id === props.cadena} onClick={() => props.onCadena(c.id)}>
                   {c.nombre}
@@ -261,7 +272,9 @@ function TarjetaComida({ comida, precios, coste, onCambiar }: {
     <article className="tarjeta cm-comida" aria-labelledby={`cm-receta-${momento}`}>
       <div className="fila">
         <span className="cm-momento">{NOMBRE_MOMENTO[momento]}</span>
-        <span className="num cm-kcal-comida">{entero(m.kcal)} kcal</span>
+        <span className="num cm-kcal-comida">
+          {entero(m.kcal)} kcal{coste && <span className="suave"> · {euros(coste.total)}</span>}
+        </span>
       </div>
       <h3 className="h3" id={`cm-receta-${momento}`}>{receta.nombre}</h3>
       <div className="cm-macros num">
@@ -270,7 +283,6 @@ function TarjetaComida({ comida, precios, coste, onCambiar }: {
         </span>
         <span className="chip">{g(m.hidratos)} hidratos</span>
         <span className="chip">{g(m.grasa)} grasa</span>
-        {coste && <span className="chip"><b>{euros(coste.total)}</b></span>}
       </div>
       {baja && (
         <p className="pequeno cm-texto-baja">Menos de {PROTEINA_MIN_TOMA} g de proteína en esta toma.</p>
@@ -315,7 +327,7 @@ function TarjetaComida({ comida, precios, coste, onCambiar }: {
 
 // ---------------------------------------------------------------- Recomendaciones
 
-function Recomendaciones({ diaCalc, objetivos, precios, cadena, estilo, pesoKg, rutina }: {
+function Recomendaciones({ diaCalc, objetivos, precios, cadena, estilo, pesoKg, rutina, cuando }: {
   diaCalc: DiaCalculado;
   objetivos: Objetivos;
   precios: Precios | null;
@@ -323,6 +335,8 @@ function Recomendaciones({ diaCalc, objetivos, precios, cadena, estilo, pesoKg, 
   estilo: Parameters<typeof complementoProteina>[3];
   pesoKg: number;
   rutina: string | null;
+  /** "Hoy" o "El martes" */
+  cuando: string;
 }) {
   const t = diaCalc.total;
   const deficit = faltaProteina(diaCalc, objetivos);
@@ -383,13 +397,13 @@ function Recomendaciones({ diaCalc, objetivos, precios, cadena, estilo, pesoKg, 
               ))}
             </ul>
           ) : (
-            <p className="suave pequeno">Todas tus tomas de hoy llegan al menos a 20 g.</p>
+            <p className="suave pequeno">Todas tus tomas {cuando === 'Hoy' ? 'de hoy' : 'de ese día'} llegan al menos a 20 g.</p>
           )}
         </Consejo>
       )}
 
       {entreno && entreno.comida && (
-        <Consejo icono="entreno" titulo={`Hoy toca ${entreno.rutina}`}>
+        <Consejo icono="entreno" titulo={`${cuando} toca ${entreno.rutina}`}>
           <p>
             Tu toma con más hidratos es {conArticulo(entreno.comida.momento)} ({entreno.comida.receta.nombre.toLowerCase()},{' '}
             {g(entreno.comida.macros.hidratos)}): hazla 1–3 horas antes de entrenar o justo después para rendir y recargar glucógeno.
@@ -401,7 +415,7 @@ function Recomendaciones({ diaCalc, objetivos, precios, cadena, estilo, pesoKg, 
             </p>
           )}
           <p className="suave pequeno num">
-            Hoy sumas {g(entreno.hidratosDia)} de hidratos ({entreno.hidratosKg.toLocaleString('es-ES', { maximumFractionDigits: 1 })} g por kg de peso).
+            {cuando === 'Hoy' ? 'Hoy sumas' : 'Ese día sumas'} {g(entreno.hidratosDia)} de hidratos ({entreno.hidratosKg.toLocaleString('es-ES', { maximumFractionDigits: 1 })} g por kg de peso).
           </p>
         </Consejo>
       )}
@@ -466,7 +480,8 @@ function Semana({ costeSemana, nombreCadena: cadena, irCompra, regenerar }: {
           </div>
         </div>
       )}
-      <p className="suave pequeno" aria-live="polite">{hecho ? 'Semana nueva generada.' : ''}</p>
+      {hecho && <p className="pequeno cm-hecho"><Icono nombre="check" tam={16} /> Semana nueva generada.</p>}
+      <p className="solo-lector" aria-live="polite">{hecho ? 'Semana nueva generada.' : ''}</p>
     </section>
   );
 }
@@ -480,6 +495,7 @@ function Ranking({ precios, cadena }: { precios: Precios; cadena: string }) {
     <section className="tarjeta" aria-labelledby="cm-ranking">
       <h2 className="h2" id="cm-ranking">Proteína por euro</h2>
       <p className="suave pequeno">Productos de supermercado con más gramos de proteína por cada euro, con precios de hoy.</p>
+      <div className="cm-filtro">
       <Segmentos
         etiqueta="Supermercados del ranking"
         valor={filtro}
@@ -489,6 +505,7 @@ function Ranking({ precios, cadena }: { precios: Precios; cadena: string }) {
           { id: 'cadena', nombre: `Solo ${nombreCadena(precios, cadena)}` },
         ]}
       />
+      </div>
       {lista.length === 0 ? (
         <p className="vacio">No hay productos de {nombreCadena(precios, cadena)} en el ranking.</p>
       ) : (
@@ -496,20 +513,25 @@ function Ranking({ precios, cadena }: { precios: Precios; cadena: string }) {
           {lista.map((x, i) => (
             <li key={`${x.cadena}-${x.nombre}-${i}`}>
               <span className="cm-puesto num" aria-hidden="true">{i + 1}</span>
-              <div className="cm-producto">
-                {x.url ? (
-                  <a href={x.url} target="_blank" rel="noopener noreferrer" className="cm-enlace-producto">
-                    {x.nombre}
-                    <Icono nombre="externo" tam={14} />
-                    <span className="solo-lector"> (abre la web de {nombreCadena(precios, x.cadena)})</span>
-                  </a>
+              {(() => {
+                const contenido = (
+                  <>
+                    <span className="cm-nombre-producto">
+                      {x.nombre}
+                      {x.url && <> <Icono nombre="externo" tam={14} /></>}
+                    </span>
+                    <small className="suave num">
+                      {nombreCadena(precios, x.cadena)} · {euros(x.precio)} · {x.prot100.toLocaleString('es-ES')} g de proteína/100 g
+                    </small>
+                    {x.url && <span className="solo-lector"> (abre la web de {nombreCadena(precios, x.cadena)})</span>}
+                  </>
+                );
+                return x.url ? (
+                  <a href={x.url} target="_blank" rel="noopener noreferrer" className="cm-producto">{contenido}</a>
                 ) : (
-                  <span className="cm-enlace-producto">{x.nombre}</span>
-                )}
-                <small className="suave num">
-                  {nombreCadena(precios, x.cadena)} · {euros(x.precio)} · {x.prot100.toLocaleString('es-ES')} g/100 g
-                </small>
-              </div>
+                  <div className="cm-producto">{contenido}</div>
+                );
+              })()}
               <b className="num cm-gpe">
                 {entero(x.gProtEuro)}
                 <small> g/€</small>

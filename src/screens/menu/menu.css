@@ -58,26 +58,28 @@
 .opcion[aria-pressed='true'] .perfil-marca { border-color: var(--acento); background: var(--acento); color: #fff; }
 .perfil-texto-opcion { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .perfil-form .opcion span.perfil-texto-opcion { color: var(--tinta); font-size: 15px; }
-.perfil-campo-unidad { position: relative; }
-.perfil-campo-unidad .entrada { padding-right: 48px; }
-.perfil-unidad { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); color: var(--suave); font-size: 15px; pointer-events: none; }
-.perfil-form .entrada[aria-invalid='true'] { border-color: var(--peligro); box-shadow: inset 0 0 0 1px var(--peligro); }
-.perfil-error { margin: 0; color: var(--peligro); font-size: 13px; font-weight: 600; }
 .perfil-ayuda { margin: 0; font-size: 13px; color: var(--suave); line-height: 1.4; }
 .perfil-campo { display: flex; flex-direction: column; gap: 6px; }
 .perfil-campo > label { font-size: 14px; color: var(--suave); }
 
-/* ---- Resultados en vivo ---- */
-.perfil-resultados .caja { display: flex; flex-direction: column; gap: 2px; }
-.perfil-resultados .caja .num { font-size: 20px; font-weight: 700; }
-.perfil-macros { display: flex; flex-direction: column; gap: 10px; }
-.perfil-macro { display: grid; grid-template-columns: 82px 1fr auto; gap: 10px; align-items: center; font-size: 14px; }
-.perfil-macro b { font-variant-numeric: tabular-nums; }
-.perfil-macro .barra { height: 10px; }
-.perfil-detalles summary { min-height: 44px; display: flex; align-items: center; gap: 6px; color: var(--acento); font-weight: 600; font-size: 14px; cursor: pointer; list-style: none; }
-.perfil-detalles summary::-webkit-details-marker { display: none; }
-.perfil-detalles[open] .menu-giro { transform: rotate(180deg); }
-.perfil-detalles ul { margin: 0; padding-left: 18px; font-size: 14px; line-height: 1.5; color: var(--suave); display: flex; flex-direction: column; gap: 6px; }
+/* ---- Raciones ---- */
+.perfil-contador { display: grid; grid-template-columns: 48px 1fr 48px; align-items: center; gap: 8px; background: var(--fondo); border-radius: 14px; padding: 4px; }
+.perfil-paso { width: 48px; height: 48px; background: #fff; border-radius: 12px; color: var(--acento); }
+.perfil-paso:disabled { color: #8a8d93; background: transparent; }
+.perfil-signo { font-size: 26px; line-height: 1; font-weight: 600; }
+.perfil-valor { text-align: center; font-weight: 700; font-size: 17px; }
+
+/* ---- Alimentos a evitar ---- */
+.perfil-grupo { margin-top: 4px !important; }
+.perfil-grupo legend { font-size: 13px; font-weight: 600; color: var(--suave); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 2px; }
+.perfil-casillas { display: flex; flex-direction: column; }
+.perfil-casilla { position: relative; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 4px 0; font-size: 15px; color: var(--tinta); cursor: pointer; }
+.perfil-casilla + .perfil-casilla { border-top: 1px solid var(--linea-suave); }
+.perfil-casilla input { position: absolute; opacity: 0; width: 26px; height: 26px; margin: 0; left: 0; }
+.perfil-casilla .caja-check { border-color: #8a8d93; }
+.perfil-casilla input:checked + .caja-check { background: var(--acento); border-color: var(--acento); }
+.perfil-casilla input:focus-visible + .caja-check { outline: 3px solid var(--acento); outline-offset: 2px; }
+.perfil-nota-plan { text-align: center; }
 
 .perfil-guardar {
   position: sticky; bottom: -24px; margin: 0 -20px -24px; padding: 12px 20px 24px;

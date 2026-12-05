@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { claveEleccion, listaCompra, type OpcionProducto, type Precios } from '../../lib/compra.ts';
+import { claveEleccion, listaCompra, opcionPorDefecto, type OpcionProducto, type Precios } from '../../lib/compra.ts';
 import {
   agruparPorSeccion,
   alternativaFuera,
   cadenaActiva,
   comparativa,
   detalleProducto,
+  fechaPrecios,
   idExtra,
   nuevaCompra,
   quitarExtrasMarcados,
@@ -31,7 +32,6 @@ const precios: Precios = {
     leche: { b: [op('Leche B', 0.83, 0.83, 1000)] },
     aguacate: { a: [op('Aguacate granel', 5.49, 5.49, null)] },
   },
-  proteinaPorEuro: [],
 };
 const necesidades = { arroz: 1200, pollo: 450, leche: 1500 };
 
@@ -67,6 +67,21 @@ describe('lista de la compra', () => {
   });
 });
 
+describe('producto por defecto', () => {
+  it('el más barato para la cantidad, no siempre el más barato por kilo', () => {
+    const p: Precios = {
+      ...precios,
+      ingredientes: { aguacate: { a: [op('Malla', 3.87, 5.3, 730), op('Suelto', 1.12, 5.6, 200)] } },
+    };
+    expect(opcionPorDefecto(p, 'a', 'aguacate', 140)).toBe(1);
+    expect(listaCompra(p, 'a', { aguacate: 140 })[0]).toMatchObject({ envases: 1, coste: 1.12 });
+    // Para 700 g ya compensa la malla
+    expect(opcionPorDefecto(p, 'a', 'aguacate', 700)).toBe(0);
+    // Si eliges uno, se respeta
+    expect(listaCompra(p, 'a', { aguacate: 140 }, { [claveEleccion('a', 'aguacate')]: 0 })[0].coste).toBe(3.87);
+  });
+});
+
 describe('comparativa y cesta óptima', () => {
   it('compara con la misma cesta que tiene la cadena elegida', () => {
     const c = comparativa(precios, 'a', necesidades);
@@ -87,10 +102,17 @@ describe('textos', () => {
     expect(detalleProducto(op('Leche', 0.83, 0.83, 1000), 'leche')).toBe('1 L · 0,83 € · 0,83 €/L');
     expect(detalleProducto(op('Aguacate', 5.49, 5.49, null), 'aguacate')).toBe('A granel · 5,49 €/kg');
     const [pollo] = listaCompra(precios, 'a', { pollo: 1100 });
-    expect(textoEnvases(pollo)).toBe('3 envases × 5,00 €');
+    expect(textoEnvases(pollo)).toBe('3 unidades × 5,00 €');
     const [aguacate] = listaCompra(precios, 'a', { aguacate: 400 });
     expect(aguacate.coste).toBeCloseTo(2.196);
     expect(textoEnvases(aguacate)).toBe('Al peso: 400 g × 5,49 €/kg');
+  });
+});
+
+describe('fecha de los precios', () => {
+  it('formatea la fecha y tolera textos que no son fecha', () => {
+    expect(fechaPrecios('2026-12-04T14:34:50+00:00', false)).toBe('4 de diciembre de 2026');
+    expect(fechaPrecios('ayer')).toBe('ayer');
   });
 });
 

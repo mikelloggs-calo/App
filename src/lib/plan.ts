@@ -1,77 +1,29 @@
-// Plan semanal de comidas: elige recetas según el estilo y escala las raciones
-// para acercarse a las calorías objetivo de cada día.
+// Plan semanal de comidas: elige recetas según tu estilo y lo que prefieres evitar, y
+// multiplica las cantidades por el número de raciones (personas que comen).
+// A propósito, no calcula calorías ni nutrientes.
 import { INGREDIENTES_POR_ID } from '../data/ingredientes.ts';
 import { MOMENTOS, RECETAS, RECETAS_POR_ID, type Momento, type Receta } from '../data/recetas.ts';
-import type { Estilo, Objetivos } from './nutricion.ts';
-
-export interface Macros {
-  kcal: number;
-  proteina: number;
-  hidratos: number;
-  grasa: number;
-}
+import type { Estilo } from './nutricion.ts';
 
 /** Recetas elegidas para cada día (0 = lunes) y momento. */
 export type PlanSemana = Partial<Record<Momento, string>>[];
-
-export const MACROS_CERO: Macros = { kcal: 0, proteina: 0, hidratos: 0, grasa: 0 };
-
-export function sumar(a: Macros, b: Macros): Macros {
-  return {
-    kcal: a.kcal + b.kcal,
-    proteina: a.proteina + b.proteina,
-    hidratos: a.hidratos + b.hidratos,
-    grasa: a.grasa + b.grasa,
-  };
-}
-
-export function macrosIngrediente(id: string, gramos: number): Macros {
-  const ing = INGREDIENTES_POR_ID[id];
-  if (!ing) return MACROS_CERO;
-  const f = gramos / 100;
-  return { kcal: ing.n[0] * f, proteina: ing.n[1] * f, hidratos: ing.n[2] * f, grasa: ing.n[3] * f };
-}
-
-export function macrosReceta(receta: Receta, factor = 1): Macros {
-  return receta.ingredientes.reduce((m, [id, g]) => sumar(m, macrosIngrediente(id, g * factor)), MACROS_CERO);
-}
 
 export function momentosDelDia(comidasDia: 3 | 4): Momento[] {
   return MOMENTOS.map((m) => m.id).filter((m) => comidasDia === 4 || m !== 'merienda');
 }
 
-export function recetasPermitidas(momento: Momento, estilo: Estilo): Receta[] {
+/** Recetas de un momento que encajan con el estilo y no llevan nada de `evitar`. */
+export function recetasPermitidas(momento: Momento, estilo: Estilo, evitar: string[] = []): Receta[] {
   return RECETAS.filter((r) => {
     if (r.momento !== momento) return false;
+    if (evitar.length && r.ingredientes.some(([id]) => evitar.includes(id))) return false;
     if (estilo === 'vegetariana') return r.etiquetas.includes('veg');
     if (estilo === 'mediterranea') return r.etiquetas.includes('med') || r.momento === 'desayuno';
     return true;
   });
 }
 
-/**
- * Genera un plan de 7 días.
- * - Sin `objetivos`: rota las recetas para que haya variedad.
- * - Con `objetivos`: elige cada día la combinación de recetas que, una vez escalada a tus
- *   calorías, mejor cuadra con tu proteína, grasa e hidratos, evitando repetir (ver `planOptimizado`).
- */
-export function generarPlan(estilo: Estilo, comidasDia: 3 | 4, semilla = 0, objetivos?: Objetivos): PlanSemana {
-  if (objetivos) return planOptimizado(estilo, comidasDia, objetivos, semilla);
-  return planRotativo(estilo, comidasDia, semilla);
-}
-
-function planRotativo(estilo: Estilo, comidasDia: 3 | 4, semilla: number): PlanSemana {
-  return Array.from({ length: 7 }, (_, dia) => {
-    const comidas: Partial<Record<Momento, string>> = {};
-    momentosDelDia(comidasDia).forEach((momento, k) => {
-      const opciones = recetasPermitidas(momento, estilo);
-      if (opciones.length) comidas[momento] = opciones[(dia * (k + 1) + semilla + k) % opciones.length].id;
-    });
-    return comidas;
-  });
-}
-
-/** Generador pseudoaleatorio con semilla (mulberry32): mismo número, mismo plan. */
+/** Generador pseudoaleatorio con semilla (mulberry32): misma semilla, mismo plan. */
 export function aleatorio(semilla: number): () => number {
   let a = semilla >>> 0;
   return () => {
@@ -83,90 +35,81 @@ export function aleatorio(semilla: number): () => number {
   };
 }
 
-/** Proteína mínima por toma que la ISSN asocia a una buena síntesis muscular (20–40 g cada 3–4 h). */
-export const PROTEINA_MIN_TOMA = 20;
-
-/**
- * Puntuación de un día (menor = mejor): error de calorías, déficit de proteína (pesa más
- * que el exceso), desajuste de grasa e hidratos y tomas con menos de 20 g de proteína.
- */
-export function puntuarDia(comidas: Macros[], objetivo: Objetivos): number {
-  const base = comidas.reduce(sumar, MACROS_CERO);
-  if (base.kcal <= 0) return Infinity;
-  const f = Math.min(FACTOR_MAX, Math.max(FACTOR_MIN, objetivo.kcal / base.kcal));
-  const kcal = base.kcal * f;
-  const prot = base.proteina * f;
-  let s = (2 * Math.abs(kcal - objetivo.kcal)) / objetivo.kcal;
-  const dp = (objetivo.proteina - prot) / Math.max(1, objetivo.proteina);
-  s += dp > 0 ? 3 * dp : 0.5 * Math.max(0, -dp - 0.15);
-  s += Math.abs(base.grasa * f - objetivo.grasa) / Math.max(1, objetivo.grasa);
-  s += (0.5 * Math.abs(base.hidratos * f - objetivo.hidratos)) / Math.max(1, objetivo.hidratos);
-  for (const c of comidas) if (c.proteina * f < PROTEINA_MIN_TOMA) s += 0.08;
-  return s;
-}
-
-/**
- * Plan "por calorías": para cada día prueba todas las combinaciones de recetas permitidas
- * y se queda con la que mejor cuadra con tus macros tras escalarla a tus calorías.
- * Penaliza repetir recetas en la semana (y sobre todo en días seguidos) y añade un poco
- * de azar con semilla para que "Regenerar semana" dé planes distintos.
- */
-export function planOptimizado(estilo: Estilo, comidasDia: 3 | 4, objetivo: Objetivos, semilla = 0): PlanSemana {
-  const momentos = momentosDelDia(comidasDia);
-  const opciones = momentos.map((m) => recetasPermitidas(m, estilo).map((r) => ({ id: r.id, macros: macrosReceta(r) })));
-  if (opciones.some((o) => !o.length)) return planRotativo(estilo, comidasDia, semilla);
-  const azar = aleatorio(semilla * 7919 + 17);
-  const usos: Record<string, number> = {};
-  let ayer: string[] = [];
-  const plan: PlanSemana = [];
-  for (let dia = 0; dia < 7; dia++) {
-    const ruido = opciones.map((ops) => ops.map(() => azar() * 0.25));
-    const extra = opciones.map((ops, k) =>
-      ops.map((o, j) => 0.35 * (usos[o.id] ?? 0) + (ayer[k] === o.id ? 0.6 : 0) + ruido[k][j]),
-    );
-    let mejor = Infinity;
-    let eleccion: number[] = momentos.map(() => 0);
-    const actual: number[] = [];
-    const recorrer = (k: number, penal: number) => {
-      if (k === momentos.length) {
-        const s = penal + puntuarDia(actual.map((j, i) => opciones[i][j].macros), objetivo);
-        if (s < mejor) {
-          mejor = s;
-          eleccion = [...actual];
-        }
-        return;
-      }
-      for (let j = 0; j < opciones[k].length; j++) {
-        actual[k] = j;
-        recorrer(k + 1, penal + extra[k][j]);
-      }
-    };
-    recorrer(0, 0);
-    const comidas: Partial<Record<Momento, string>> = {};
-    eleccion.forEach((j, k) => {
-      const id = opciones[k][j].id;
-      comidas[momentos[k]] = id;
-      usos[id] = (usos[id] ?? 0) + 1;
-    });
-    ayer = eleccion.map((j, k) => opciones[k][j].id);
-    plan.push(comidas);
+function barajar<T>(lista: T[], azar: () => number): T[] {
+  const a = [...lista];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(azar() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
   }
-  return plan;
+  return a;
+}
+
+/** Ingrediente "principal" de un plato (legumbre, pescado, carne, huevo, tofu), para no repetirlo en comida y cena. */
+const PRINCIPALES = ['pollo', 'pavo', 'ternera', 'salmon', 'merluza', 'atun', 'lentejas', 'garbanzos', 'tofu', 'huevos'];
+const principal = (r: Receta) => r.ingredientes.find(([id]) => PRINCIPALES.includes(id))?.[0];
+
+/**
+ * Genera un plan de 7 días. Baraja las recetas de cada momento con la semilla y las va
+ * recorriendo para no repetir en días seguidos; además intenta que la comida y la cena
+ * del mismo día no se basen en el mismo ingrediente principal.
+ */
+export function generarPlan(estilo: Estilo, comidasDia: 3 | 4, semilla = 0, evitar: string[] = []): PlanSemana {
+  const azar = aleatorio(semilla * 7919 + 17);
+  const momentos = momentosDelDia(comidasDia);
+  const ordenes = momentos.map((m) => barajar(recetasPermitidas(m, estilo, evitar), azar));
+  const punteros = momentos.map(() => 0);
+  return Array.from({ length: 7 }, () => {
+    const comidas: Partial<Record<Momento, string>> = {};
+    const usados = new Set<string>();
+    momentos.forEach((m, k) => {
+      const ops = ordenes[k];
+      if (!ops.length) return;
+      let elegido = 0;
+      if (m === 'comida' || m === 'cena') {
+        for (let i = 0; i < ops.length; i++) {
+          const p = principal(ops[(punteros[k] + i) % ops.length]);
+          if (!p || !usados.has(p)) {
+            elegido = i;
+            break;
+          }
+        }
+      }
+      const receta = ops[(punteros[k] + elegido) % ops.length];
+      // Intercambia para no saltarse la receta que se ha pospuesto.
+      if (elegido > 0) {
+        const a = punteros[k] % ops.length;
+        const b = (punteros[k] + elegido) % ops.length;
+        [ops[a], ops[b]] = [ops[b], ops[a]];
+      }
+      punteros[k]++;
+      comidas[m] = receta.id;
+      const p = principal(receta);
+      if (p && (m === 'comida' || m === 'cena')) usados.add(p);
+    });
+    return comidas;
+  });
 }
 
 /**
- * Adapta un plan guardado al estilo y número de comidas actuales: rellena las tomas que
- * faltan y sustituye las recetas que ya no encajan (p. ej. al pasar a vegetariano).
- * Devuelve null si no hay nada que cambiar.
+ * Adapta un plan guardado al estilo, número de comidas y preferencias actuales: rellena las
+ * tomas que faltan y sustituye solo las recetas que ya no encajan. Devuelve null si no hay
+ * nada que cambiar.
  */
-export function ajustarPlan(plan: PlanSemana, estilo: Estilo, comidasDia: 3 | 4): PlanSemana | null {
+export function ajustarPlan(plan: PlanSemana, estilo: Estilo, comidasDia: 3 | 4, evitar: string[] = []): PlanSemana | null {
   const momentos = momentosDelDia(comidasDia);
   let cambiado = plan.length !== 7;
   const nuevo = Array.from({ length: 7 }, (_, dia) => {
     const comidas = { ...(plan[dia] ?? {}) };
     momentos.forEach((m, k) => {
-      const opciones = recetasPermitidas(m, estilo);
-      if (!opciones.length || opciones.some((r) => r.id === comidas[m])) return;
+      const opciones = recetasPermitidas(m, estilo, evitar);
+      if (opciones.some((r) => r.id === comidas[m])) return;
+      if (!opciones.length) {
+        if (comidas[m] !== undefined) {
+          delete comidas[m];
+          cambiado = true;
+        }
+        return;
+      }
       comidas[m] = opciones[(dia * (k + 1) + k) % opciones.length].id;
       cambiado = true;
     });
@@ -176,8 +119,8 @@ export function ajustarPlan(plan: PlanSemana, estilo: Estilo, comidasDia: 3 | 4)
 }
 
 /** Siguiente receta válida para un momento (botón "Cambiar"). */
-export function siguienteReceta(actual: string | undefined, momento: Momento, estilo: Estilo): string | undefined {
-  const opciones = recetasPermitidas(momento, estilo);
+export function siguienteReceta(actual: string | undefined, momento: Momento, estilo: Estilo, evitar: string[] = []): string | undefined {
+  const opciones = recetasPermitidas(momento, estilo, evitar);
   if (!opciones.length) return undefined;
   const i = opciones.findIndex((r) => r.id === actual);
   return opciones[(i + 1) % opciones.length].id;
@@ -186,19 +129,13 @@ export function siguienteReceta(actual: string | undefined, momento: Momento, es
 export interface ComidaDelDia {
   momento: Momento;
   receta: Receta;
-  factor: number;
+  /** Cantidades para todas las raciones */
   gramos: [string, number][];
-  macros: Macros;
 }
 
 export interface DiaCalculado {
   comidas: ComidaDelDia[];
-  total: Macros;
-  factor: number;
 }
-
-const FACTOR_MIN = 0.6;
-const FACTOR_MAX = 1.8;
 
 /** Redondea gramos a algo cocinable (huevos a piezas, resto de 5 en 5 g). */
 export function redondearGramos(id: string, g: number): number {
@@ -207,24 +144,24 @@ export function redondearGramos(id: string, g: number): number {
   return Math.max(5, Math.round(g / 5) * 5);
 }
 
-/** Calcula un día: escala todas las recetas por igual para acercarse a las kcal objetivo. */
-export function calcularDia(dia: Partial<Record<Momento, string>>, momentos: Momento[], objetivo: Objetivos): DiaCalculado {
-  const recetas = momentos
-    .map((m) => ({ momento: m, receta: RECETAS_POR_ID[dia[m] ?? ''] }))
-    .filter((x) => x.receta);
-  const base = recetas.reduce((m, x) => sumar(m, macrosReceta(x.receta)), MACROS_CERO);
-  const factor = base.kcal > 0 ? Math.min(FACTOR_MAX, Math.max(FACTOR_MIN, objetivo.kcal / base.kcal)) : 1;
-  const comidas = recetas.map(({ momento, receta }) => {
-    const gramos = receta.ingredientes.map(([id, g]) => [id, redondearGramos(id, g * factor)] as [string, number]);
-    const macros = gramos.reduce((m, [id, g]) => sumar(m, macrosIngrediente(id, g)), MACROS_CERO);
-    return { momento, receta, factor, gramos, macros };
-  });
-  const total = comidas.reduce((m, c) => sumar(m, c.macros), MACROS_CERO);
-  return { comidas, total, factor };
+const racionesValidas = (r: number) => (Number.isFinite(r) && r > 0 ? r : 1);
+
+/** Recetas del día con las cantidades multiplicadas por las raciones. */
+export function calcularDia(dia: Partial<Record<Momento, string>>, momentos: Momento[], raciones: number): DiaCalculado {
+  const n = racionesValidas(raciones);
+  const comidas = momentos
+    .map((m) => ({ momento: m, receta: RECETAS_POR_ID[dia?.[m] ?? ''] }))
+    .filter((x) => x.receta)
+    .map(({ momento, receta }) => ({
+      momento,
+      receta,
+      gramos: receta.ingredientes.map(([id, g]) => [id, redondearGramos(id, g * n)] as [string, number]),
+    }));
+  return { comidas };
 }
 
-export function calcularSemana(plan: PlanSemana, momentos: Momento[], objetivo: Objetivos): DiaCalculado[] {
-  return plan.map((dia) => calcularDia(dia, momentos, objetivo));
+export function calcularSemana(plan: PlanSemana, momentos: Momento[], raciones: number): DiaCalculado[] {
+  return plan.map((dia) => calcularDia(dia, momentos, raciones));
 }
 
 /** Gramos totales de cada ingrediente en la semana. */
@@ -235,10 +172,12 @@ export function ingredientesSemana(dias: DiaCalculado[]): Record<string, number>
 }
 
 export function textoCantidad(id: string, g: number): string {
-  const ud = INGREDIENTES_POR_ID[id]?.unidad;
+  const ing = INGREDIENTES_POR_ID[id];
+  const ud = ing?.unidad;
   if (ud) {
     const n = Math.round(g / ud.g);
     return `${n} ${n === 1 ? ud.nombre : ud.plural}`;
   }
+  if (ing?.liquido) return g >= 1000 ? `${(g / 1000).toLocaleString('es-ES', { maximumFractionDigits: 2 })} L` : `${Math.round(g)} ml`;
   return g >= 1000 ? `${(g / 1000).toLocaleString('es-ES', { maximumFractionDigits: 2 })} kg` : `${Math.round(g)} g`;
 }

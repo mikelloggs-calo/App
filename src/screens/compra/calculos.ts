@@ -12,7 +12,6 @@ import {
   type ResumenCadena,
 } from '../../lib/compra.ts';
 import type { Estado } from '../../lib/estado.ts';
-import { calcularObjetivos } from '../../lib/nutricion.ts';
 import { calcularSemana, ingredientesSemana, momentosDelDia } from '../../lib/plan.ts';
 
 /** Orden de las secciones, más o menos el del recorrido por el súper. */
@@ -28,8 +27,9 @@ export const ORDEN_SECCIONES: (Seccion | 'Otros')[] = [
 
 /** Gramos de cada ingrediente que pide el plan de la semana. */
 export function necesidadesSemana(estado: Pick<Estado, 'perfil' | 'plan'>): Record<string, number> {
-  const objetivos = calcularObjetivos(estado.perfil);
-  return ingredientesSemana(calcularSemana(estado.plan, momentosDelDia(estado.perfil.comidasDia), objetivos));
+  return ingredientesSemana(
+    calcularSemana(estado.plan, momentosDelDia(estado.perfil.comidasDia), estado.perfil.raciones ?? 1),
+  );
 }
 
 /** La cadena guardada, o la primera disponible si ya no está en los precios. */
@@ -128,15 +128,16 @@ export function detalleProducto(op: OpcionProducto, id: string): string {
 /** "2 × 4,31 €" o "≈ 1,2 kg a granel" */
 export function textoEnvases(l: LineaCompra): string | null {
   if (!l.producto) return null;
-  if (l.envases != null) return `${l.envases} ${l.envases === 1 ? 'envase' : 'envases'} × ${euros(l.producto.precio)}`;
+  if (l.envases != null) return `${l.envases} ${l.envases === 1 ? 'unidad' : 'unidades'} × ${euros(l.producto.precio)}`;
   return `Al peso: ${textoEnvase(l.gramos, esLiquido(l.id))} × ${textoPorKg(l.producto, l.id)}`;
 }
 
 /** "4 de diciembre de 2026, 15:34" (hora local) o el texto tal cual si no es una fecha. */
-export function fechaPrecios(iso: string): string {
+export function fechaPrecios(iso: string, conHora = true): string {
   const d = new Date(iso);
   if (isNaN(d.getTime())) return iso;
   const dia = d.toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });
+  if (!conHora) return dia;
   const hora = d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
   return `${dia}, ${hora}`;
 }
