@@ -120,11 +120,12 @@ describe('costes del día', () => {
 
 describe('costes por comida', () => {
   it('el total del día es la suma de las comidas', () => {
-    const dia = calcularDia({ desayuno: 'd-tostada-tomate', comida: 'c-pollo-arroz' }, ['desayuno', 'comida'], 2);
+    const dia = calcularDia({ desayuno: 'd-tostadas-pavo', comida: 'c-pollo-arroz' }, ['desayuno', 'comida'], 2);
     const c = costesDelDia(precios, 'a', dia);
     const suma = Object.values(c.comidas).reduce((a, x) => a + (x?.total ?? 0), 0);
     expect(c.dia.total).toBeCloseTo(suma);
-    expect(Object.keys(c.comidas)).toEqual(dia.comidas.map((x) => x.momento));
+    expect(dia.comidas).toHaveLength(2);
+    expect(Object.keys(c.comidas)).toEqual(['desayuno', 'comida']);
   });
   it('nombre de la cadena o el id si no hay precios', () => {
     expect(nombreCadena(precios, 'b')).toBe('B');
@@ -144,7 +145,7 @@ describe('textos de la pantalla', () => {
   });
   it('resumen de preferencias sin datos nutricionales', () => {
     const t = resumenPreferencias({ estilo: 'mediterranea', comidasDia: 4, raciones: 2, evitar: ['atun', 'huevos'] });
-    expect(t).toBe('Cocina mediterránea · 4 comidas al día · para 2 personas · sin atún y huevos');
+    expect(t).toBe('Cocina mediterránea · 4 comidas al día · para 2 personas · sin atún al natural (lata) y huevos');
   });
   it('cada momento tiene icono', () => {
     for (const m of momentosDelDia(4)) expect(ICONO_MOMENTO[m]).toBeTruthy();

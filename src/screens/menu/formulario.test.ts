@@ -68,17 +68,17 @@ describe('textos del menú', () => {
   });
 
   it('resumen de preferencias sin números del cuerpo', () => {
-    const t = detallePerfil({ ...PERFIL_INICIAL, estilo: 'vegetariana', comidasDia: 3, raciones: 2 });
-    expect(t).toBe('Vegetariana · 3 comidas · 2 personas');
-    expect(t).not.toMatch(/kcal|calor|peso|prote/i);
-    expect(detallePerfil({ ...PERFIL_INICIAL, raciones: 1 })).toMatch(/1 persona$/);
+    const t = detallePerfil({ ...PERFIL_INICIAL, estilo: 'vegetariana', comidasDia: 3, raciones: 2, evitar: ['atun'] });
+    expect(t).toEqual(['Vegetariana · 3 comidas al día', '2 personas · 1 alimento a evitar']);
+    expect(t.join(' ')).not.toMatch(/kcal|calor|peso|prote|dieta/i);
+    expect(detallePerfil({ ...PERFIL_INICIAL, raciones: 1 }, 0)[1]).toBe('1 persona · nada que evitar');
   });
 
   it('detalle de rutinas y progreso', () => {
     expect(detalleRutinas(4, ['a', null, 'b', null, 'c', 'd', null])).toBe('4 rutinas · 4 días de entreno');
     expect(detalleRutinas(1, [null, null, 'a', null, null, null, null])).toBe('1 rutina · 1 día de entreno');
     expect(detalleRutinas(0, Array(7).fill(null))).toBe('0 rutinas · sin días de entreno');
-    expect(detalleProgreso(0)).toMatch(/primer entreno/);
+    expect(detalleProgreso(0)).toBe('Marcas, volumen y comparativas');
     expect(detalleProgreso(12)).toBe('12 entrenos registrados');
   });
 

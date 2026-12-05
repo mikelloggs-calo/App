@@ -163,11 +163,11 @@ export const compacto = (n: number) => n.toLocaleString('es-ES', { notation: 'co
 
 export type Periodo = '4s' | '3m' | '1a' | 'todo';
 
-export const PERIODOS: { id: Periodo; nombre: string; anterior: string }[] = [
-  { id: '4s', nombre: '4 semanas', anterior: 'las 4 semanas anteriores' },
-  { id: '3m', nombre: '3 meses', anterior: 'los 3 meses anteriores' },
-  { id: '1a', nombre: '1 año', anterior: 'el año anterior' },
-  { id: 'todo', nombre: 'Todo', anterior: '' },
+export const PERIODOS: { id: Periodo; nombre: string; anterior: string; durante: string }[] = [
+  { id: '4s', nombre: '4 semanas', anterior: 'las 4 semanas anteriores', durante: 'en las últimas 4 semanas' },
+  { id: '3m', nombre: '3 meses', anterior: 'los 3 meses anteriores', durante: 'en los últimos 3 meses' },
+  { id: '1a', nombre: '1 año', anterior: 'el año anterior', durante: 'en el último año' },
+  { id: 'todo', nombre: 'Todo', anterior: '', durante: 'desde que empezaste' },
 ];
 
 /** Medianoche del día de `fecha` (hora local) desplazada `dias` días. */

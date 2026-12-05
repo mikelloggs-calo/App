@@ -1,6 +1,6 @@
 // Utilidades puras de la copia de seguridad.
 import type { Estado } from '../../lib/estado.ts';
-import { ErrorCopia, TAMANO_MAXIMO_COPIA, leerCopia, sanearEstado } from '../../lib/seguridad.ts';
+import { ErrorCopia, TAMANO_MAXIMO_COPIA, leerCopia } from '../../lib/seguridad.ts';
 
 export function nombreArchivoCopia(fecha = new Date()): string {
   const d = (n: number) => String(n).padStart(2, '0');
@@ -21,15 +21,14 @@ export async function leerArchivoCopia(archivo: Pick<File, 'size' | 'text'>): Pr
   return texto;
 }
 
-export function describirCopia(e: Partial<Estado> | unknown): { entrenos: number; rutinas: number; perfil: boolean; ultimo: string | null } {
-  // Siempre sobre datos saneados: la copia puede venir de cualquier sitio.
-  const s = sanearEstado(e);
-  const historial = s.historial ?? [];
-  const ultimoMs = historial.reduce((m, x) => (x.inicio > m ? x.inicio : m), 0);
+/** Resumen de una copia o del estado actual. Tolera datos incompletos (no recorre más de lo necesario). */
+export function describirCopia(e: Partial<Estado>): { entrenos: number; rutinas: number; perfil: boolean; ultimo: string | null } {
+  const historial = Array.isArray(e.historial) ? e.historial : [];
+  const ultimoMs = historial.reduce((m, s) => (typeof s?.inicio === 'number' && Number.isFinite(s.inicio) && s.inicio > m ? s.inicio : m), 0);
   return {
     entrenos: historial.length,
-    rutinas: s.rutinas?.length ?? 0,
-    perfil: !!s.perfilConfigurado,
+    rutinas: Array.isArray(e.rutinas) ? e.rutinas.length : 0,
+    perfil: e.perfilConfigurado === true,
     ultimo: ultimoMs ? new Date(ultimoMs).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' }) : null,
   };
 }

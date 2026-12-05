@@ -99,10 +99,13 @@ export function detalleAjustes(tema: Tema, cadenasActivas: string[]): string {
   return `${NOMBRE_TEMA[tema] ?? NOMBRE_TEMA.sistema} · ${plural(n, 'supermercado', 'supermercados')}`;
 }
 
-/** Resumen corto de las preferencias guardadas. */
-export function detallePerfil(p: Perfil): string {
+/** Resumen corto de las preferencias guardadas, en dos líneas. */
+export function detallePerfil(p: Perfil, evitados = p.evitar.length): [string, string] {
   const n = normalizarPerfil(p);
-  return `${ESTILOS[n.estilo].nombre} · ${n.comidasDia} comidas · ${plural(n.raciones, 'persona', 'personas')}`;
+  return [
+    `${ESTILOS[n.estilo].nombre} · ${n.comidasDia} comidas al día`,
+    `${plural(n.raciones, 'persona', 'personas')} · ${evitados === 0 ? 'nada que evitar' : plural(evitados, 'alimento a evitar', 'alimentos a evitar')}`,
+  ];
 }
 
 /** Detalle de Rutinas y semana, p. ej. "4 rutinas · 4 días de entreno". */
@@ -113,7 +116,7 @@ export function detalleRutinas(rutinas: number, semana: (string | null)[]): stri
 
 /** Detalle del panel de progreso según lo que haya registrado. */
 export function detalleProgreso(entrenos: number): string {
-  return entrenos === 0 ? 'Aparecerá al registrar tu primer entreno' : plural(entrenos, 'entreno registrado', 'entrenos registrados');
+  return entrenos === 0 ? 'Marcas, volumen y comparativas' : plural(entrenos, 'entreno registrado', 'entrenos registrados');
 }
 
 /** Texto del contador de alimentos marcados. */

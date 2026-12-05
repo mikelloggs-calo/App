@@ -1,281 +1,546 @@
-import { useState } from 'react';
-import { Cabecera, Icono } from '../../components/comunes.tsx';
-import { progresoEjercicio, seriesPorMusculo, volumenSemanal, type Sesion } from '../../lib/entreno.ts';
-import { entero } from '../../lib/estado.ts';
-import type { PropsPantalla } from '../tipos.ts';
+import { useMemo, useState, type CSSProperties } from 'react';
+import { Cabecera, Icono, Segmentos } from '../../components/comunes.tsx';
+import { euros, resumenPorCadena } from '../../lib/compra.ts';
+import type { Sesion } from '../../lib/entreno.ts';
+import { entero, type Estado, type EstadoPrecios } from '../../lib/estado.ts';
+import { necesidadesSemana } from '../compra/calculos.ts';
+import type { Destino, PropsPantalla } from '../tipos.ts';
 import {
-  compacto, conSigno, decimal, ejerciciosPorFrecuencia, fechaCorta, fechaLarga, haceTiempo, nombreEjercicio,
-  recordsPersonales, resumen,
+  PERIODOS, calendarioDias, compacto, comparativaCompra, comparativaMeses, conSigno, decimal, ejerciciosPorFrecuencia,
+  enRango, fechaCorta, fechaLarga, haceTiempo, horas, masMejorados, musculosEnRango, porcentaje, rangoPeriodo,
+  recordsPersonales, resumenPeriodo, serieEjercicio, textoVariacion, variacion, volumenPorTramo, type DiaCalor, type Periodo,
+  type Rango,
 } from './datos.ts';
-import { BarrasHorizontales, GraficaColumnas, GraficaLinea, TablaDatos, TarjetaGrafica } from './graficas.tsx';
+import {
+  BarrasHorizontales, CalendarioCalor, GraficaColumnas, GraficaLineas, Leyenda, LeyendaCalor, LineaEjemplo, ParesBarras,
+  TablaDatos, TarjetaGrafica,
+} from './graficas.tsx';
 
 const kgTexto = (n: number) => `${decimal(n)} kg`;
 const serieTexto = (kg: number, reps: number) => `${decimal(kg)} kg × ${reps}`;
+const repsTexto = (n: number) => `${entero(n)} ${n === 1 ? 'repetición' : 'repeticiones'}`;
+const volumenTexto = (n: number) => (n >= 100_000 ? `${compacto(n)} kg` : `${entero(n)} kg`);
+const mayuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
-export default function ProgresoPantalla({ estado, ir, volver }: PropsPantalla) {
+export default function ProgresoPantalla({ estado, precios, ir, volver }: PropsPantalla) {
   const historial = estado.historial;
-  const hoy = new Date();
+  const hoy = useMemo(() => new Date(), []);
+  const [periodo, setPeriodo] = useState<Periodo>('3m');
+  const rangos = useMemo(() => rangoPeriodo(periodo, historial, hoy), [periodo, historial, hoy]);
+  const info = PERIODOS.find((p) => p.id === periodo)!;
+
   return (
-    <>
+    <div className="pg">
       <button type="button" className="icono-boton pg-volver" aria-label="Volver" onClick={volver}>
         <Icono nombre="atras" />
       </button>
-      <Cabecera ante="Entreno" titulo="Progreso" />
+      <Cabecera ante="Entreno" titulo="Panel" />
       {historial.length === 0 ? (
-        <section className="tarjeta">
-          <h2 className="h2">Aún no hay entrenos registrados</h2>
-          <p className="suave" style={{ margin: 0, lineHeight: 1.5 }}>
-            Cuando termines tu primer entreno verás aquí tu 1RM estimado por ejercicio, el volumen de cada semana,
-            las series por grupo muscular y tus récords personales.
-          </p>
-          <button type="button" className="boton" onClick={() => ir('entreno')}>
-            <Icono nombre="entreno" /> Ir a Entreno
-          </button>
-        </section>
+        <Vacio ir={ir} />
       ) : (
         <>
-          <Resumen historial={historial} hoy={hoy} />
-          <Fuerza historial={historial} hoy={hoy} />
-          <Volumen historial={historial} hoy={hoy} />
-          <Musculos historial={historial} hoy={hoy} />
-          <Records historial={historial} hoy={hoy} />
+          <div className="pg-filtros">
+            <Segmentos etiqueta="Periodo" valor={periodo} opciones={PERIODOS} onCambio={setPeriodo} />
+          </div>
+          {/* La clave vuelve a montar las gráficas al cambiar de periodo, para repetir su entrada. */}
+          <div key={periodo} className="pg-secciones">
+            <Resumen historial={historial} periodo={periodo} hoy={hoy} anterior={info.anterior} desde={rangos.actual.desde} />
+            <Ejercicio historial={historial} rango={rangos.actual} hoy={hoy} durante={info.durante} />
+            <Volumen historial={historial} rango={rangos.actual} hoy={hoy} />
+            <Consistencia historial={historial} rango={rangos.actual} hoy={hoy} />
+            <Musculos historial={historial} rango={rangos.actual} />
+            <p className="etiqueta pg-grupo">Comparativas</p>
+            <Meses historial={historial} hoy={hoy} />
+            <Mejorados historial={historial} rango={rangos.actual} durante={info.durante} />
+            <Records historial={historial} hoy={hoy} />
+          </div>
         </>
       )}
-    </>
+      <p className="etiqueta pg-grupo">Compra</p>
+      <Compra estado={estado} precios={precios} ir={ir} />
+    </div>
   );
 }
 
-interface PropsSeccion {
-  historial: Sesion[];
-  hoy: Date;
-}
+// ---------------------------------------------------------------------------
 
-function Resumen({ historial, hoy }: PropsSeccion) {
-  const r = resumen(historial, hoy);
-  let comparacion: string;
-  if (r.cambio != null) {
-    const pct = Math.round(r.cambio * 100);
-    comparacion = pct === 0
-      ? `Igual que la semana pasada (${entero(r.volumenAnterior)} kg)`
-      : `${conSigno(pct)} % frente a la semana pasada (${entero(r.volumenAnterior)} kg)`;
-  } else comparacion = 'La semana pasada no registraste volumen.';
+function Vacio({ ir }: { ir: (d: Destino) => void }) {
   return (
-    <section aria-label="Resumen" className="pg-resumen" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <div className="rejilla-2">
-        <div className="tarjeta pg-dato">
-          <p className="suave pequeno">Entrenos totales</p>
-          <p className="grande">{entero(r.total)}</p>
-        </div>
-        <div className="tarjeta pg-dato">
-          <p className="suave pequeno">Esta semana</p>
-          <p className="grande">{entero(r.semana)}</p>
-        </div>
-      </div>
-      <div className="tarjeta pg-dato">
-        <p className="suave pequeno">Volumen esta semana</p>
-        <p className="grande">{entero(r.volumen)} kg</p>
-        <p className="suave pequeno">{comparacion}</p>
-      </div>
+    <section className="tarjeta pg-vacio aparecer" aria-labelledby="pg-vacio-t">
+      <h2 className="h2" id="pg-vacio-t">Tu panel empieza con tu primer entreno</h2>
+      <p className="suave pg-sin-margen">
+        Cuando termines un entreno verás aquí tus cifras del mes, la evolución de cada ejercicio, el volumen de cada
+        semana, los días que entrenas y las series por grupo muscular.
+      </p>
+      <figure className="pg-ejemplo-marco">
+        <LineaEjemplo />
+        <figcaption className="suave pequeno"><span className="chip">Ejemplo</span> Así se verá tu progreso (datos inventados).</figcaption>
+      </figure>
+      <button type="button" className="boton" onClick={() => ir('entreno')}>
+        <Icono nombre="entreno" /> Empezar un entreno
+      </button>
     </section>
   );
 }
 
-function Fuerza({ historial, hoy }: PropsSeccion) {
-  const lista = ejerciciosPorFrecuencia(historial);
+// ---------------------------------------------------------------------------
+
+function Resumen({ historial, periodo, hoy, anterior, desde }: {
+  historial: Sesion[]; periodo: Periodo; hoy: Date; anterior: string; desde: number;
+}) {
+  const r = useMemo(() => resumenPeriodo(historial, periodo, hoy), [historial, periodo, hoy]);
+  const a = r.anterior;
+  const tarjetas: { id: string; nombre: string; valor: string; v: ReturnType<typeof variacion>; formato?: (n: number) => string; nota?: string }[] = [
+    { id: 'entrenos', nombre: 'Entrenos', valor: entero(r.actual.entrenos), v: variacion(r.actual.entrenos, a?.entrenos) },
+    { id: 'volumen', nombre: 'Volumen', valor: volumenTexto(r.actual.volumen), v: variacion(r.actual.volumen, a?.volumen), formato: (n) => `${conSigno(n)} kg` },
+    { id: 'series', nombre: 'Series', valor: entero(r.actual.series), v: variacion(r.actual.series, a?.series) },
+    { id: 'tiempo', nombre: 'Tiempo entrenando', valor: horas(r.actual.tiempo), v: variacion(r.actual.tiempo, a?.tiempo),
+      formato: (n) => `${n > 0 ? '+' : '−'}${horas(Math.abs(n))}` },
+    { id: 'records', nombre: 'Récords', valor: entero(r.actual.records), v: variacion(r.actual.records, a?.records) },
+    { id: 'racha', nombre: 'Racha', valor: `${r.racha.actual} ${r.racha.actual === 1 ? 'semana' : 'semanas'}`, v: null,
+      nota: r.racha.mejor > r.racha.actual ? `Mejor racha: ${r.racha.mejor}` : r.racha.actual > 1 ? 'Tu mejor racha' : undefined },
+  ];
+  return (
+    <section aria-labelledby="pg-resumen-t" className="pg-resumen">
+      <h2 id="pg-resumen-t" className="solo-lector">Resumen del periodo</h2>
+      <ul className="pg-cifras aparecer-escalonado">
+        {tarjetas.map((t, i) => {
+          const texto = textoVariacion(t.v, t.formato);
+          const dir = t.v ? Math.sign(t.v.diff) : 0;
+          return (
+            <li key={t.id} className="tarjeta pg-cifra" style={{ '--i': i } as CSSProperties}>
+              <p className="pg-cifra-nombre">{t.nombre}</p>
+              <p className="pg-cifra-valor">{t.valor}</p>
+              {texto != null ? (
+                <p className="pg-delta">
+                  {dir !== 0 && <Icono nombre={dir > 0 ? 'arriba' : 'abajo'} tam={14} grosor={2.4} />}
+                  <span>{texto}</span>
+                  <span className="solo-lector"> frente a {anterior}</span>
+                </p>
+              ) : t.nota ? <p className="pg-delta">{t.nota}</p> : null}
+            </li>
+          );
+        })}
+      </ul>
+      <p className="suave pequeno pg-sin-margen pg-nota">
+        {a ? `Variación frente a ${anterior}.` : `Desde tu primer entreno, el ${fechaCorta(desde, hoy)}.`}
+        {' '}La racha cuenta semanas seguidas con algún entreno.
+      </p>
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
+function Ejercicio({ historial, rango, hoy, durante }: { historial: Sesion[]; rango: Rango; hoy: Date; durante: string }) {
+  const lista = useMemo(() => ejerciciosPorFrecuencia(enRango(historial, rango)), [historial, rango]);
   const [elegido, setElegido] = useState<string | null>(null);
   const [sel, setSel] = useState<number | null>(null);
-  if (!lista.length) return null;
-  const id = elegido && lista.some((e) => e.id === elegido) ? elegido : lista[0].id;
-  const nombre = nombreEjercicio(id);
-  const puntos = progresoEjercicio(historial, id);
+  const id = elegido && lista.some((e) => e.id === elegido) ? elegido : lista[0]?.id;
+  const serie = useMemo(() => (id ? serieEjercicio(historial, id, rango) : null), [historial, id, rango]);
+
+  if (!id || !serie) {
+    return (
+      <section className="tarjeta aparecer" aria-labelledby="pg-ej-t">
+        <h2 className="h2" id="pg-ej-t">Progreso por ejercicio</h2>
+        <p className="suave pg-sin-margen">No hay entrenos en este periodo. Elige un periodo más largo para ver tu evolución.</p>
+      </section>
+    );
+  }
+  const nombre = lista.find((e) => e.id === id)!.nombre;
+  const { puntos, tipo } = serie;
+  const conPeso = tipo === 'peso';
   const i = sel != null && sel < puntos.length ? sel : puntos.length - 1;
   const p = puntos[i];
-  const primero = puntos[0];
-  const ultimo = puntos[puntos.length - 1];
+  const nRecords = puntos.filter((x) => x.record).length;
+  const valorMarca = (v: number) => (conPeso ? kgTexto(v) : repsTexto(v));
+  const describir = (x: typeof p) =>
+    `${fechaLarga(x.fecha, hoy)}: ${conPeso ? `1RM estimado ${kgTexto(x.marca)}, mejor peso ${serieTexto(x.peso, x.repsPeso)}` : repsTexto(x.marca)}${x.record ? ', récord' : ''}`;
+
+  let resumen: string;
+  if (puntos.length < 2) resumen = `Un solo registro ${durante}: ${conPeso ? `1RM estimado de ${kgTexto(p.marca)}` : repsTexto(p.marca)}.`;
+  else {
+    const a = puntos[0].marca;
+    const b = puntos[puntos.length - 1].marca;
+    const cambio = a > 0 ? ` (${porcentaje((b - a) / a)})` : '';
+    resumen = `${conPeso ? '1RM estimado' : 'Máximo de repeticiones'}: de ${valorMarca(a)} a ${valorMarca(b)}${cambio} en ${puntos.length} sesiones`
+      + `${nRecords ? `, con ${nRecords} ${nRecords === 1 ? 'récord' : 'récords'}` : ''}.`;
+  }
+
+  const selector = (
+    <label className="pg-selector">
+      <span className="suave pequeno">Ejercicio</span>
+      <select value={id} onChange={(e) => { setElegido(e.target.value); setSel(null); }}>
+        {lista.map((e) => <option key={e.id} value={e.id}>{e.nombre}</option>)}
+      </select>
+    </label>
+  );
+
+  const series = conPeso
+    ? [
+      { nombre: '1RM estimado', clase: 's1' as const, valores: puntos.map((x) => x.marca), final: decimal(puntos[puntos.length - 1].marca) },
+      { nombre: 'Mejor peso', clase: 's2' as const, valores: puntos.map((x) => x.peso), final: decimal(puntos[puntos.length - 1].peso) },
+    ]
+    : [{ nombre: 'Repeticiones', clase: 's1' as const, valores: puntos.map((x) => x.marca), final: entero(puntos[puntos.length - 1].marca) }];
 
   return (
-    <>
-      <p className="etiqueta">Fuerza por ejercicio</p>
-      <div className="chips pg-chips" role="group" aria-label="Ejercicio">
-        {lista.map((e) => (
-          <button key={e.id} type="button" aria-pressed={e.id === id}
-            onClick={() => { setElegido(e.id); setSel(null); }}>
-            {e.nombre}
-          </button>
-        ))}
-      </div>
-      {puntos.length === 0 ? (
-        <section className="tarjeta" aria-label={`1RM estimado de ${nombre}`}>
-          <h2 className="h2">{nombre}</h2>
-          <p className="suave" style={{ margin: 0, lineHeight: 1.5 }}>
-            No hay series con peso registradas de este ejercicio, así que no se puede estimar su 1RM. Si lo haces con
-            lastre, apunta los kilos extra y aparecerá aquí.
+    <TarjetaGrafica
+      titulo="Progreso por ejercicio"
+      subtitulo={conPeso ? '1RM estimado (Epley) y mejor peso de cada sesión, en kg' : 'Ejercicio sin pesas: máximo de repeticiones por sesión'}
+      controles={selector}
+      resumen={resumen}
+      cabecera={
+        <div className="pg-lectura">
+          <p className="suave pequeno pg-mayus">{fechaLarga(p.fecha, hoy)}</p>
+          <p className="pg-lectura-valor">
+            {conPeso ? <>{kgTexto(p.marca)} <span className="suave pequeno">1RM est.</span></> : repsTexto(p.marca)}
+            {p.record && <span className="chip acento pg-chip-record">Récord</span>}
           </p>
-        </section>
-      ) : (
-        <TarjetaGrafica
-          titulo={nombre}
-          subtitulo="1RM estimado (fórmula de Epley)"
-          cabecera={
-            <div className="pg-seleccion" aria-live="polite">
-              <p className="suave pequeno fecha">{fechaLarga(p.fecha, hoy)}</p>
-              <p className="grande">{kgTexto(p.rm)}</p>
-              <p className="suave pequeno">Mejor serie: {serieTexto(p.kg, p.reps)}</p>
-            </div>
-          }
-          pie={
-            <p className="suave pequeno" style={{ margin: 0 }}>
-              {puntos.length > 1
-                ? `${conSigno(ultimo.rm - primero.rm)} kg (${conSigno(Math.round(((ultimo.rm - primero.rm) / primero.rm) * 100))} %) desde el primer registro, el ${fechaCorta(primero.fecha, hoy)}.`
-                : 'Primer registro. Cuando repitas el ejercicio verás aquí la tendencia.'}
-            </p>
-          }
-          tabla={
-            <TablaDatos titulo={`1RM estimado de ${nombre} por sesión`} columnas={['Fecha', '1RM est.', 'Mejor serie']}
-              numericas={[1, 2]}
-              filas={[...puntos].reverse().map((x) => [fechaCorta(x.fecha, hoy), kgTexto(x.rm), serieTexto(x.kg, x.reps)])} />
-          }
-        >
-          <GraficaLinea
-            etiqueta={`1RM estimado de ${nombre}. Usa las flechas para recorrer las sesiones.`}
-            sel={i}
-            onSel={setSel}
-            formatoGuia={decimal}
-            puntos={puntos.map((x) => ({
-              fecha: x.fecha,
-              valor: x.rm,
-              texto: fechaCorta(x.fecha, hoy),
-              aria: `${fechaCorta(x.fecha, hoy)}: 1RM estimado ${kgTexto(x.rm)}, con ${serieTexto(x.kg, x.reps)}`,
-            }))}
-          />
-        </TarjetaGrafica>
-      )}
-    </>
+          {conPeso && <p className="suave pequeno">Mejor peso: {serieTexto(p.peso, p.repsPeso)} · 1RM con {serieTexto(p.kg, p.reps)}</p>}
+        </div>
+      }
+      tabla={
+        <TablaDatos titulo={`${nombre}: ${conPeso ? '1RM estimado y mejor peso' : 'repeticiones'} por sesión`}
+          columnas={conPeso ? ['Fecha', '1RM est.', 'Mejor peso', 'Récord'] : ['Fecha', 'Repeticiones', 'Récord']}
+          numericas={conPeso ? [1, 2] : [1]}
+          filas={[...puntos].reverse().map((x) => conPeso
+            ? [fechaCorta(x.fecha, hoy), kgTexto(x.marca), serieTexto(x.peso, x.repsPeso), x.record ? 'Sí' : '']
+            : [fechaCorta(x.fecha, hoy), entero(x.marca), x.record ? 'Sí' : ''])} />
+      }
+    >
+      <Leyenda items={[
+        ...series.map((s) => ({ nombre: s.nombre, clase: s.clase, forma: 'linea' as const })),
+        ...(nRecords ? [{ nombre: 'Récord', clase: 's1', forma: 'punto' as const }] : []),
+      ]} />
+      <GraficaLineas
+        series={series}
+        fechas={puntos.map((x) => x.fecha)}
+        records={puntos.map((x) => x.record)}
+        sel={i}
+        onSel={setSel}
+        formatoEje={decimal}
+        textoX={(k) => fechaCorta(puntos[k].fecha, hoy)}
+        etiqueta={`Sesión de ${nombre}. Usa las flechas para recorrerlas.`}
+        valorTexto={describir(p)}
+      />
+    </TarjetaGrafica>
   );
 }
 
-function nombreSemana(i: number, n: number, desde: Date, hoy: Date) {
-  if (i === n - 1) return 'Esta semana';
-  if (i === n - 2) return 'Semana pasada';
-  return `Semana del ${fechaCorta(desde.getTime(), hoy)}`;
-}
+// ---------------------------------------------------------------------------
 
-function Volumen({ historial, hoy }: PropsSeccion) {
-  const semanas = volumenSemanal(historial, 8, hoy);
-  const [sel, setSel] = useState(semanas.length - 1);
-  const n = semanas.length;
-  const s = semanas[sel];
-  const hayDatos = semanas.some((x) => x.volumen > 0);
+function Volumen({ historial, rango, hoy }: { historial: Sesion[]; rango: Rango; hoy: Date }) {
+  const v = useMemo(() => volumenPorTramo(historial, rango, hoy), [historial, rango, hoy]);
+  const [sel, setSel] = useState<number | null>(null);
+  const n = v.tramos.length;
+  const i = sel != null && sel < n ? sel : n - 1;
+  const semanal = v.unidad === 'semana';
+  const nombreTramo = (k: number) => {
+    const t = v.tramos[k];
+    if (semanal) return k === n - 1 ? 'Esta semana' : k === n - 2 ? 'Semana pasada' : `Semana del ${fechaCorta(t.desde, hoy)}`;
+    const d = new Date(t.desde);
+    return mayuscula(d.toLocaleDateString('es-ES', { month: 'long', ...(d.getFullYear() !== hoy.getFullYear() ? { year: 'numeric' } : {}) }));
+  };
+  const textoX = (k: number) => semanal
+    ? fechaCorta(v.tramos[k].desde, hoy)
+    : new Date(v.tramos[k].desde).toLocaleDateString('es-ES', { month: 'short' }).replace('.', '');
+  const hay = v.tramos.some((t) => t.volumen > 0);
+  const titulo = semanal ? 'Volumen semanal' : 'Volumen mensual';
+  if (!hay) {
+    return (
+      <section className="tarjeta aparecer" aria-labelledby="pg-vol-t">
+        <h2 className="h2" id="pg-vol-t">{titulo}</h2>
+        <p className="suave pg-sin-margen">En este periodo no hay series hechas con peso. Cuando las registres verás aquí los kilos movidos (kg × repeticiones).</p>
+      </section>
+    );
+  }
+  const t = v.tramos[i];
+  const mayor = v.tramos.reduce((a, b, k) => (b.volumen > v.tramos[a].volumen ? k : a), 0);
+  const frente = v.media > 0 ? (t.volumen - v.media) / v.media : null;
+  const unidad = semanal ? 'semana' : 'mes';
   return (
-    <>
-      <p className="etiqueta">Volumen</p>
-      {!hayDatos ? (
-        <section className="tarjeta" aria-label="Volumen semanal">
-          <h2 className="h2">Volumen semanal</h2>
-          <p className="suave" style={{ margin: 0, lineHeight: 1.5 }}>
-            En las últimas 8 semanas no hay series hechas con peso. Cuando las registres, verás aquí los kilos
-            movidos (kg × repeticiones) de cada semana.
-          </p>
-        </section>
-      ) : (
-        <TarjetaGrafica
-          titulo="Volumen semanal"
-          subtitulo="kg × repeticiones, últimas 8 semanas"
-          cabecera={
-            <div className="pg-seleccion" aria-live="polite">
-              <p className="suave pequeno">{nombreSemana(sel, n, s.desde, hoy)}</p>
-              <p className="grande">{entero(s.volumen)} kg</p>
-            </div>
-          }
-          tabla={
-            <TablaDatos titulo="Volumen por semana" columnas={['Semana', 'Volumen']} numericas={[1]}
-              filas={[...semanas].map((x, j) => [nombreSemana(j, n, x.desde, hoy), `${entero(x.volumen)} kg`]).reverse()} />
-          }
-        >
-          <GraficaColumnas
-            etiqueta="Volumen por semana. Usa las flechas para recorrer las semanas."
-            sel={sel}
-            onSel={setSel}
-            formatoGuia={compacto}
-            columnas={semanas.map((x, j) => ({
-              valor: x.volumen,
-              texto: fechaCorta(x.desde.getTime(), hoy),
-              aria: `${nombreSemana(j, n, x.desde, hoy)}: ${entero(x.volumen)} kg`,
-            }))}
-          />
-        </TarjetaGrafica>
-      )}
-    </>
+    <TarjetaGrafica
+      titulo={titulo}
+      subtitulo={`kg × repeticiones por ${unidad}; la línea es la media`}
+      resumen={`Media de ${volumenTexto(v.media)} por ${unidad}${n > 1 ? ` ${semanal ? 'en las semanas cerradas' : 'en los meses cerrados'}` : ''}. `
+        + `${semanal ? 'La semana con más volumen fue' : 'El mes con más volumen fue'} ${nombreTramo(mayor).toLowerCase()}: ${volumenTexto(v.tramos[mayor].volumen)}.`}
+      cabecera={
+        <div className="pg-lectura">
+          <p className="suave pequeno">{nombreTramo(i)}{t.enCurso ? ' (en curso)' : ''}</p>
+          <p className="pg-lectura-valor">{volumenTexto(t.volumen)}</p>
+          <p className="suave pequeno">{frente == null ? ' ' : frente === 0 ? 'Igual que la media' : `${porcentaje(frente)} frente a la media`}</p>
+        </div>
+      }
+      tabla={
+        <TablaDatos titulo={`Volumen por ${unidad}`} columnas={[semanal ? 'Semana' : 'Mes', 'Volumen', 'Frente a la media']} numericas={[1, 2]}
+          filas={v.tramos.map((x, k) => [nombreTramo(k), volumenTexto(x.volumen), v.media > 0 ? porcentaje((x.volumen - v.media) / v.media) : '—']).reverse()} />
+      }
+    >
+      <GraficaColumnas
+        valores={v.tramos.map((x) => x.volumen)}
+        textos={v.tramos.map((_, k) => textoX(k))}
+        media={v.media}
+        textoMedia={`Media ${compacto(v.media)}`}
+        sel={i}
+        onSel={setSel}
+        formatoEje={compacto}
+        etiqueta={`${titulo}. Usa las flechas para recorrer ${semanal ? 'las semanas' : 'los meses'}.`}
+        valorTexto={`${nombreTramo(i)}: ${volumenTexto(t.volumen)}${frente != null ? `, ${porcentaje(frente)} frente a la media` : ''}`}
+      />
+    </TarjetaGrafica>
   );
 }
 
-function Musculos({ historial, hoy }: PropsSeccion) {
-  const filas = seriesPorMusculo(historial, hoy).filter((f) => f.series > 0);
+// ---------------------------------------------------------------------------
+
+function Consistencia({ historial, rango, hoy }: { historial: Sesion[]; rango: Rango; hoy: Date }) {
+  const semanasPeriodo = Math.round((hoy.getTime() - rango.desde) / (7 * 86_400_000)) + 1;
+  const semanas = Math.max(4, Math.min(26, semanasPeriodo));
+  const columnas = useMemo(() => calendarioDias(historial, semanas, hoy), [historial, semanas, hoy]);
+  const dias = columnas.flat();
+  const ultimo = dias.findLastIndex((d) => !d.futuro);
+  const [sel, setSel] = useState(ultimo);
+  const textoDia = (d: DiaCalor) => `${mayuscula(fechaLarga(d.fecha, hoy))}: ${d.entrenos
+    ? `${d.entrenos} ${d.entrenos === 1 ? 'entreno' : 'entrenos'}, ${d.series} series` : 'sin entreno'}`;
+  const pasados = dias.filter((d) => !d.futuro);
+  const entrenados = pasados.filter((d) => d.entrenos > 0).length;
+  const resumen = `Entrenaste ${entrenados} de ${pasados.length} días (${Math.round((entrenados / pasados.length) * 100)} %), `
+    + `una media de ${decimal((entrenados / pasados.length) * 7)} días por semana.`;
   return (
-    <>
-      <p className="etiqueta">Series por músculo</p>
-      {!filas.length ? (
-        <section className="tarjeta" aria-label="Series por grupo muscular esta semana">
-          <h2 className="h2">Esta semana</h2>
-          <p className="suave" style={{ margin: 0, lineHeight: 1.5 }}>
-            Aún no has hecho series esta semana. Al terminar tu próximo entreno verás aquí cuántas series ha recibido
-            cada grupo muscular.
-          </p>
-        </section>
-      ) : (
-        <TarjetaGrafica
-          titulo="Esta semana"
-          subtitulo="Series hechas por grupo muscular"
-          tabla={
-            <TablaDatos titulo="Series por grupo muscular esta semana" columnas={['Músculo', 'Series']} numericas={[1]}
-              filas={filas.map((f) => [f.musculo, f.series])} />
-          }
-        >
-          <BarrasHorizontales etiqueta="Series por grupo muscular"
-            filas={filas.map((f) => ({ nombre: f.musculo, valor: f.series }))} />
-        </TarjetaGrafica>
-      )}
-    </>
+    <TarjetaGrafica
+      titulo="Consistencia"
+      subtitulo={`Días entrenados en las últimas ${semanas} semanas; más oscuro, más series`}
+      resumen={resumen}
+      tabla={
+        <TablaDatos titulo="Días entrenados por semana" columnas={['Semana', 'Días', 'Series']} numericas={[1, 2]}
+          filas={columnas.map((c) => [`Semana del ${fechaCorta(c[0].fecha, hoy)}`, c.filter((d) => d.entrenos).length,
+            c.reduce((a, d) => a + d.series, 0)]).reverse()} />
+      }
+      pie={<p className="suave pequeno pg-sin-margen pg-lectura-dia">{dias[sel] ? textoDia(dias[sel]) : ''}</p>}
+    >
+      <CalendarioCalor columnas={columnas} sel={sel} onSel={setSel} textoDia={textoDia}
+        textoMes={(f) => new Date(f).toLocaleDateString('es-ES', { month: 'short' }).replace('.', '')} />
+      <LeyendaCalor />
+    </TarjetaGrafica>
   );
 }
 
-const MAX_RECORDS = 6;
+// ---------------------------------------------------------------------------
 
-function Records({ historial, hoy }: PropsSeccion) {
-  const lista = recordsPersonales(historial);
+function Musculos({ historial, rango }: { historial: Sesion[]; rango: Rango }) {
+  const filas = useMemo(() => musculosEnRango(historial, rango), [historial, rango]);
+  if (!filas.length) {
+    return (
+      <section className="tarjeta aparecer" aria-labelledby="pg-mus-t">
+        <h2 className="h2" id="pg-mus-t">Series por grupo muscular</h2>
+        <p className="suave pg-sin-margen">No hay series hechas en este periodo.</p>
+      </section>
+    );
+  }
+  const total = filas.reduce((a, f) => a + f.series, 0);
+  return (
+    <TarjetaGrafica
+      titulo="Series por grupo muscular"
+      subtitulo="Series hechas en el periodo"
+      resumen={`${filas[0].musculo} es el grupo con más series: ${filas[0].series} de ${total}${filas.length > 1 ? `; ${filas[filas.length - 1].musculo}, el que menos (${filas[filas.length - 1].series})` : ''}.`}
+      tabla={
+        <TablaDatos titulo="Series por grupo muscular" columnas={['Músculo', 'Series', '% del total']} numericas={[1, 2]}
+          filas={filas.map((f) => [f.musculo, f.series, `${Math.round((f.series / total) * 100)} %`])} />
+      }
+    >
+      <BarrasHorizontales compacta etiqueta="Series por grupo muscular"
+        filas={filas.map((f) => ({ id: f.musculo, nombre: f.musculo, valor: f.series, texto: entero(f.series) }))} />
+    </TarjetaGrafica>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
+function Meses({ historial, hoy }: { historial: Sesion[]; hoy: Date }) {
+  const c = useMemo(() => comparativaMeses(historial, hoy), [historial, hoy]);
+  const fmt = (id: string, n: number) => (id === 'volumen' ? volumenTexto(n) : entero(n));
+  const actual = `${c.nombreActual} (hasta hoy)`;
+  const e = c.metricas[0];
+  const dif = e.actual - e.anterior;
+  const resumen = `En ${c.nombreActual.toLowerCase()} llevas ${e.actual} ${e.actual === 1 ? 'entreno' : 'entrenos'}`
+    + (dif === 0 ? `, los mismos que en todo ${c.nombreAnterior.toLowerCase()}.`
+      : `, ${Math.abs(dif)} ${dif > 0 ? 'más' : 'menos'} que en todo ${c.nombreAnterior.toLowerCase()}.`);
+  return (
+    <TarjetaGrafica
+      titulo="Este mes frente al anterior"
+      subtitulo={`${actual} frente a ${c.nombreAnterior.toLowerCase()} completo`}
+      resumen={resumen}
+      tabla={
+        <TablaDatos titulo="Este mes frente al anterior" columnas={['', c.nombreAnterior, actual]} numericas={[1, 2]}
+          filas={c.metricas.map((m) => [m.nombre, fmt(m.id, m.anterior), fmt(m.id, m.actual)])} />
+      }
+    >
+      <Leyenda items={[
+        { nombre: c.nombreAnterior, clase: 'gris', forma: 'barra' },
+        { nombre: actual, clase: 's1', forma: 'barra' },
+      ]} />
+      <ParesBarras nombreAnterior={c.nombreAnterior} nombreActual={actual}
+        filas={c.metricas.map((m) => ({
+          id: m.id, nombre: m.nombre, anterior: m.anterior, actual: m.actual,
+          textoAnterior: fmt(m.id, m.anterior), textoActual: fmt(m.id, m.actual),
+        }))} />
+    </TarjetaGrafica>
+  );
+}
+
+function Mejorados({ historial, rango, durante: cuando }: { historial: Sesion[]; rango: Rango; durante: string }) {
+  const lista = useMemo(() => masMejorados(historial, rango), [historial, rango]);
+  if (!lista.length) {
+    return (
+      <section className="tarjeta aparecer" aria-labelledby="pg-mej-t">
+        <h2 className="h2" id="pg-mej-t">Lo que más ha mejorado</h2>
+        <p className="suave pg-sin-margen">
+          Aún no hay ejercicios con mejora {cuando}. Hace falta repetir un ejercicio al menos dos veces en el periodo.
+        </p>
+      </section>
+    );
+  }
+  const unidad = (x: (typeof lista)[number], v: number) => (x.tipo === 'peso' ? kgTexto(v) : repsTexto(v));
+  return (
+    <TarjetaGrafica
+      titulo="Lo que más ha mejorado"
+      subtitulo={`Primera sesión frente a la última, ${cuando}`}
+      resumen={`${lista[0].nombre} es lo que más ha mejorado: ${porcentaje(lista[0].cambio)}.`}
+      tabla={
+        <TablaDatos titulo="Ejercicios que más han mejorado" columnas={['Ejercicio', 'Antes', 'Ahora', 'Mejora']} numericas={[1, 2, 3]}
+          filas={lista.map((x) => [x.nombre, unidad(x, x.desde), unidad(x, x.hasta), porcentaje(x.cambio)])} />
+      }
+    >
+      <BarrasHorizontales etiqueta="Mejora por ejercicio"
+        filas={lista.map((x) => ({
+          id: x.id, nombre: x.nombre, valor: x.cambio, texto: porcentaje(x.cambio),
+          nota: x.tipo === 'peso'
+            ? `1RM est.: ${decimal(x.desde)} → ${kgTexto(x.hasta)}`
+            : `Repeticiones: ${entero(x.desde)} → ${entero(x.hasta)}`,
+        }))} />
+    </TarjetaGrafica>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
+const MAX_RECORDS = 5;
+
+function Records({ historial, hoy }: { historial: Sesion[]; hoy: Date }) {
+  const lista = useMemo(() => recordsPersonales(historial), [historial]);
   const [todos, setTodos] = useState(false);
   if (!lista.length) return null;
   const visibles = todos ? lista : lista.slice(0, MAX_RECORDS);
   return (
-    <>
-      <p className="etiqueta">Récords personales</p>
-      <section className="tarjeta" aria-label="Récords personales" style={{ paddingTop: 6, paddingBottom: 6, gap: 0 }}>
-        <ul className="lista" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-          {visibles.map((r) => (
-            <li key={r.id} className="pg-record">
-              <div style={{ minWidth: 0 }}>
-                <p style={{ fontWeight: 600 }}>{r.nombre}</p>
-                <p className="suave pequeno num">
-                  {r.corporal
-                    ? `Sin pesas × ${r.reps}`
-                    : `${serieTexto(r.kg, r.reps)} · 1RM est. ${kgTexto(r.rm)}`}
-                </p>
-              </div>
-              <p className="suave pequeno cuando">
-                <time dateTime={new Date(r.fecha).toISOString()} title={fechaLarga(r.fecha, hoy)}>
-                  {haceTiempo(r.fecha, hoy)}
-                </time>
+    <section className="tarjeta aparecer pg-records" aria-labelledby="pg-rec-t">
+      <h2 className="h2" id="pg-rec-t">Mejores marcas</h2>
+      <ul className="lista pg-lista">
+        {visibles.map((r) => (
+          <li key={r.id} className="pg-record">
+            <div style={{ minWidth: 0 }}>
+              <p className="pg-record-nombre">{r.nombre}</p>
+              <p className="suave pequeno num">
+                {r.corporal ? repsTexto(r.reps) : `${serieTexto(r.kg, r.reps)} · 1RM est. ${kgTexto(r.rm)}`}
               </p>
-            </li>
-          ))}
-        </ul>
-        {lista.length > MAX_RECORDS && (
-          <button type="button" className="enlace" style={{ alignSelf: 'flex-start' }} aria-expanded={todos}
-            onClick={() => setTodos((t) => !t)}>
-            {todos ? 'Ver menos' : `Ver los ${lista.length} récords`}
-          </button>
-        )}
+            </div>
+            <p className="suave pequeno pg-cuando">
+              <time dateTime={new Date(r.fecha).toISOString()} title={fechaLarga(r.fecha, hoy)}>{haceTiempo(r.fecha, hoy)}</time>
+            </p>
+          </li>
+        ))}
+      </ul>
+      {lista.length > MAX_RECORDS && (
+        <button type="button" className="enlace" style={{ alignSelf: 'flex-start' }} aria-expanded={todos}
+          onClick={() => setTodos((t) => !t)}>
+          {todos ? 'Ver menos' : `Ver las ${lista.length} marcas`}
+        </button>
+      )}
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
+function Compra({ estado, precios: ep, ir }: { estado: Estado; precios: EstadoPrecios; ir: (d: Destino) => void }) {
+  const { perfil, plan, cadenasActivas } = estado;
+  const necesidades = useMemo(() => necesidadesSemana({ perfil, plan }), [perfil, plan]);
+  const filas = useMemo(
+    () => (ep.precios ? comparativaCompra(resumenPorCadena(ep.precios, necesidades), cadenasActivas) : []),
+    [ep.precios, necesidades, cadenasActivas],
+  );
+
+  if (ep.cargando && !ep.precios) {
+    return (
+      <section className="tarjeta pg-esqueleto" aria-busy="true" aria-labelledby="pg-compra-t">
+        <h2 className="h2" id="pg-compra-t">Coste de la compra</h2>
+        <p className="solo-lector" role="status">Cargando los precios…</p>
+        <div className="esqueleto" style={{ height: 14, width: '70%' }} />
+        {[0.9, 0.75, 0.6].map((w, k) => (
+          <div key={k} className="pg-esqueleto-fila">
+            <div className="esqueleto" style={{ height: 12, width: 90 }} />
+            <div className="esqueleto" style={{ height: 12, width: `${w * 100}%` }} />
+          </div>
+        ))}
       </section>
-    </>
+    );
+  }
+  if (!ep.precios) {
+    return (
+      <section className="tarjeta aparecer" aria-labelledby="pg-compra-t">
+        <h2 className="h2" id="pg-compra-t">Coste de la compra</h2>
+        <p className="suave pg-sin-margen">No se han podido cargar los precios. Vuelve a intentarlo cuando tengas conexión.</p>
+      </section>
+    );
+  }
+  const productos = Object.values(necesidades).filter((g) => g > 0).length;
+  if (!productos || !filas.length) {
+    return (
+      <section className="tarjeta aparecer" aria-labelledby="pg-compra-t">
+        <h2 className="h2" id="pg-compra-t">Coste de la compra</h2>
+        <p className="suave pg-sin-margen">
+          {productos ? 'No hay precios de tus supermercados activos.' : 'Tu plan de comidas de esta semana no tiene productos que comprar.'}
+        </p>
+        <button type="button" className="boton secundario" onClick={() => ir(productos ? 'ajustes' : 'comidas')}>
+          {productos ? 'Elegir supermercados' : 'Ver comidas'}
+        </button>
+      </section>
+    );
+  }
+  const barata = filas.find((f) => f.masBarata);
+  const completas = filas.filter((f) => f.completa);
+  const cara = completas.length > 1 ? completas[completas.length - 1] : null;
+  const resumen = barata
+    ? `${barata.nombre} es el más barato esta semana: ${euros(barata.total)}${cara ? `, ${euros(cara.total - barata.total)} menos que ${cara.nombre}` : ''}.`
+    : 'Ningún supermercado tiene precio para estos productos.';
+  return (
+    <TarjetaGrafica
+      titulo="Coste de la compra"
+      subtitulo={`Lista de esta semana (${productos} productos) en tus supermercados`}
+      resumen={resumen}
+      tabla={
+        <TablaDatos titulo="Coste de la lista de la compra por supermercado" columnas={['Supermercado', 'Total', 'Productos']} numericas={[1, 2]}
+          filas={filas.map((f) => [`${f.nombre}${f.masBarata ? ' (más barato)' : ''}`, euros(f.total), `${f.encontrados} de ${f.productos}`])} />
+      }
+      pie={filas.length < 2 ? (
+        <button type="button" className="enlace" onClick={() => ir('ajustes')}>Activa más supermercados para comparar</button>
+      ) : completas.length < filas.length ? (
+        <p className="suave pequeno pg-sin-margen">Los que no tienen todos los productos no se tienen en cuenta para el más barato.</p>
+      ) : null}
+    >
+      <BarrasHorizontales enfasis etiqueta="Coste por supermercado"
+        filas={filas.map((f) => ({
+          id: f.id,
+          destacada: f.masBarata,
+          valor: f.total,
+          texto: euros(f.total),
+          nombre: (
+            <>
+              {f.nombre}
+              {f.masBarata && <span className="chip acento pg-chip-barato"><Icono nombre="check" tam={14} grosor={2.6} /> Más barato</span>}
+            </>
+          ),
+          nota: `${f.encontrados} de ${f.productos} productos${f.faltan.length ? ` · faltan ${f.faltan.length}` : ''}`,
+        }))} />
+    </TarjetaGrafica>
   );
 }

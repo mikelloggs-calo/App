@@ -38,7 +38,7 @@
   background: var(--acento); color: var(--sobre-acento);
 }
 .menu-icono[data-tono='exito'] { background: var(--exito); color: var(--tarjeta); }
-.menu-icono[data-tono='aviso'] { background: var(--aviso-tinta); color: var(--tarjeta); }
+.menu-icono[data-tono='aviso'] { background: var(--aviso-borde); color: var(--aviso-tinta); }
 .menu-icono[data-tono='neutro'] { background: var(--suave); color: var(--tarjeta); }
 .menu-icono[data-tono='peligro'] { background: var(--peligro); color: var(--sobre-peligro); }
 

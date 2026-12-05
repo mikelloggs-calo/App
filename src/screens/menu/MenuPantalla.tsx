@@ -3,7 +3,7 @@ import { Cabecera, Icono } from '../../components/comunes.tsx';
 import { INGREDIENTES_POR_ID } from '../../data/ingredientes.ts';
 import type { Destino, PropsPantalla } from '../tipos.ts';
 import { ContenidoFila, IconoMenu, type Tono } from './comun.tsx';
-import { detalleAjustes, detallePerfil, detalleProgreso, detalleRutinas, plural } from './formulario.ts';
+import { detalleAjustes, detallePerfil, detalleProgreso, detalleRutinas } from './formulario.ts';
 
 const URL_FUENTE = 'https://github.com/elopositor/EasyCompra-datos';
 
@@ -69,10 +69,7 @@ export default function MenuPantalla({ estado, precios, ir }: PropsPantalla) {
               <span className="menu-avatar" aria-hidden="true">{inicial || <Icono nombre="persona" tam={26} />}</span>
               <span className="menu-fila-texto">
                 <span className="menu-perfil-titulo">Mis preferencias</span>
-                <span className="menu-fila-detalle">{detallePerfil(perfil)}</span>
-                <span className="menu-fila-detalle">
-                  {evitados === 0 ? 'Sin alimentos a evitar' : plural(evitados, 'alimento a evitar', 'alimentos a evitar')}
-                </span>
+                {detallePerfil(perfil, evitados).map((t) => <span key={t} className="menu-fila-detalle">{t}</span>)}
               </span>
               <span className="menu-chevron" aria-hidden="true"><Icono nombre="adelante" tam={18} grosor={2.25} /></span>
             </button>

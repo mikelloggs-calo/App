@@ -27,7 +27,10 @@ function csp(): Plugin {
         if (/<script(?![^>]*\bsrc=)[^>]*>/i.test(html) || /<style[\s>]/i.test(html) || /\sstyle="/i.test(html)) {
           throw new Error('index.html lleva scripts o estilos en línea: la CSP los bloquearía');
         }
-        return [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: politicaCSP() }, injectTo: 'head-prepend' }];
+        // Justo después de <meta charset>, antes de cualquier recurso.
+        const charset = /<meta charset="utf-8"\s*\/?>/i;
+        if (!charset.test(html)) throw new Error('index.html debe empezar el <head> con <meta charset="utf-8">');
+        return html.replace(charset, (m) => `${m}\n    <meta http-equiv="Content-Security-Policy" content="${politicaCSP()}" />`);
       },
     },
   };

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { RUTINAS_INICIALES } from '../data/ejercicios.ts';
+import { leerArchivoCopia, mensajeErrorImportar } from '../screens/menu/copia.ts';
 import { estadoInicial } from './estado.ts';
 import {
   DOMINIOS_FOTOS,
@@ -174,6 +175,27 @@ describe('leerCopia', () => {
     const d = leerCopia('{"version":1,"historial":[],"__proto__":{"admin":true}}');
     expect((d as Record<string, unknown>).admin).toBeUndefined();
     expect(({} as Record<string, unknown>).admin).toBeUndefined();
+  });
+});
+
+describe('archivo de copia (copia.ts)', () => {
+  const archivo = (texto: string, size = texto.length) => ({ size, text: async () => texto });
+
+  it('no lee archivos enormes ni vacíos', async () => {
+    let leido = false;
+    const enorme = { size: TAMANO_MAXIMO_COPIA + 1, text: async () => ((leido = true), '') };
+    await expect(leerArchivoCopia(enorme)).rejects.toBeInstanceOf(ErrorCopia);
+    expect(leido).toBe(false);
+    await expect(leerArchivoCopia(archivo(''))).rejects.toBeInstanceOf(ErrorCopia);
+  });
+
+  it('valida el contenido y da mensajes claros', async () => {
+    await expect(leerArchivoCopia(archivo('{"version":1,"historial":[]}'))).resolves.toBe('{"version":1,"historial":[]}');
+    const err = await leerArchivoCopia(archivo('<html>')).catch((e) => e);
+    expect(mensajeErrorImportar(err)).toMatch(/no se puede leer como JSON/);
+    const otra = await leerArchivoCopia(archivo('{"foo":1}')).catch((e) => e);
+    expect(mensajeErrorImportar(otra)).toMatch(/no es una copia de esta app/);
+    expect(mensajeErrorImportar(new ErrorCopia('grande'))).toMatch(/demasiado grande/);
   });
 });
 
