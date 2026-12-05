@@ -4,7 +4,7 @@ import { MOMENTOS } from '../../data/recetas.ts';
 import { ESTILOS, RACIONES_MAX, RACIONES_MIN, type Estilo } from '../../lib/nutricion.ts';
 import { generarPlan } from '../../lib/plan.ts';
 import type { PropsPantalla } from '../tipos.ts';
-import { CabeceraPagina } from './comun.tsx';
+import { CabeceraPagina, comportamientoScroll } from './comun.tsx';
 import {
   alternarEvitar, borradorAPerfil, cambiaPlan, CLAVE_BORRADOR, hayCambios, ingredientesPorSeccion, leerBorrador,
   limitarRaciones, momentosSinRecetas, perfilABorrador, textoMarcados, type Borrador,
@@ -55,7 +55,7 @@ export default function PerfilPantalla({ estado, actualizar, volver }: PropsPant
 
   useEffect(() => {
     if (confirmarSalida) {
-      refConfirmar.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      refConfirmar.current?.scrollIntoView({ block: 'center', behavior: comportamientoScroll() });
       refConfirmar.current?.focus();
     }
   }, [confirmarSalida]);

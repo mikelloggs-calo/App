@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { PERFIL_INICIAL } from '../../lib/nutricion.ts';
 import { estadoInicial } from '../../lib/estado.ts';
 import { describirCopia, mensajeErrorImportar, nombreArchivoCopia } from './copia.ts';
-import { alternarEvitar, borradorAPerfil, cambiaPlan, hayCambios, leerBorrador, limitarRaciones, momentosSinRecetas, perfilABorrador } from './formulario.ts';
+import {
+  alternarEvitar, borradorAPerfil, cambiaPlan, detalleAjustes, detallePerfil, detalleProgreso, detalleRutinas, hayCambios,
+  ingredientesPorSeccion, leerBorrador, limitarRaciones, momentosSinRecetas, perfilABorrador, plural, textoMarcados,
+} from './formulario.ts';
 
 describe('formulario de preferencias', () => {
   it('el perfil inicial vuelve igual', () => {
@@ -39,6 +42,60 @@ describe('formulario de preferencias', () => {
 
   it('avisa si un momento se queda sin recetas', () => {
     expect(momentosSinRecetas('omnivora', 4, [])).toEqual([]);
+    // Evitar todos los ingredientes deja todos los momentos sin recetas
+    const todos = ingredientesPorSeccion().flatMap((g) => g.ingredientes.map((i) => i.id));
+    expect(momentosSinRecetas('omnivora', 3, todos)).toHaveLength(3);
+  });
+
+  it('deshacer un cambio deja el borrador sin cambios', () => {
+    const b = perfilABorrador(PERFIL_INICIAL);
+    const editado = { ...b, evitar: alternarEvitar(b.evitar, 'atun') };
+    expect(hayCambios(editado, PERFIL_INICIAL)).toBe(true);
+    expect(hayCambios({ ...editado, evitar: alternarEvitar(editado.evitar, 'atun') }, PERFIL_INICIAL)).toBe(false);
+  });
+});
+
+describe('textos del menú', () => {
+  it('plural', () => {
+    expect(plural(1, 'rutina', 'rutinas')).toBe('1 rutina');
+    expect(plural(0, 'rutina', 'rutinas')).toBe('0 rutinas');
+  });
+
+  it('detalle de ajustes con tema y supermercados', () => {
+    expect(detalleAjustes('oscuro', ['mercadona', 'dia', 'aldi'])).toBe('Oscuro · 3 supermercados');
+    expect(detalleAjustes('claro', ['lidl'])).toBe('Claro · 1 supermercado');
+    expect(detalleAjustes('sistema', ['dia', 'dia'])).toBe('Automático · 1 supermercado');
+  });
+
+  it('resumen de preferencias sin números del cuerpo', () => {
+    const t = detallePerfil({ ...PERFIL_INICIAL, estilo: 'vegetariana', comidasDia: 3, raciones: 2 });
+    expect(t).toBe('Vegetariana · 3 comidas · 2 personas');
+    expect(t).not.toMatch(/kcal|calor|peso|prote/i);
+    expect(detallePerfil({ ...PERFIL_INICIAL, raciones: 1 })).toMatch(/1 persona$/);
+  });
+
+  it('detalle de rutinas y progreso', () => {
+    expect(detalleRutinas(4, ['a', null, 'b', null, 'c', 'd', null])).toBe('4 rutinas · 4 días de entreno');
+    expect(detalleRutinas(1, [null, null, 'a', null, null, null, null])).toBe('1 rutina · 1 día de entreno');
+    expect(detalleRutinas(0, Array(7).fill(null))).toBe('0 rutinas · sin días de entreno');
+    expect(detalleProgreso(0)).toMatch(/primer entreno/);
+    expect(detalleProgreso(12)).toBe('12 entrenos registrados');
+  });
+
+  it('contador de alimentos marcados', () => {
+    expect(textoMarcados(0)).toBe('Ninguno marcado');
+    expect(textoMarcados(1)).toBe('1 marcado');
+    expect(textoMarcados(5)).toBe('5 marcados');
+  });
+
+  it('agrupa los ingredientes por sección del súper, ordenados', () => {
+    const grupos = ingredientesPorSeccion([
+      { id: 'b', nombre: 'Berenjena', seccion: 'Fruta y verdura' },
+      { id: 'a', nombre: 'Arroz', seccion: 'Despensa' },
+      { id: 'c', nombre: 'Acelga', seccion: 'Fruta y verdura' },
+    ] as Parameters<typeof ingredientesPorSeccion>[0]);
+    expect(grupos.map((g) => g.seccion)).toEqual(['Fruta y verdura', 'Despensa']);
+    expect(grupos[0].ingredientes.map((i) => i.nombre)).toEqual(['Acelga', 'Berenjena']);
   });
 });
 

@@ -1,37 +1,112 @@
-/* Pestaña Comidas (prefijo cm-) */
+/* Pestaña Comidas (prefijo cm-). Solo tokens de styles.css. */
+.cm-sin-margen { margin: 0; }
+.cm-parrafo { line-height: 1.45; }
 .cm-aviso-perfil { display: flex; flex-direction: column; gap: 4px; }
 .cm-aviso-perfil p { margin: 0; }
-.cm-aviso-perfil .enlace { align-self: flex-start; padding: 0; }
+.cm-aviso-perfil .enlace { align-self: flex-start; padding: 0; color: var(--aviso-tinta); text-decoration: underline; text-underline-offset: 3px; }
 
+/* ---- Día: entra deslizándose desde el lado hacia el que avanzas ---- */
+.cm-dia {
+  display: flex; flex-direction: column; gap: 12px;
+  overflow-x: clip; overflow-clip-margin: 8px; /* sin barra horizontal durante el deslizamiento */
+}
+.cm-dia[data-direccion='1'] { animation: cm-desde-derecha var(--dur-lenta) var(--ease-out); }
+.cm-dia[data-direccion='-1'] { animation: cm-desde-izquierda var(--dur-lenta) var(--ease-out); }
+@keyframes cm-desde-derecha { from { opacity: 0; transform: translateX(28px); } }
+@keyframes cm-desde-izquierda { from { opacity: 0; transform: translateX(-28px); } }
 
-.cm-coste { display: flex; flex-direction: column; gap: 10px; }
-.cm-coste p { margin: 0; line-height: 1.45; }
-.cm-precio { font-family: var(--titulo); font-size: 22px; }
-.cm-cadenas { display: flex; flex-wrap: wrap; gap: 8px; }
-.cm-cadenas button { border: 1px solid var(--linea); border-radius: 999px; padding: 0 16px; min-height: 44px; background: #fff; font-weight: 600; font-size: 14px; }
-.cm-cadenas button[aria-pressed='true'] { background: var(--tinta); border-color: var(--tinta); color: #fff; }
+.cm-cabecera-dia { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin: 4px 4px 0; }
+.cm-titulo-dia { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cm-total-dia { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.cm-precio { font-family: var(--titulo); font-size: 22px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
+.cm-nota { margin: -4px 4px 0; line-height: 1.45; }
 
-.cm-plan { border-top: 1px solid var(--linea-suave); padding-top: 10px; display: flex; flex-direction: column; gap: 2px; }
-.cm-plan p { margin: 0; line-height: 1.45; }
-.cm-plan .enlace { align-self: flex-start; padding: 0; }
+/* ---- Tarjeta de comida: cada momento con su icono y su color (tokens) ---- */
+.cm-comida { gap: 12px; --m-tinta: var(--acento); --m-fondo: var(--acento-tinte); }
+.cm-comida[data-momento='desayuno'] { --m-tinta: var(--aviso-tinta); --m-fondo: var(--aviso-fondo); }
+.cm-comida[data-momento='comida'] { --m-tinta: var(--acento); --m-fondo: var(--acento-tinte); }
+.cm-comida[data-momento='merienda'] { --m-tinta: var(--exito); --m-fondo: var(--exito-tinte); }
+.cm-comida[data-momento='cena'] { --m-tinta: var(--tinta); --m-fondo: var(--relleno-2); }
 
-.cm-momento { font-size: 13px; font-weight: 600; color: var(--suave); text-transform: uppercase; letter-spacing: 0.06em; }
-.cm-coste-comida { font-weight: 600; }
-.cm-comida .h3 { margin-top: -4px; }
+.cm-comida-cabecera { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 32px; }
+.cm-momento { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 650; color: var(--m-tinta); }
+.cm-momento-icono {
+  width: 32px; height: 32px; border-radius: 999px; flex: none;
+  display: grid; place-items: center; background: var(--m-fondo); color: var(--m-tinta);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--m-tinta) 14%, transparent);
+}
+.cm-coste-comida { font-weight: 650; font-size: 15px; }
 
-.cm-ingredientes { list-style: none; margin: 0; padding: 0; font-size: 15px; }
-.cm-ingredientes li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 7px 0; border-top: 1px solid var(--linea-suave); }
-.cm-ingredientes small { font-size: 12px; }
-.cm-cantidad { flex: none; font-weight: 600; }
-.cm-comida > p { margin: 0; }
+/* Nombre e ingredientes: se funden al cambiar de receta */
+.cm-receta { display: flex; flex-direction: column; gap: 4px; }
+.cm-receta-nueva { animation: cm-funde var(--dur-lenta) var(--ease-out); }
+@keyframes cm-funde { from { opacity: 0; transform: translateY(6px); filter: blur(3px); } }
+.cm-nombre-receta {
+  margin: 0; font-family: var(--titulo); font-size: 20px; font-weight: 650; line-height: 1.22;
+  letter-spacing: -0.02em; text-wrap: balance;
+}
+
+/* Ingredientes como en una carta: nombre, puntos guía y cantidad */
+.cm-ingredientes { list-style: none; margin: 8px 0 0; padding: 0; font-size: 15px; line-height: 1.4; }
+.cm-ingredientes li {
+  display: grid; grid-template-columns: minmax(0, auto) minmax(12px, 1fr) auto; align-items: start; gap: 8px;
+  padding: 6px 0;
+}
+.cm-ingredientes li::after {
+  content: ''; grid-column: 2; grid-row: 1; height: 0.98em;
+  border-bottom: 1.5px dotted var(--linea-fuerte); opacity: 0.7;
+}
+.cm-ingrediente { grid-column: 1; grid-row: 1; display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.cm-marca { font-size: 12px; color: var(--suave); }
+.cm-cantidad { grid-column: 3; grid-row: 1; font-weight: 650; white-space: nowrap; }
 
 .cm-acciones { display: flex; gap: 8px; flex-wrap: wrap; }
 .cm-acciones .boton { flex: 1 1 0; min-width: 0; padding: 0 12px; }
-.cm-pasos { margin: 0; background: var(--fondo); border-radius: 14px; padding: 12px 14px; font-size: 15px; line-height: 1.5; }
 
+/* Preparación con altura real: grid-template-rows 0fr → 1fr */
+.cm-desplegable {
+  display: grid; grid-template-rows: 0fr; margin-top: -12px;
+  transition: grid-template-rows var(--dur) var(--ease-out), margin-top var(--dur) var(--ease-out);
+}
+.cm-desplegable[data-abierto='true'] { grid-template-rows: 1fr; margin-top: 0; }
+.cm-desplegable-dentro { min-height: 0; overflow: hidden; opacity: 0; transition: opacity var(--dur-rapida) ease; }
+.cm-desplegable[data-abierto='true'] .cm-desplegable-dentro { opacity: 1; transition-duration: var(--dur); }
+.cm-pasos {
+  margin: 0; background: var(--tarjeta-2); border-radius: var(--radio-sm); padding: 12px 14px;
+  font-size: 15px; line-height: 1.55; text-wrap: pretty;
+}
 
-.cm-confirmar { display: flex; flex-direction: column; gap: 10px; }
+/* ---- Semana ---- */
+.cm-semana { gap: 12px; }
+.cm-semana-cabecera { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.cm-cadenas { display: flex; gap: 6px; overflow-x: auto; margin: 0 -18px; padding: 2px 18px; scrollbar-width: none; }
+.cm-cadenas::-webkit-scrollbar { display: none; }
+.cm-cadenas button {
+  flex: none; border: 1px solid var(--linea); border-radius: 999px; padding: 0 16px; min-height: 44px;
+  background: var(--tarjeta); color: var(--tinta); font-weight: 600; font-size: 14px;
+  transition-property: transform, background-color, border-color, color;
+  transition-duration: var(--dur-rapida), var(--dur), var(--dur), var(--dur);
+  transition-timing-function: var(--ease-out), ease, ease, ease;
+}
+.cm-cadenas button[aria-pressed='true'] { background: var(--tinta); border-color: var(--tinta); color: var(--fondo); }
+
+.cm-plan { border-top: 1px solid var(--linea-suave); padding-top: 10px; display: flex; flex-direction: column; gap: 0; }
+.cm-plan .enlace { align-self: flex-start; padding: 0; }
+
+.cm-confirmar {
+  background: var(--tarjeta-2); border-radius: var(--radio-sm); padding: 12px;
+  display: flex; flex-direction: column; gap: 10px;
+  animation: cm-aparece var(--dur) var(--ease-out);
+}
 .cm-confirmar p { margin: 0; line-height: 1.45; }
-.cm-confirmar .boton.cm-cancelar { background: #fff; border: 1px solid var(--linea); }
+@keyframes cm-aparece { from { opacity: 0; transform: translateY(-4px); } }
 
-.cm-hecho { margin: 0; display: inline-flex; align-items: center; gap: 6px; color: var(--acento); font-weight: 600; }
+.cm-hecho {
+  display: inline-flex; align-items: center; gap: 6px; color: var(--exito); font-weight: 600;
+  animation: cm-aparece var(--dur) var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cm-dia[data-direccion], .cm-receta-nueva, .cm-confirmar, .cm-hecho { animation: none; }
+  .cm-desplegable, .cm-desplegable-dentro, .cm-cadenas button { transition: none; }
+}

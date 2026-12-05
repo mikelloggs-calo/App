@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { Cabecera, Icono } from '../../components/comunes.tsx';
 import { EJERCICIOS_POR_ID, type Rutina } from '../../data/ejercicios.ts';
 import { duracionTexto, escribirNumero, estadisticas, nuevaSesion, unoRM, type Sesion } from '../../lib/entreno.ts';
@@ -15,8 +15,9 @@ export default function EntrenoPantalla(props: PropsPantalla) {
   return <Inicio {...props} />;
 }
 
-const listaEjercicios = (r: Rutina) =>
-  r.ejercicios.map((x) => EJERCICIOS_POR_ID[x.id]?.nombre ?? x.id).join(' · ');
+const nombreEjercicio = (id: string) => EJERCICIOS_POR_ID[id]?.nombre ?? id;
+const totalSeries = (r: Rutina) => r.ejercicios.reduce((a, x) => a + x.series, 0);
+const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
 
 function Inicio({ estado, actualizar, ir }: PropsPantalla) {
   const dia = hoyIndice();
@@ -29,66 +30,73 @@ function Inicio({ estado, actualizar, ir }: PropsPantalla) {
       <Cabecera ante={DIAS[dia]} titulo="Entreno" />
 
       {deHoy ? (
-        <section className="tarjeta acento" aria-labelledby="rutina-hoy">
-          <p className="pequeno suave sin-margen">Rutina de hoy</p>
-          <h2 id="rutina-hoy" className="grande sin-margen">{deHoy.nombre}</h2>
-          <p className="pequeno suave sin-margen">
+        <section className="hoy-rutina" aria-labelledby="rutina-hoy">
+          <p className="hoy-rutina-ante">Rutina de hoy</p>
+          <h2 id="rutina-hoy" className="hoy-rutina-nombre">{deHoy.nombre}</h2>
+          <p className="hoy-rutina-meta num">
             {deHoy.ejercicios.length
-              ? `${deHoy.ejercicios.length} ejercicios · ${deHoy.ejercicios.reduce((a, x) => a + x.series, 0)} series`
+              ? `${plural(deHoy.ejercicios.length, 'ejercicio', 'ejercicios')}, ${plural(totalSeries(deHoy), 'serie', 'series')}`
               : 'Esta rutina aún no tiene ejercicios'}
           </p>
-          {deHoy.ejercicios.length > 0 && <p className="pequeno sin-margen lista-ejercicios">{listaEjercicios(deHoy)}</p>}
-          <button type="button" className="boton blanco bloque" onClick={() => empezar(deHoy)}>
-            <Icono nombre="play" tam={18} /> Empezar
+          {deHoy.ejercicios.length > 0 && (
+            <ul className="lista-limpia hoy-rutina-ejercicios" aria-label="Ejercicios">
+              {deHoy.ejercicios.map((x) => <li key={x.id}>{nombreEjercicio(x.id)}</li>)}
+            </ul>
+          )}
+          <button type="button" className="boton bloque boton-empezar pulsable" disabled={deHoy.ejercicios.length === 0}
+            onClick={() => empezar(deHoy)}>
+            <Icono nombre="play" tam={18} /> Empezar {deHoy.nombre}
           </button>
         </section>
       ) : (
-        <section className="tarjeta" aria-labelledby="rutina-hoy">
-          <p className="pequeno suave sin-margen">Rutina de hoy</p>
-          <h2 id="rutina-hoy" className="grande sin-margen">Hoy descansas</h2>
-          <p className="suave pequeno sin-margen">
+        <section className="tarjeta hoy-descanso" aria-labelledby="rutina-hoy">
+          <p className="hoy-rutina-ante">Rutina de hoy</p>
+          <h2 id="rutina-hoy" className="hoy-rutina-nombre">Hoy descansas</h2>
+          <p className="suave sin-margen">
             Descansar también es entrenar. Si te apetece moverte, empieza un entreno libre o elige una rutina.
           </p>
         </section>
       )}
 
-      <button type="button" className="boton secundario bloque boton-libre" onClick={() => empezar(null)}>
-        <Icono nombre="mas" tam={20} /> Entreno libre
-      </button>
-
-      <div className="rejilla-2">
-        <button type="button" className="tarjeta acceso" onClick={() => ir('progreso')}>
-          <Icono nombre="progreso" />
-          <b>Progreso</b>
-          <small className="suave">Récords y volumen</small>
+      <div className="accesos">
+        <button type="button" className="tarjeta acceso pulsable" onClick={() => empezar(null)}>
+          <span className="acceso-icono" aria-hidden="true"><Icono nombre="mas" /></span>
+          <b>Entreno libre</b>
+          <small>Elige los ejercicios sobre la marcha</small>
         </button>
-        <button type="button" className="tarjeta acceso" onClick={() => ir('rutinas')}>
-          <Icono nombre="editar" />
-          <b>Editar rutinas y semana</b>
+        <button type="button" className="tarjeta acceso pulsable" onClick={() => ir('progreso')}>
+          <span className="acceso-icono" aria-hidden="true"><Icono nombre="progreso" /></span>
+          <b>Progreso</b>
+          <small>Récords y volumen</small>
         </button>
       </div>
 
-      <h2 className="etiqueta">Rutinas</h2>
+      <div className="fila titulo-seccion">
+        <h2 className="etiqueta">Rutinas</h2>
+        <button type="button" className="enlace" onClick={() => ir('rutinas')}>
+          <Icono nombre="editar" tam={18} /> Editar rutinas y semana
+        </button>
+      </div>
       {estado.rutinas.length === 0 && (
-        <p className="vacio tarjeta">No tienes rutinas. Crea una en «Editar rutinas y semana».</p>
+        <p className="vacio-sesion tarjeta">No tienes rutinas. Crea una en «Editar rutinas y semana».</p>
       )}
       <ul className="lista-limpia rutinas-lista">
         {estado.rutinas.map((r) => {
           const dias = estado.semana.flatMap((id, i) => (id === r.id ? [DIAS[i]] : []));
           return (
             <li key={r.id} className="tarjeta rutina-tarjeta">
-              <div className="fila">
-                <div style={{ minWidth: 0 }}>
-                  <h3 className="h3">{r.nombre}</h3>
-                  <p className="pequeno suave sin-margen">{dias.length ? dias.join(', ') : 'Sin día asignado'}</p>
+              <div className="rutina-tarjeta-cabecera">
+                <div className="rutina-tarjeta-titulos">
+                  <h3 className="rutina-tarjeta-nombre">{r.nombre}</h3>
+                  <p className="rutina-tarjeta-dias">{dias.length ? dias.join(', ') : 'Sin día asignado'}</p>
                 </div>
-                <button type="button" className="boton pildora" aria-label={`Empezar ${r.nombre}`}
+                <button type="button" className="boton secundario pildora pulsable" aria-label={`Empezar ${r.nombre}`}
                   disabled={r.ejercicios.length === 0} onClick={() => empezar(r)}>
-                  Empezar
+                  <Icono nombre="play" tam={14} /> Empezar
                 </button>
               </div>
-              <p className="pequeno sin-margen lista-ejercicios">
-                {r.ejercicios.length ? listaEjercicios(r) : <span className="suave">Sin ejercicios</span>}
+              <p className="rutina-tarjeta-ejercicios">
+                {r.ejercicios.length ? r.ejercicios.map((x) => nombreEjercicio(x.id)).join(', ') : 'Sin ejercicios'}
               </p>
             </li>
           );
@@ -104,32 +112,40 @@ function Inicio({ estado, actualizar, ir }: PropsPantalla) {
 function Resumen({ sesion, onHecho }: { sesion: Sesion; onHecho: () => void }) {
   const st = estadisticas(sesion);
   const conRecord = sesion.ejercicios.filter((ej) => ej.series.some((x) => x.record));
+  const datos = [
+    { nombre: 'Duración', valor: duracionTexto((sesion.fin ?? Date.now()) - sesion.inicio) },
+    { nombre: 'Volumen', valor: `${entero(st.volumen)} kg` },
+    { nombre: 'Series', valor: String(st.hechas) },
+    { nombre: 'Récords', valor: String(st.records) },
+  ];
   return (
     <>
       <Cabecera ante="Entreno guardado" titulo="¡Buen trabajo!" />
-      <section className="tarjeta acento" aria-labelledby="resumen-nombre">
-        <h2 id="resumen-nombre" className="h2">{sesion.nombre}</h2>
-        <div className="rejilla-2 resumen-datos">
-          <div><small className="suave">Duración</small><b className="num">{duracionTexto((sesion.fin ?? Date.now()) - sesion.inicio)}</b></div>
-          <div><small className="suave">Volumen</small><b className="num">{entero(st.volumen)} kg</b></div>
-          <div><small className="suave">Series</small><b className="num">{st.hechas}</b></div>
-          <div><small className="suave">Récords</small><b className="num">{st.records}</b></div>
-        </div>
+      <section className="resumen-sesion aparecer-escalonado" aria-labelledby="resumen-nombre">
+        <h2 id="resumen-nombre" className="resumen-nombre" style={{ '--i': 0 } as CSSProperties}>{sesion.nombre}</h2>
+        <dl className="resumen-datos">
+          {datos.map((d, i) => (
+            <div key={d.nombre} style={{ '--i': i + 1 } as CSSProperties}>
+              <dt>{d.nombre}</dt>
+              <dd className="num">{d.valor}</dd>
+            </div>
+          ))}
+        </dl>
       </section>
       {conRecord.length > 0 && (
         <section className="tarjeta" aria-labelledby="resumen-records">
           <h2 id="resumen-records" className="h3">Nuevos récords</h2>
-          <ul className="lista lista-limpia">
-            {conRecord.map((ej) => {
+          <ul className="lista lista-limpia aparecer-escalonado">
+            {conRecord.map((ej, i) => {
               const mejor = ej.series
                 .filter((x) => x.record)
                 .reduce((a, x) => (unoRM(x.kg ?? 0, x.reps ?? 0) > unoRM(a.kg ?? 0, a.reps ?? 0) ? x : a));
               return (
-                <li key={ej.id} className="fila fila-record">
-                  <span>{EJERCICIOS_POR_ID[ej.id]?.nombre ?? ej.id}</span>
+                <li key={ej.id} className="fila fila-record" style={{ '--i': i + 3 } as CSSProperties}>
+                  <span>{nombreEjercicio(ej.id)}</span>
                   <span className="record-detalle num">
                     {escribirNumero(mejor.kg ?? 0)} kg × {mejor.reps ?? 0}
-                    <span className="record">PR</span>
+                    <span className="insignia-pr">PR</span>
                   </span>
                 </li>
               );
@@ -137,7 +153,7 @@ function Resumen({ sesion, onHecho }: { sesion: Sesion; onHecho: () => void }) {
           </ul>
         </section>
       )}
-      <button type="button" className="boton bloque" onClick={onHecho}>Hecho</button>
+      <button type="button" className="boton bloque pulsable" onClick={onHecho}>Hecho</button>
     </>
   );
 }

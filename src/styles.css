@@ -478,7 +478,7 @@ p { text-wrap: pretty; }
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
 ::view-transition-old(nav) { display: none; }
 ::view-transition-new(nav) { animation: none; }
-::view-transition-old(contenido) { animation: vista-sale var(--dur) var(--ease-out) both; }
+::view-transition-old(contenido) { animation: vista-sale var(--dur-rapida) var(--ease-out) both; }
 ::view-transition-new(contenido) { animation: vista-entra var(--dur-lenta) var(--ease-out) both; }
 @keyframes vista-sale { to { opacity: 0; transform: translateY(-4px); } }
 @keyframes vista-entra { from { opacity: 0; transform: translateY(10px); } }

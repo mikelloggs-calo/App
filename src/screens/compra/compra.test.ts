@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { claveEleccion, listaCompra, opcionPorDefecto, type OpcionProducto, type Precios } from '../../lib/compra.ts';
 import {
@@ -7,7 +8,10 @@ import {
   comparativa,
   detalleProducto,
   fechaPrecios,
+  hayComparativa,
   idExtra,
+  marcadosAlFinal,
+  progresoCarro,
   nuevaCompra,
   quitarExtrasMarcados,
   resumenSemana,
@@ -132,5 +136,72 @@ describe('extras y nueva compra', () => {
   it('ids de extras únicos y sin chocar con ingredientes', () => {
     expect(idExtra(1, 0.1)).toMatch(/^extra-/);
     expect(idExtra(1, 0.1)).not.toBe(idExtra(1, 0.2));
+  });
+});
+
+describe('lista al marcar', () => {
+  const l = (id: string) => ({ id });
+  it('pasa los marcados al final sin cambiar el orden de cada grupo', () => {
+    const lineas = [l('a'), l('b'), l('c'), l('d')];
+    expect(marcadosAlFinal(lineas, { b: true, a: true }).map((x) => x.id)).toEqual(['c', 'd', 'a', 'b']);
+  });
+  it('devuelve el mismo array si no hay nada que mover', () => {
+    const lineas = [l('a'), l('b')];
+    expect(marcadosAlFinal(lineas, {})).toBe(lineas);
+    expect(marcadosAlFinal(lineas, { a: true, b: true })).toBe(lineas);
+    expect(marcadosAlFinal(lineas, { b: true })).toBe(lineas);
+  });
+  it('progreso del carro entre 0 y 1', () => {
+    expect(progresoCarro({ comprados: 0, productos: 0 })).toBe(0);
+    expect(progresoCarro({ comprados: 3, productos: 4 })).toBe(0.75);
+    expect(progresoCarro({ comprados: 5, productos: 4 })).toBe(1);
+  });
+  it('cuenta lo marcado aunque no tenga precio', () => {
+    const r = resumenSemana(listaCompra(precios, 'a', necesidades), { leche: true });
+    expect(r.comprados).toBe(1);
+    expect(r.pendiente).toBeCloseTo(r.total);
+    expect(r.conPrecio).toBe(2);
+  });
+  it('sin precios: todo pendiente y sin importes', () => {
+    const r = resumenSemana(listaCompra(null, 'a', necesidades), {});
+    expect(r).toMatchObject({ total: 0, pendiente: 0, conPrecio: 0, productos: 3 });
+    expect(r.sinPrecio).toHaveLength(3);
+  });
+});
+
+describe('supermercados activos', () => {
+  it('solo hay comparativa con dos o más cadenas', () => {
+    expect(hayComparativa(null)).toBe(false);
+    expect(hayComparativa({ ...precios, cadenas: precios.cadenas.slice(0, 1) })).toBe(false);
+    expect(hayComparativa(precios)).toBe(true);
+  });
+  it('con una sola cadena, la lista y el resumen funcionan', () => {
+    const solo: Precios = { ...precios, cadenas: precios.cadenas.slice(0, 1) };
+    const lineas = listaCompra(solo, cadenaActiva(solo, 'b'), necesidades);
+    expect(lineas.find((x) => x.id === 'arroz')?.producto?.nombre).toBe('Arroz A');
+    const leche = lineas.find((x) => x.id === 'leche')!;
+    expect(alternativaFuera(solo, leche, 'a')).toBeNull();
+  });
+});
+
+describe('seguridad del marcado', () => {
+  const fuente = readFileSync(new URL('CompraPantalla.tsx', import.meta.url), 'utf8');
+  it('los enlaces externos no pasan referer ni acceso a la ventana', () => {
+    const blancos = fuente.match(/target="_blank"[^>]*>/g) ?? [];
+    expect(blancos.length).toBeGreaterThan(0);
+    for (const a of blancos) expect(a).toContain('rel="noopener noreferrer"');
+  });
+  it('las fotos externas son perezosas, asíncronas y sin referer', () => {
+    const imgs = fuente.match(/<img[\s\S]*?\/>/g) ?? [];
+    expect(imgs.length).toBeGreaterThan(0);
+    for (const i of imgs) {
+      expect(i).toContain('loading="lazy"');
+      expect(i).toContain('decoding="async"');
+      expect(i).toContain('referrerPolicy="no-referrer"');
+      expect(i).toContain('onError');
+    }
+  });
+  it('sin calorías ni lenguaje de dieta', () => {
+    expect(fuente).not.toMatch(/kcal|calor[ií]|prote[ií]n|macro|light|dieta|quemar|culpa/i);
   });
 });

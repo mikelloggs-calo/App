@@ -70,3 +70,8 @@ export function CabeceraPagina({ titulo, ante, onAtras, textoAtras = 'Menú' }: 
     </div>
   );
 }
+
+/** Desplazamiento suave salvo con movimiento reducido. */
+export function comportamientoScroll(): ScrollBehavior {
+  return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+}

@@ -24,13 +24,14 @@ export function Historial({ historial, actualizar }: { historial: Sesion[]; actu
   const [cuantas, setCuantas] = useState(POR_PAGINA);
   const [dialogo, preguntar] = useConfirmar();
   const diferido = useDeferredValue(historial, SIN_HISTORIAL);
-  const cargando = diferido !== historial;
+  // Solo la primera vez (después, mientras se recalcula, seguimos viendo la lista anterior).
+  const cargando = diferido === SIN_HISTORIAL && historial.length > 0;
   const recientes = useMemo(
     () => [...diferido].sort((a, b) => b.inicio - a.inicio).map((s) => ({ s, st: estadisticas(s) })),
     [diferido],
   );
 
-  if (cargando && historial.length > 0) return <EsqueletoHistorial filas={Math.min(3, historial.length)} />;
+  if (cargando) return <EsqueletoHistorial filas={Math.min(3, historial.length)} />;
 
   if (recientes.length === 0)
     return (

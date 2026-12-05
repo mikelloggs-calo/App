@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type Ref } from 'react';
 import { entero, estadoInicial, exportarCopia, importarCopia, type Estado } from '../../lib/estado.ts';
 import type { PropsPantalla } from '../tipos.ts';
-import { CabeceraPagina, IconoFila, IconoMenu } from './comun.tsx';
+import { CabeceraPagina, comportamientoScroll, IconoFila, IconoMenu } from './comun.tsx';
 import { CLAVE_BORRADOR } from './formulario.ts';
 import { describirCopia, mensajeErrorImportar, nombreArchivoCopia } from './copia.ts';
 
@@ -35,7 +35,7 @@ export default function CopiaPantalla({ estado, actualizar, volver }: PropsPanta
   }, [pendiente, borrado]);
 
   useEffect(() => {
-    if (mensaje) refMensaje.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    if (mensaje) refMensaje.current?.scrollIntoView({ block: 'nearest', behavior: comportamientoScroll() });
   }, [mensaje]);
 
   const resumen = describirCopia(estado);

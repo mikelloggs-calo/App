@@ -6,7 +6,8 @@ import BarraSesion from './screens/entreno/BarraSesion.tsx';
 import type { Destino, Pagina, Pestana, PropsPantalla } from './screens/tipos.ts';
 
 // Pantallas con carga perezosa: el JS inicial solo lleva la estructura y la barra de sesión.
-const cargas = {
+type Modulo = { default: ComponentType<PropsPantalla> };
+const IMPORTS: Record<Destino, () => Promise<Modulo>> = {
   hoy: () => import('./screens/hoy/HoyPantalla.tsx'),
   entreno: () => import('./screens/entreno/EntrenoPantalla.tsx'),
   comidas: () => import('./screens/comidas/ComidasPantalla.tsx'),
@@ -17,10 +18,39 @@ const cargas = {
   progreso: () => import('./screens/progreso/ProgresoPantalla.tsx'),
   copia: () => import('./screens/menu/CopiaPantalla.tsx'),
   ajustes: () => import('./screens/ajustes/AjustesPantalla.tsx'),
-} satisfies Record<Destino, () => Promise<{ default: ComponentType<PropsPantalla> }>>;
+};
+
+/**
+ * Cargador con memoria. Una vez descargado el módulo devuelve un thenable síncrono:
+ * así React.lazy lo resuelve sin suspender y la pantalla se pinta sin pasar por el esqueleto.
+ */
+function cargador(importar: () => Promise<Modulo>) {
+  let modulo: Modulo | undefined;
+  let promesa: Promise<Modulo> | undefined;
+  const cargar = (): PromiseLike<Modulo> => {
+    if (modulo) {
+      const listo = modulo;
+      // React solo llama a then(resolver, rechazar) e ignora lo que devuelve.
+      return { then: (ok: (m: Modulo) => unknown) => void ok(listo) } as unknown as PromiseLike<Modulo>;
+    }
+    promesa ??= importar().then(
+      (m) => (modulo = m),
+      (e: unknown) => {
+        promesa = undefined; // permite reintentar (p. ej. sin conexión)
+        throw e;
+      },
+    );
+    return promesa;
+  };
+  return { cargar, listo: () => modulo != null };
+}
+
+const CARGAS = Object.fromEntries(
+  Object.entries(IMPORTS).map(([id, importar]) => [id, cargador(importar)]),
+) as Record<Destino, ReturnType<typeof cargador>>;
 
 const PANTALLAS = Object.fromEntries(
-  Object.entries(cargas).map(([id, cargar]) => [id, lazy(cargar)]),
+  Object.entries(CARGAS).map(([id, c]) => [id, lazy(c.cargar as () => Promise<Modulo>)]),
 ) as Record<Destino, LazyExoticComponent<ComponentType<PropsPantalla>>>;
 
 const PESTANAS: { id: Pestana; nombre: string; icono: string }[] = [
@@ -90,20 +120,32 @@ export default function App() {
   }, []);
 
   const ir = useCallback((d: Destino) => {
-    cambiar(() => {
-      if ((PAGINAS as string[]).includes(d)) setPagina(d as Pagina);
-      else {
-        setPagina(null);
-        setPestana(d as Pestana);
-      }
-    });
-    document.querySelector('.contenido')?.scrollTo(0, 0);
+    const hacer = () => {
+      cambiar(() => {
+        if ((PAGINAS as string[]).includes(d)) setPagina(d as Pagina);
+        else {
+          setPagina(null);
+          setPestana(d as Pestana);
+        }
+      });
+      document.querySelector('.contenido')?.scrollTo(0, 0);
+    };
+    if (CARGAS[d].listo()) return hacer();
+    // Espera un instante a que llegue la pantalla para animar hacia ella y no hacia el esqueleto.
+    let hecho = false;
+    const una = () => {
+      if (hecho) return;
+      hecho = true;
+      hacer();
+    };
+    CARGAS[d].cargar().then(una, una);
+    setTimeout(una, 250);
   }, [cambiar]);
   const volver = useCallback(() => cambiar(() => setPagina(null)), [cambiar]);
 
   // Precarga del resto de pantallas en un momento libre, para que cambiar de pestaña sea inmediato.
   useEffect(() => {
-    const precargar = () => Object.values(cargas).forEach((c) => void c().catch(() => {}));
+    const precargar = () => Object.values(CARGAS).forEach((c) => void Promise.resolve(c.cargar()).catch(() => {}));
     if ('requestIdleCallback' in window) {
       const id = requestIdleCallback(precargar, { timeout: 3000 });
       return () => cancelIdleCallback(id);

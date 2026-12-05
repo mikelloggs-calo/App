@@ -1,48 +1,51 @@
 // Service worker de "Entreno y compra".
 //
-// - Al instalar: precachea la página principal, el manifest, los iconos, los recursos
-//   (/assets/ con hash) que enlaza index.html y, si se puede, los precios del día.
-// - Navegación y data/precios.json: primero la red (con copia en caché para usarla sin
-//   conexión); si no hay red o tarda demasiado, la copia guardada.
-// - /assets/ (con hash) e iconos: primero la caché.
-// - Fuentes de Google: primero la caché.
-// - Al activar: borra las cachés de versiones anteriores.
+// - Al instalar: precachea la página principal, el manifest, los iconos y TODOS los archivos
+//   del build (/assets/, con hash), para abrir cualquier pantalla sin conexión. Los archivos
+//   con hash que ya estaban en una caché anterior se copian de ella en vez de descargarse.
+// - Navegación: primero la red (con navigation preload), con copia de la página principal
+//   para usarla sin conexión.
+// - data/ (precios: data/precios/index.json y data/precios/<cadena>.json): primero la red,
+//   con copia en caché (acotada a MAX_DATOS archivos); sin red o si tarda, la copia.
+// - /assets/, iconos y manifest: primero la caché.
+// - Nunca intercepta ni guarda peticiones a otros orígenes (fotos de las tiendas) ni
+//   respuestas opacas, parciales o con error.
+// - Al activar: borra las cachés de builds y versiones anteriores.
 //
-// Para forzar que todos los iPhone descarguen todo de nuevo, sube VERSION.
-const VERSION = 'v1';
+// Actualizaciones: el SW nuevo espera a que la app le pida activarse (src/pwa.ts) para no
+// cambiar los archivos bajo una página abierta. Para forzar que todos los dispositivos
+// descarguen todo de nuevo (también los precios guardados), sube VERSION.
+const VERSION = 'v2';
+// vite.config.ts rellena estas dos constantes al construir (lista de /assets/ y huella).
+const ARCHIVOS = [];
+const BUILD = 'dev';
+
 const PREFIJO = 'entreno-';
-const CACHE_APP = `${PREFIJO}app-${VERSION}`;
+const CACHE_APP = `${PREFIJO}app-${VERSION}-${BUILD}`;
 const CACHE_DATOS = `${PREFIJO}datos-${VERSION}`;
-const CACHE_FUENTES = `${PREFIJO}fuentes-${VERSION}`;
-const CACHES_ACTUALES = [CACHE_APP, CACHE_DATOS, CACHE_FUENTES];
+const CACHES_ACTUALES = [CACHE_APP, CACHE_DATOS];
+/** Archivos de datos guardados como máximo (índice + una por cadena, con margen). */
+const MAX_DATOS = 16;
+/** No se guarda en caché una respuesta de datos mayor que esto. */
+const MAX_BYTES_DATO = 20 * 1024 * 1024;
+const ESPERA_RED_MS = 4000;
 
 // Todo relativo al ámbito del SW: funciona igual en / que en /App/ (GitHub Pages).
 const BASE = self.registration.scope;
 const url = (ruta) => new URL(ruta, BASE).href;
 const INICIO = url('./');
-const PRECIOS = url('data/precios.json');
-const ESPERA_RED_MS = 4000;
-
-const PRECACHE = ['./', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'].map(url);
+const DATOS = url('data/');
+const ASSETS = url('assets/');
+const FIJOS = ['manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'].map(url);
 
 self.addEventListener('install', (evento) => {
   evento.waitUntil(
     (async () => {
-      const cache = await caches.open(CACHE_APP);
-      const respuesta = await fetch(INICIO, { cache: 'reload' });
-      if (!respuesta.ok) throw new Error(`No se pudo precachear la página principal (HTTP ${respuesta.status})`);
-      const html = await respuesta.clone().text();
-      await cache.put(INICIO, respuesta);
-      await cache.addAll(PRECACHE.filter((u) => u !== INICIO));
-      await cache.addAll(recursosDe(html));
-      // Precios: no es grave si fallan aquí; se guardarán en la primera carga.
-      try {
-        const precios = await fetch(PRECIOS, { cache: 'no-cache' });
-        if (precios.ok) await (await caches.open(CACHE_DATOS)).put(PRECIOS, precios);
-      } catch {
-        /* sin precios en caché todavía */
-      }
-      await self.skipWaiting();
+      // Quien venga de la v1 (un solo archivo JS, sin pantallas por separado) puede
+      // activarse ya: la página abierta no necesita nada más de la caché antigua.
+      const migracion = (await caches.keys()).includes(`${PREFIJO}app-v1`);
+      await precachear();
+      if (migracion) await self.skipWaiting();
     })(),
   );
 });
@@ -51,118 +54,125 @@ self.addEventListener('activate', (evento) => {
   evento.waitUntil(
     (async () => {
       const nombres = await caches.keys();
-      await Promise.all(
-        nombres.filter((n) => n.startsWith(PREFIJO) && !CACHES_ACTUALES.includes(n)).map((n) => caches.delete(n)),
-      );
+      await Promise.all(nombres.filter((n) => n.startsWith(PREFIJO) && !CACHES_ACTUALES.includes(n)).map((n) => caches.delete(n)));
+      if (self.registration.navigationPreload) await self.registration.navigationPreload.enable().catch(() => {});
       await self.clients.claim();
     })(),
   );
 });
 
-// La app avisa de los recursos que ya cargó antes de que el SW tomara el control.
+// La app (src/pwa.ts) pide activar la versión nueva cuando es seguro recargar.
 self.addEventListener('message', (evento) => {
-  const datos = evento.data;
-  if (!datos || datos.tipo !== 'cachear' || !Array.isArray(datos.urls)) return;
-  evento.waitUntil(
-    (async () => {
-      for (const u of datos.urls) {
-        if (typeof u !== 'string' || !URL.canParse(u)) continue;
-        const dir = new URL(u);
-        const nombre = esFuente(dir) ? CACHE_FUENTES : esRecursoEstatico(dir) ? CACHE_APP : null;
-        if (!nombre) continue;
-        const cache = await caches.open(nombre);
-        if (await cache.match(u, { ignoreVary: true })) continue;
-        try {
-          const r = await fetch(u);
-          if (r.ok) await cache.put(u, r);
-        } catch {
-          /* se intentará en la próxima carga */
-        }
-      }
-    })(),
-  );
+  if (evento.data && evento.data.tipo === 'activar') self.skipWaiting();
 });
 
 self.addEventListener('fetch', (evento) => {
   const peticion = evento.request;
   if (peticion.method !== 'GET') return;
-  const dir = new URL(peticion.url);
-
-  if (esFuente(dir)) {
-    evento.respondWith(primeroCache(peticion, CACHE_FUENTES));
-    return;
-  }
+  // Otros orígenes (fotos de las tiendas…): los gestiona el navegador; no se guardan.
   if (!peticion.url.startsWith(BASE)) return;
+  const ruta = sinQuery(peticion.url);
 
   if (peticion.mode === 'navigate') {
-    evento.respondWith(primeroRed(peticion, CACHE_APP, INICIO, true));
-  } else if (dir.href.split('?')[0] === PRECIOS) {
-    evento.respondWith(primeroRed(peticion, CACHE_DATOS, PRECIOS, false));
-  } else if (esRecursoEstatico(dir)) {
-    evento.respondWith(primeroCache(peticion, CACHE_APP));
+    evento.respondWith(navegacion(evento));
+  } else if (ruta.startsWith(DATOS)) {
+    evento.respondWith(datos(peticion, ruta));
+  } else if (ruta.startsWith(ASSETS) || FIJOS.includes(ruta)) {
+    evento.respondWith(primeroCache(peticion));
   }
 });
 
-function esFuente(dir) {
-  return dir.origin === 'https://fonts.googleapis.com' || dir.origin === 'https://fonts.gstatic.com';
+const sinQuery = (u) => u.split(/[?#]/)[0];
+
+/** Solo se guardan respuestas completas, correctas y del propio origen. */
+const guardable = (r) => r && r.status === 200 && r.type === 'basic';
+
+async function precachear() {
+  const cache = await caches.open(CACHE_APP);
+  const urls = [INICIO, ...FIJOS, ...ARCHIVOS.map(url)];
+  await Promise.all(
+    urls.map(async (u) => {
+      // Los archivos con hash no cambian nunca: si ya están en otra caché, se reutilizan.
+      if (u.startsWith(ASSETS)) {
+        const previa = await caches.match(u, { ignoreVary: true });
+        if (previa) return cache.put(u, previa);
+      }
+      // cache: 'reload' evita copias viejas de la caché HTTP (GitHub Pages guarda 10 min).
+      const r = await fetch(new Request(u, { cache: 'reload' }));
+      if (!guardable(r)) throw new Error(`No se pudo precachear ${u} (HTTP ${r.status})`);
+      await cache.put(u, r);
+    }),
+  );
 }
 
-function esRecursoEstatico(dir) {
-  return dir.href.startsWith(url('assets/')) || dir.href.startsWith(url('icons/')) || dir.href === url('manifest.webmanifest');
+/** Espera a la red como mucho `ms`; después responde null (la red sigue en segundo plano). */
+function conLimite(promesa, ms) {
+  return Promise.race([promesa, new Promise((ok) => setTimeout(() => ok(null), ms))]);
 }
 
-/** Rutas de /assets/ que enlaza index.html (scripts, CSS, modulepreload). */
-function recursosDe(html) {
-  const encontrados = new Set();
-  for (const m of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
-    const u = new URL(m[1], BASE);
-    if (u.href.startsWith(url('assets/'))) encontrados.add(u.href);
+async function navegacion(evento) {
+  const peticion = evento.request;
+  const cache = await caches.open(CACHE_APP);
+  const ruta = sinQuery(peticion.url);
+  const esInicio = ruta === INICIO || ruta === url('index.html');
+  const red = (async () => {
+    const r = (await evento.preloadResponse) || (await fetch(peticion));
+    if (esInicio && guardable(r)) await cache.put(INICIO, r.clone());
+    return r;
+  })();
+  evento.waitUntil(red.catch(() => {}));
+  const copia = await cache.match(INICIO, { ignoreVary: true });
+  try {
+    const r = copia ? await conLimite(red, ESPERA_RED_MS) : await red;
+    // Si la red tarda o responde con error (404, 500…) y hay copia, mejor la copia.
+    if (r && (r.ok || !copia)) return r;
+    return copia;
+  } catch {
+    if (copia) return copia;
+    return new Response(
+      '<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Sin conexión</title>' +
+        '<p>Sin conexión. Abre la app con internet una vez para poder usarla sin red.</p></html>',
+      { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } },
+    );
   }
-  return [...encontrados];
 }
 
-/**
- * Primero la red; guarda la respuesta en caché. Si la red falla (o tarda más de
- * ESPERA_RED_MS y hay copia), responde con la copia guardada.
- */
-async function primeroRed(peticion, nombreCache, clave, esNavegacion) {
-  const cache = await caches.open(nombreCache);
-  // En la navegación solo se guarda la página principal (no otras rutas del ámbito).
-  const sinQuery = peticion.url.split('?')[0];
-  const guardar = !esNavegacion || sinQuery === INICIO || sinQuery === url('index.html');
+/** Datos (precios): primero la red; la copia guardada si no hay red, tarda o falla. */
+async function datos(peticion, clave) {
+  const cache = await caches.open(CACHE_DATOS);
   const red = fetch(peticion).then(async (r) => {
-    if (r.ok && guardar) await cache.put(clave, r.clone());
+    const tamano = Number(r.headers.get('Content-Length') || 0);
+    if (guardable(r) && tamano <= MAX_BYTES_DATO) await guardarAcotado(cache, clave, r.clone());
     return r;
   });
+  red.catch(() => {}); // si al final se usa la copia, que un fallo de red no quede sin atender
   const copia = await cache.match(clave, { ignoreVary: true });
   try {
-    if (!copia) return await red;
-    const tiempo = new Promise((ok) => setTimeout(() => ok(null), ESPERA_RED_MS));
-    const r = await Promise.race([red, tiempo]);
-    // Si la red tarda o responde con error (404, 500…) y hay copia, mejor la copia.
-    if (r && r.ok) return r;
-    red.catch(() => {});
+    const r = copia ? await conLimite(red, ESPERA_RED_MS) : await red;
+    if (r && (r.ok || !copia)) return r;
     return copia;
   } catch (e) {
     if (copia) return copia;
-    if (esNavegacion) {
-      return new Response('<!doctype html><meta charset="utf-8"><title>Sin conexión</title><p style="font-family:system-ui;padding:2em">Sin conexión. Abre la app con internet una vez para poder usarla sin red.</p>', {
-        status: 503,
-        headers: { 'Content-Type': 'text/html; charset=utf-8' },
-      });
-    }
     throw e;
   }
 }
 
+/** Guarda y deja como mucho MAX_DATOS entradas (se borran las escritas hace más tiempo). */
+async function guardarAcotado(cache, clave, respuesta) {
+  await cache.delete(clave);
+  await cache.put(clave, respuesta);
+  const claves = await cache.keys();
+  await Promise.all(claves.slice(0, Math.max(0, claves.length - MAX_DATOS)).map((k) => cache.delete(k)));
+}
+
 /** Primero la caché; si no está, la red (y se guarda). */
-async function primeroCache(peticion, nombreCache) {
-  const cache = await caches.open(nombreCache);
+async function primeroCache(peticion) {
+  const cache = await caches.open(CACHE_APP);
   // ignoreVary: algunos servidores mandan «Vary: Origin» y los <script crossorigin>
   // llevan cabecera Origin; sin esto la copia guardada no se encontraría.
-  const guardada = await cache.match(peticion, { ignoreVary: true });
+  const guardada = await cache.match(peticion, { ignoreVary: true, ignoreSearch: true });
   if (guardada) return guardada;
   const r = await fetch(peticion);
-  if (r.ok || r.type === 'opaque') await cache.put(peticion, r.clone());
+  if (guardable(r)) await cache.put(sinQuery(peticion.url), r.clone());
   return r;
 }

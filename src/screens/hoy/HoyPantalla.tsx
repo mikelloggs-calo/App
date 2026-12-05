@@ -233,7 +233,9 @@ function TuSemana({ estado, ir, estilo }: { estado: Estado; ir: Ir; estilo: CSSP
       accion={<Ver texto="Panel" etiqueta="Abrir el panel de progreso" icono="grafica" onClick={() => ir('progreso')} />}>
       <p className="hoy-texto suave num hoy-sub">
         {planificados > 0
-          ? `${hechos} de ${planificados} entrenos planificados`
+          ? hechos > 0
+            ? `${hechos} de ${planificados} entrenos planificados`
+            : `${planificados} ${plural(planificados, 'entreno planificado', 'entrenos planificados')}`
           : `${hechos} ${plural(hechos, 'entreno', 'entrenos')} esta semana`}
       </p>
       <ol className="hoy-semana">

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { INGREDIENTES_POR_ID } from '../../data/ingredientes.ts';
 import { RECETAS, RECETAS_POR_ID } from '../../data/recetas.ts';
@@ -9,7 +10,8 @@ import {
   momentosDelDia,
   recetasPermitidas,
 } from '../../lib/plan.ts';
-import { costeDia, costeIngrediente } from './costes.ts';
+import { costeDia, costeIngrediente, costesDelDia, nombreCadena } from './costes.ts';
+import { conArticulo, direccionDia, enumerar, ICONO_MOMENTO, lunesDe, personas, resumenPreferencias } from './textos.ts';
 
 const op = (eurKg: number): OpcionProducto => ({ nombre: 'x', marca: null, precio: eurKg, eurKg, g: 1000, url: null, foto: null });
 const precios: Precios = {
@@ -113,5 +115,57 @@ describe('costes del día', () => {
     const [, gPollo] = dia.comidas[0].gramos.find(([id]) => id === 'pollo')!;
     const [, gArroz] = dia.comidas[0].gramos.find(([id]) => id === 'arroz')!;
     expect(c.total).toBeCloseTo((gPollo * 5) / 1000 + (gArroz * 1) / 1000);
+  });
+});
+
+describe('costes por comida', () => {
+  it('el total del día es la suma de las comidas', () => {
+    const dia = calcularDia({ desayuno: 'd-tostada-tomate', comida: 'c-pollo-arroz' }, ['desayuno', 'comida'], 2);
+    const c = costesDelDia(precios, 'a', dia);
+    const suma = Object.values(c.comidas).reduce((a, x) => a + (x?.total ?? 0), 0);
+    expect(c.dia.total).toBeCloseTo(suma);
+    expect(Object.keys(c.comidas)).toEqual(dia.comidas.map((x) => x.momento));
+  });
+  it('nombre de la cadena o el id si no hay precios', () => {
+    expect(nombreCadena(precios, 'b')).toBe('B');
+    expect(nombreCadena(null, 'mercadona')).toBe('mercadona');
+  });
+});
+
+describe('textos de la pantalla', () => {
+  it('personas y artículos', () => {
+    expect(personas(1)).toBe('1 persona');
+    expect(personas(3)).toBe('3 personas');
+    expect(conArticulo('desayuno')).toBe('el desayuno');
+    expect(conArticulo('cena')).toBe('la cena');
+    expect(enumerar(['a', 'b', 'c'])).toBe('a, b y c');
+    expect(enumerar(['a'])).toBe('a');
+    expect(enumerar([])).toBe('');
+  });
+  it('resumen de preferencias sin datos nutricionales', () => {
+    const t = resumenPreferencias({ estilo: 'mediterranea', comidasDia: 4, raciones: 2, evitar: ['atun', 'huevos'] });
+    expect(t).toBe('Cocina mediterránea · 4 comidas al día · para 2 personas · sin atún y huevos');
+  });
+  it('cada momento tiene icono', () => {
+    for (const m of momentosDelDia(4)) expect(ICONO_MOMENTO[m]).toBeTruthy();
+  });
+  it('dirección del deslizamiento al cambiar de día', () => {
+    expect(direccionDia(1, 3)).toBe(1);
+    expect(direccionDia(3, 1)).toBe(-1);
+    expect(direccionDia(2, 2)).toBe(0);
+  });
+  it('lunes de la semana (también en domingo)', () => {
+    expect(lunesDe(new Date(2026, 11, 5, 18)).getDate()).toBe(30); // sábado 5 → lunes 30 nov
+    expect(lunesDe(new Date(2026, 11, 6)).getDate()).toBe(30); // domingo
+    expect(lunesDe(new Date(2026, 11, 7, 9)).getDate()).toBe(7); // lunes
+    expect(lunesDe(new Date(2026, 11, 7, 9)).getHours()).toBe(0);
+  });
+});
+
+describe('sin conteo de calorías ni lenguaje de dieta', () => {
+  const fuentes = ['ComidasPantalla.tsx', 'textos.ts', 'costes.ts'].map((f) => readFileSync(new URL(f, import.meta.url), 'utf8'));
+  it('la pantalla no habla de calorías, nutrientes, peso ni dieta', () => {
+    const prohibido = /kcal|calor[ií]|prote[ií]n|macro|carbohidrat|grasas?\b|az[uú]car|light|\b0 %|dieta|quemar|culpa|compensar|permitid|prohibid|peso corporal/i;
+    for (const f of fuentes) expect(f).not.toMatch(prohibido);
   });
 });
