@@ -10,7 +10,7 @@ export type Destino = Pestana | Pagina;
 export interface PropsPantalla {
   estado: Estado;
   actualizar: Actualizar;
-  /** Precios del día (public/data/precios.json); puede estar cargando o fallar. */
+  /** Precios del día (public/data/precios/: index.json y un archivo por supermercado activo); puede estar cargando o fallar. */
   precios: EstadoPrecios;
   /** Navega a una pestaña o abre una página. */
   ir: (destino: Destino) => void;
