@@ -114,7 +114,7 @@ function EntrenoHoy({ estado, hoy, actualizar, ir, estilo }: {
   const hecho = entrenadoHoy(estado.historial);
   if (rutina && !hecho)
     return (
-      <section className="tarjeta hoy-hero" style={estilo} aria-labelledby="hoy-entreno">
+      <section className="tarjeta hoy-hero superficie-acento" style={estilo} aria-labelledby="hoy-entreno">
         <p className="hoy-ante">Entreno de hoy</p>
         <h2 className="hoy-rutina" id="hoy-entreno">{rutina.nombre}</h2>
         <p className="hoy-meta">{resumenRutina(rutina)}</p>
@@ -170,7 +170,7 @@ function SesionEnCurso({ sesion, ir, estilo }: { sesion: Sesion; ir: Ir; estilo:
   const st = estadisticas(sesion);
   const siguiente = siguienteEjercicio(sesion);
   return (
-    <section className="tarjeta hoy-hero" style={estilo} aria-labelledby="hoy-entreno">
+    <section className="tarjeta hoy-hero superficie-acento" style={estilo} aria-labelledby="hoy-entreno">
       <div className="hoy-hero-fila">
         <p className="hoy-ante fila-inicio"><span className="hoy-vivo" aria-hidden="true" /> Entreno en curso</p>
         <Cronometro inicio={sesion.inicio} />

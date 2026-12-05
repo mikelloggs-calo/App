@@ -1,7 +1,7 @@
 // Cálculos puros del Panel (página Progreso), sin React: periodos, cifras, series de las gráficas,
 // comparativas, escalas, etiquetas y fechas. Todo recibe `hoy` para poder probarlo.
 import { EJERCICIOS_POR_ID } from '../../data/ejercicios.ts';
-import type { ResumenCadena } from '../../lib/compra.ts';
+import { resumenPorCadena, type Precios } from '../../lib/compra.ts';
 import {
   estadisticas, inicioSemana, progresoEjercicio, records, seriesPorMusculo, unoRM, volumenSemanal, type Sesion,
 } from '../../lib/entreno.ts';
@@ -457,49 +457,81 @@ export function musculosEnRango(historial: Sesion[], rango: Rango) {
 const nombreMes = (d: Date) => d.toLocaleDateString('es-ES', { month: 'long' });
 const mayuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
-/** Este mes (hasta hoy) frente al mes anterior completo. */
+/**
+ * Este mes (hasta hoy) frente a los mismos días del mes anterior, para comparar lo mismo con lo mismo.
+ * También devuelve el mes anterior completo (para la tabla).
+ */
 export function comparativaMeses(historial: Sesion[], hoy = new Date()) {
   const este = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
   const pasado = new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1);
+  const finPasado = new Date(Math.min(new Date(pasado.getFullYear(), pasado.getMonth(), hoy.getDate() + 1).getTime(), este.getTime()));
   const recs = clavesRecord(historial);
   const actual = cifras(enRango(historial, { desde: este.getTime(), hasta: medianoche(hoy, 1).getTime() }), recs);
-  const anterior = cifras(enRango(historial, { desde: pasado.getTime(), hasta: este.getTime() }), recs);
+  const anterior = cifras(enRango(historial, { desde: pasado.getTime(), hasta: finPasado.getTime() }), recs);
+  const completo = cifras(enRango(historial, { desde: pasado.getTime(), hasta: este.getTime() }), recs);
   return {
     nombreActual: mayuscula(nombreMes(este)),
     nombreAnterior: mayuscula(nombreMes(pasado)),
-    metricas: [
-      { id: 'entrenos', nombre: 'Entrenos', actual: actual.entrenos, anterior: anterior.entrenos },
-      { id: 'volumen', nombre: 'Volumen', actual: actual.volumen, anterior: anterior.volumen },
-      { id: 'series', nombre: 'Series', actual: actual.series, anterior: anterior.series },
-    ] as const,
+    /** Último día del mes anterior que entra en la comparación. */
+    diaHasta: medianoche(finPasado, -1).getDate(),
+    metricas: (['entrenos', 'volumen', 'series'] as const).map((id) => ({
+      id, nombre: { entrenos: 'Entrenos', volumen: 'Volumen', series: 'Series' }[id],
+      actual: actual[id], anterior: anterior[id], completo: completo[id],
+    })),
   };
 }
 
-export interface FilaCompra extends ResumenCadena {
-  /** Productos de la lista (con y sin precio en esa cadena). */
+export interface FilaCompra {
+  id: string;
+  nombre: string;
+  /** Coste de la cesta comparada (la común a todos, o la lista entera si no hay común). */
+  total: number;
+  /** Coste de todo lo que tiene de la lista. */
+  totalLista: number;
+  /** Productos de la lista que tiene / productos de la lista. */
+  encontrados: number;
   productos: number;
-  /** Tiene todos los productos que tiene la cadena más completa. */
-  completa: boolean;
   masBarata: boolean;
+}
+
+export interface ComparativaCompra {
+  filas: FilaCompra[];
+  /** Productos de la cesta comparada: los que tienen todos los supermercados activos. */
+  comun: number;
+  productos: number;
+  /** 'comun': se compara la misma cesta en todos; 'lista': no hay productos en común y se compara lo que tiene cada uno. */
+  modo: 'comun' | 'lista';
 }
 
 /**
  * Coste de la lista de la semana en cada supermercado activo, del más barato al más caro.
- * Para no comparar cestas distintas, "el más barato" se elige entre los que tienen más productos.
+ * Para no comparar cestas distintas, se compara la cesta de productos que tienen todos
+ * (si no hay ninguno en común, la lista entera y el más barato entre los más completos).
  */
-export function comparativaCompra(resumenes: ResumenCadena[], activas?: string[]): FilaCompra[] {
-  const filas = resumenes.filter((r) => !activas || activas.includes(r.id));
-  const maxEncontrados = Math.max(0, ...filas.map((r) => r.encontrados));
-  const completas = filas.filter((r) => r.encontrados === maxEncontrados && maxEncontrados > 0);
-  const barata = completas.length ? completas.reduce((a, b) => (b.total < a.total ? b : a)) : null;
-  return filas
-    .map((r) => ({
-      ...r,
-      productos: r.encontrados + r.faltan.length,
-      completa: r.encontrados === maxEncontrados && maxEncontrados > 0,
-      masBarata: r.id === barata?.id,
-    }))
-    .sort((a, b) => Number(b.completa) - Number(a.completa) || a.total - b.total || a.nombre.localeCompare(b.nombre, 'es'));
+export function comparativaCompra(precios: Precios, necesidades: Record<string, number>, activas?: string[]): ComparativaCompra {
+  const cadenas = precios.cadenas.filter((c) => !activas || activas.includes(c.id));
+  const p: Precios = { ...precios, cadenas };
+  const ids = Object.keys(necesidades).filter((id) => necesidades[id] > 0);
+  const comunes = ids.filter((id) => cadenas.length > 0 && cadenas.every((c) => precios.ingredientes[id]?.[c.id]?.length));
+  const lista = resumenPorCadena(p, necesidades);
+  const modo = comunes.length ? 'comun' : 'lista';
+  const comparada = modo === 'comun'
+    ? resumenPorCadena(p, Object.fromEntries(comunes.map((id) => [id, necesidades[id]])))
+    : lista;
+  const maxEncontrados = Math.max(0, ...lista.map((r) => r.encontrados));
+  const candidatas = comparada.filter((r, i) => (modo === 'comun' ? true : lista[i].encontrados === maxEncontrados && maxEncontrados > 0));
+  const barata = candidatas.length ? candidatas.reduce((a, b) => (b.total < a.total ? b : a)) : null;
+  const filas = comparada.map((r, i) => ({
+    id: r.id,
+    nombre: r.nombre,
+    total: r.total,
+    totalLista: lista[i].total,
+    encontrados: lista[i].encontrados,
+    productos: ids.length,
+    masBarata: r.id === barata?.id,
+  }));
+  filas.sort((a, b) => Number(b.masBarata) - Number(a.masBarata) || a.total - b.total || a.nombre.localeCompare(b.nombre, 'es'));
+  return { filas, comun: comunes.length, productos: ids.length, modo };
 }
 
 // ---------------------------------------------------------------------------

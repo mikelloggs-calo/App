@@ -226,7 +226,8 @@ const TarjetaComida = memo(function TarjetaComida({ comida, raciones, precios, c
         {receta.pasos && (
           <button type="button" className="boton secundario" aria-expanded={verPasos} aria-controls={idPasos}
             onClick={() => setVerPasos((v) => !v)}>
-            {verPasos ? 'Ocultar preparación' : 'Ver preparación'}
+            Preparación
+            <span className="cm-chevron" aria-hidden="true"><Icono nombre="abajo" tam={18} /></span>
           </button>
         )}
         <button type="button" className="boton secundario" onClick={() => onCambiar(momento)}

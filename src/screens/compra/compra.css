@@ -177,6 +177,8 @@
 .cp-panel { display: flex; flex-direction: column; gap: 8px; padding: 2px 0 2px; }
 .cp-opciones { display: flex; flex-direction: column; gap: 6px; }
 .cp-opcion { min-height: 44px; }
+.cp-opcion .cp-texto { color: var(--tinta); }
+.cp-opcion .cp-texto > span { color: var(--suave); }
 .cp-panel .enlace { align-self: flex-start; padding: 0; }
 
 .cp-falta {

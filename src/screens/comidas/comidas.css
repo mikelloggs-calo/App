@@ -63,6 +63,8 @@
 
 .cm-acciones { display: flex; gap: 8px; flex-wrap: wrap; }
 .cm-acciones .boton { flex: 1 1 0; min-width: 0; padding: 0 12px; }
+.cm-chevron { display: inline-flex; transition: transform var(--dur) var(--ease-out); }
+.boton[aria-expanded='true'] .cm-chevron { transform: rotate(180deg); }
 
 /* Preparación con altura real: grid-template-rows 0fr → 1fr */
 .cm-desplegable {
@@ -109,5 +111,5 @@
 
 @media (prefers-reduced-motion: reduce) {
   .cm-dia[data-direccion], .cm-receta-nueva, .cm-confirmar, .cm-hecho { animation: none; }
-  .cm-desplegable, .cm-desplegable-dentro, .cm-cadenas button { transition: none; }
+  .cm-desplegable, .cm-desplegable-dentro, .cm-cadenas button, .cm-chevron { transition: none; }
 }

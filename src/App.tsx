@@ -101,7 +101,7 @@ function useTema(tema: Tema) {
 
 export default function App() {
   const [estado, actualizar] = useEstado();
-  const precios = usePrecios();
+  const precios = usePrecios(estado.cadenasActivas);
   useTema(estado.tema);
   // Se puede abrir directamente una sección con #nombre (útil para pruebas): #perfil, #compra…
   const [inicial] = useState(() => location.hash.slice(1));
