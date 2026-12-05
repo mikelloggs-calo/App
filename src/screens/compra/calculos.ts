@@ -55,21 +55,19 @@ export interface ResumenSemana {
 
 /** Total de la semana en la cadena elegida y lo que falta por comprar (sin lo ya marcado). */
 export function resumenSemana(lineas: LineaCompra[], marcados: Record<string, boolean>): ResumenSemana {
-  let total = 0;
-  let pendiente = 0;
+  const r: ResumenSemana = { total: 0, pendiente: 0, conPrecio: 0, sinPrecio: [], comprados: 0, productos: lineas.length };
   for (const l of lineas) {
-    if (l.coste == null) continue;
-    total += l.coste;
-    if (!marcados[l.id]) pendiente += l.coste;
+    const marcado = !!marcados[l.id];
+    if (marcado) r.comprados++;
+    if (l.coste == null) {
+      r.sinPrecio.push(l.nombre);
+      continue;
+    }
+    r.conPrecio++;
+    r.total += l.coste;
+    if (!marcado) r.pendiente += l.coste;
   }
-  return {
-    total,
-    pendiente,
-    conPrecio: lineas.filter((l) => l.coste != null).length,
-    sinPrecio: lineas.filter((l) => l.coste == null).map((l) => l.nombre),
-    comprados: lineas.filter((l) => marcados[l.id]).length,
-    productos: lineas.length,
-  };
+  return r;
 }
 
 export interface Comparativa {
@@ -162,3 +160,23 @@ export function quitarExtrasMarcados(estado: Pick<Estado, 'marcados' | 'extras'>
   });
   return { marcados, extras };
 }
+
+/** Hay con qué comparar: dos o más supermercados con precios cargados. */
+export const hayComparativa = (precios: Precios | null): boolean => (precios?.cadenas.length ?? 0) > 1;
+
+/**
+ * Las líneas sin marcar primero y las marcadas al final, sin cambiar el orden dentro de cada grupo.
+ * Devuelve el mismo array si ya estaba en ese orden (para no re-renderizar en balde).
+ */
+export function marcadosAlFinal<T extends { id: string }>(lineas: T[], marcados: Record<string, boolean>): T[] {
+  const pendientes: T[] = [];
+  const hechos: T[] = [];
+  for (const l of lineas) (marcados[l.id] ? hechos : pendientes).push(l);
+  if (!hechos.length || !pendientes.length) return lineas;
+  const orden = pendientes.concat(hechos);
+  return orden.every((l, i) => l === lineas[i]) ? lineas : orden;
+}
+
+/** Proporción (0–1) de productos ya en el carro. */
+export const progresoCarro = (r: Pick<ResumenSemana, 'comprados' | 'productos'>): number =>
+  r.productos ? Math.min(1, r.comprados / r.productos) : 0;

@@ -1,6 +1,10 @@
-// Cálculos puros de la página Progreso (sin React): resumen, escalas, etiquetas y fechas.
+// Cálculos puros del Panel (página Progreso), sin React: periodos, cifras, series de las gráficas,
+// comparativas, escalas, etiquetas y fechas. Todo recibe `hoy` para poder probarlo.
 import { EJERCICIOS_POR_ID } from '../../data/ejercicios.ts';
-import { estadisticas, inicioSemana, records, type Sesion } from '../../lib/entreno.ts';
+import type { ResumenCadena } from '../../lib/compra.ts';
+import {
+  estadisticas, inicioSemana, progresoEjercicio, records, seriesPorMusculo, unoRM, volumenSemanal, type Sesion,
+} from '../../lib/entreno.ts';
 
 const DIA = 86_400_000;
 
@@ -20,23 +24,6 @@ export function ejerciciosPorFrecuencia(historial: Sesion[]): { id: string; nomb
 }
 
 export const nombreEjercicio = (id: string) => EJERCICIOS_POR_ID[id]?.nombre ?? id;
-
-/** Entrenos totales, de esta semana y volumen de esta semana frente a la anterior. */
-export function resumen(historial: Sesion[], hoy = new Date()) {
-  const lunes = inicioSemana(hoy).getTime();
-  const lunesAnterior = lunes - 7 * DIA;
-  let semana = 0;
-  let volumen = 0;
-  let volumenAnterior = 0;
-  for (const s of historial) {
-    if (s.inicio >= lunes) {
-      semana++;
-      volumen += estadisticas(s).volumen;
-    } else if (s.inicio >= lunesAnterior) volumenAnterior += estadisticas(s).volumen;
-  }
-  const cambio = volumenAnterior > 0 ? (volumen - volumenAnterior) / volumenAnterior : null;
-  return { total: historial.length, semana, volumen, volumenAnterior, cambio };
-}
 
 /**
  * Récords de cada ejercicio (más recientes primero). En los de peso corporal sin lastre
@@ -108,16 +95,6 @@ export function posicionesX(fechas: number[]): number[] {
   return fechas.map((f) => (f - a) / (b - a));
 }
 
-/** Franja horizontal [desde, hasta] (0…1) cuyo punto más cercano es el i-ésimo. */
-export function franja(xs: number[], i: number): [number, number] {
-  const n = xs.length;
-  if (n === 1) return [0, 1];
-  const izq = i > 0 ? (xs[i - 1] + xs[i]) / 2 : xs[i] - Math.min(0.06, (xs[1] - xs[0]) / 2);
-  const der = i < n - 1 ? (xs[i] + xs[i + 1]) / 2 : xs[i] + Math.min(0.06, (xs[n - 1] - xs[n - 2]) / 2);
-  // Si dos sesiones caen el mismo día, al menos 1 % de ancho para que se puedan enfocar.
-  return der - izq < 0.01 ? [xs[i] - 0.005, xs[i] + 0.005] : [izq, der];
-}
-
 /**
  * Índices de las etiquetas del eje X que caben sin solaparse.
  * Siempre la última (lo más reciente) y, si cabe, la primera; el resto, de derecha a izquierda.
@@ -180,3 +157,369 @@ export const conSigno = (n: number) =>
   n.toLocaleString('es-ES', { maximumFractionDigits: 1, signDisplay: 'exceptZero' }).replace('-', '−');
 /** Compacto para ejes: "12 mil". */
 export const compacto = (n: number) => n.toLocaleString('es-ES', { notation: 'compact', maximumFractionDigits: 1 });
+
+// ---------------------------------------------------------------------------
+// Periodos y cifras del resumen.
+
+export type Periodo = '4s' | '3m' | '1a' | 'todo';
+
+export const PERIODOS: { id: Periodo; nombre: string; anterior: string }[] = [
+  { id: '4s', nombre: '4 semanas', anterior: 'las 4 semanas anteriores' },
+  { id: '3m', nombre: '3 meses', anterior: 'los 3 meses anteriores' },
+  { id: '1a', nombre: '1 año', anterior: 'el año anterior' },
+  { id: 'todo', nombre: 'Todo', anterior: '' },
+];
+
+/** Medianoche del día de `fecha` (hora local) desplazada `dias` días. */
+export function medianoche(fecha: Date | number, dias = 0): Date {
+  const d = new Date(fecha);
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() + dias);
+  return d;
+}
+
+export interface Rango {
+  desde: number;
+  /** Exclusivo: medianoche de mañana. */
+  hasta: number;
+}
+
+/**
+ * Ventana del periodo, que acaba hoy (incluido), y la ventana de la misma duración justo anterior
+ * para comparar. "Todo" empieza el día del primer entreno y no tiene anterior.
+ */
+export function rangoPeriodo(periodo: Periodo, historial: Sesion[], hoy = new Date()): { actual: Rango; anterior: Rango | null } {
+  const hasta = medianoche(hoy, 1).getTime();
+  let desde: Date;
+  if (periodo === '4s') desde = medianoche(hoy, -27);
+  else if (periodo === '3m') {
+    desde = medianoche(hoy, 1);
+    desde.setMonth(desde.getMonth() - 3);
+  } else if (periodo === '1a') {
+    desde = medianoche(hoy, 1);
+    desde.setFullYear(desde.getFullYear() - 1);
+  } else {
+    const primero = historial.length ? Math.min(...historial.map((s) => s.inicio)) : hoy.getTime();
+    return { actual: { desde: medianoche(primero).getTime(), hasta }, anterior: null };
+  }
+  const d = desde.getTime();
+  return { actual: { desde: d, hasta }, anterior: { desde: d - (hasta - d), hasta: d } };
+}
+
+export const enRango = (historial: Sesion[], r: Rango) => historial.filter((s) => s.inicio >= r.desde && s.inicio < r.hasta);
+
+const ordenar = (historial: Sesion[]) => [...historial].sort((a, b) => a.inicio - b.inicio);
+
+/** Mejor marca de un ejercicio en una sesión: 1RM estimado si lleva peso, repeticiones si va sin pesas. */
+export function esSinPesas(id: string): boolean {
+  return !!EJERCICIOS_POR_ID[id]?.corporal;
+}
+
+function marcaSesion(id: string, series: Sesion['ejercicios'][number]['series']): number {
+  let mejor = 0;
+  for (const x of series) {
+    if (!x.hecha || !x.reps) continue;
+    mejor = Math.max(mejor, esSinPesas(id) ? x.reps : unoRM(x.kg ?? 0, x.reps));
+  }
+  return mejor;
+}
+
+/**
+ * Récords: cada vez que un ejercicio supera en una sesión su mejor marca anterior (1RM estimado, o
+ * repeticiones en los ejercicios sin pesas). La primera vez que se hace no cuenta como récord.
+ * Devuelve claves `${sesion.id}|${ejercicio}`.
+ */
+export function clavesRecord(historial: Sesion[]): Set<string> {
+  const mejor = new Map<string, number>();
+  const claves = new Set<string>();
+  for (const s of ordenar(historial))
+    for (const ej of s.ejercicios) {
+      const m = marcaSesion(ej.id, ej.series);
+      if (m <= 0) continue;
+      const prev = mejor.get(ej.id);
+      if (prev != null && m > prev + 1e-9) claves.add(`${s.id}|${ej.id}`);
+      if (prev == null || m > prev) mejor.set(ej.id, m);
+    }
+  return claves;
+}
+
+export interface Cifras {
+  entrenos: number;
+  /** kg × repeticiones */
+  volumen: number;
+  series: number;
+  /** Milisegundos entrenando (sesiones con hora de fin). */
+  tiempo: number;
+  records: number;
+}
+
+export function cifras(sesiones: Sesion[], recordsTodos: Set<string>): Cifras {
+  const c: Cifras = { entrenos: sesiones.length, volumen: 0, series: 0, tiempo: 0, records: 0 };
+  for (const s of sesiones) {
+    const e = estadisticas(s);
+    c.volumen += e.volumen;
+    c.series += e.hechas;
+    if (s.fin && s.fin > s.inicio) c.tiempo += Math.min(s.fin - s.inicio, 6 * 3_600_000);
+    for (const ej of s.ejercicios) if (recordsTodos.has(`${s.id}|${ej.id}`)) c.records++;
+  }
+  return c;
+}
+
+/** Semanas seguidas (de lunes a domingo) con algún entreno. La semana en curso no rompe la racha. */
+export function rachaSemanas(historial: Sesion[], hoy = new Date()): { actual: number; mejor: number } {
+  if (!historial.length) return { actual: 0, mejor: 0 };
+  const SEM = 7 * DIA;
+  const lunes = inicioSemana(hoy).getTime();
+  // Índice de semana relativo a la actual (0 = esta, 1 = la pasada…), redondeado por el cambio de hora.
+  const semanas = new Set(historial.map((s) => Math.round((lunes - inicioSemana(new Date(s.inicio)).getTime()) / SEM)));
+  let actual = 0;
+  for (let i = semanas.has(0) ? 0 : 1; semanas.has(i); i++) actual++;
+  const orden = [...semanas].sort((a, b) => a - b);
+  let mejor = 0;
+  let run = 0;
+  for (let k = 0; k < orden.length; k++) {
+    run = k && orden[k] === orden[k - 1] + 1 ? run + 1 : 1;
+    mejor = Math.max(mejor, run);
+  }
+  return { actual, mejor };
+}
+
+/** Variación frente al periodo anterior: null si no hay con qué comparar. */
+export function variacion(actual: number, anterior: number | null | undefined): { pct: number | null; diff: number } | null {
+  if (anterior == null) return null;
+  return { diff: actual - anterior, pct: anterior > 0 ? (actual - anterior) / anterior : null };
+}
+
+export interface ResumenPeriodo {
+  actual: Cifras;
+  anterior: Cifras | null;
+  racha: { actual: number; mejor: number };
+}
+
+export function resumenPeriodo(historial: Sesion[], periodo: Periodo, hoy = new Date()): ResumenPeriodo {
+  const { actual, anterior } = rangoPeriodo(periodo, historial, hoy);
+  const recs = clavesRecord(historial);
+  return {
+    actual: cifras(enRango(historial, actual), recs),
+    anterior: anterior ? cifras(enRango(historial, anterior), recs) : null,
+    racha: rachaSemanas(historial, hoy),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Progreso por ejercicio.
+
+export interface PuntoEjercicio {
+  fecha: number;
+  /** Peso: 1RM estimado. Sin pesas: máximo de repeticiones. */
+  marca: number;
+  /** Mejor peso levantado ese día (solo con peso) y sus repeticiones. */
+  peso: number;
+  repsPeso: number;
+  /** Serie que da el 1RM estimado (solo con peso). */
+  kg: number;
+  reps: number;
+  record: boolean;
+}
+
+export interface SerieEjercicio {
+  tipo: 'peso' | 'reps';
+  puntos: PuntoEjercicio[];
+}
+
+/** Evolución de un ejercicio dentro del rango (los récords se miden contra todo el historial anterior). */
+export function serieEjercicio(historial: Sesion[], id: string, rango?: Rango): SerieEjercicio {
+  const ordenado = ordenar(historial);
+  const recs = clavesRecord(ordenado);
+  const dentro = (f: number) => !rango || (f >= rango.desde && f < rango.hasta);
+  if (esSinPesas(id)) {
+    const puntos: PuntoEjercicio[] = [];
+    for (const s of ordenado) {
+      if (!dentro(s.inicio)) continue;
+      const ej = s.ejercicios.find((x) => x.id === id);
+      const reps = ej ? marcaSesion(id, ej.series) : 0;
+      if (reps > 0) puntos.push({ fecha: s.inicio, marca: reps, peso: 0, repsPeso: 0, kg: 0, reps, record: recs.has(`${s.id}|${id}`) });
+    }
+    return { tipo: 'reps', puntos };
+  }
+  const porFecha = new Map(ordenado.map((s) => [s.inicio, s]));
+  const puntos = progresoEjercicio(ordenado, id)
+    .filter((p) => dentro(p.fecha))
+    .map((p) => {
+      const s = porFecha.get(p.fecha)!;
+      let peso = 0;
+      let repsPeso = 0;
+      for (const x of s.ejercicios.find((e) => e.id === id)?.series ?? [])
+        if (x.hecha && x.reps && (x.kg ?? 0) > 0 && ((x.kg ?? 0) > peso || ((x.kg ?? 0) === peso && x.reps > repsPeso))) {
+          peso = x.kg ?? 0;
+          repsPeso = x.reps;
+        }
+      return { fecha: p.fecha, marca: p.rm, peso, repsPeso, kg: p.kg, reps: p.reps, record: recs.has(`${s.id}|${id}`) };
+    });
+  return { tipo: 'peso', puntos };
+}
+
+/** Ejercicios que más han mejorado en el rango: primera marca frente a la última, en %. */
+export function masMejorados(historial: Sesion[], rango: Rango, n = 5) {
+  return ejerciciosPorFrecuencia(enRango(historial, rango))
+    .map(({ id, nombre }) => {
+      const { tipo, puntos } = serieEjercicio(historial, id, rango);
+      if (puntos.length < 2) return null;
+      const desde = puntos[0].marca;
+      const hasta = puntos[puntos.length - 1].marca;
+      return { id, nombre, tipo, desde, hasta, cambio: (hasta - desde) / desde };
+    })
+    .filter((x): x is NonNullable<typeof x> => !!x && x.cambio > 0.0005)
+    .sort((a, b) => b.cambio - a.cambio || a.nombre.localeCompare(b.nombre, 'es'))
+    .slice(0, n);
+}
+
+// ---------------------------------------------------------------------------
+// Volumen, consistencia y músculos.
+
+export interface Tramo {
+  desde: number;
+  volumen: number;
+  /** El tramo de hoy, aún sin acabar. */
+  enCurso: boolean;
+}
+
+/**
+ * Volumen por semana del rango (hasta 26 semanas); si es más largo, por mes.
+ * La media es la de los tramos ya cerrados (sin el que está en curso) si los hay.
+ */
+export function volumenPorTramo(historial: Sesion[], rango: Rango, hoy = new Date()) {
+  const semanas = Math.round((inicioSemana(hoy).getTime() - inicioSemana(new Date(rango.desde)).getTime()) / (7 * DIA)) + 1;
+  let unidad: 'semana' | 'mes';
+  let tramos: Tramo[];
+  if (semanas <= 26) {
+    unidad = 'semana';
+    tramos = volumenSemanal(historial, Math.max(1, semanas), hoy).map((t, i, a) => ({
+      desde: t.desde.getTime(), volumen: t.volumen, enCurso: i === a.length - 1,
+    }));
+  } else {
+    unidad = 'mes';
+    const inicio = new Date(rango.desde);
+    const meses = (hoy.getFullYear() - inicio.getFullYear()) * 12 + hoy.getMonth() - inicio.getMonth() + 1;
+    tramos = Array.from({ length: meses }, (_, i) => {
+      const a = new Date(inicio.getFullYear(), inicio.getMonth() + i, 1);
+      const b = new Date(inicio.getFullYear(), inicio.getMonth() + i + 1, 1);
+      const volumen = enRango(historial, { desde: a.getTime(), hasta: b.getTime() }).reduce((s, x) => s + estadisticas(x).volumen, 0);
+      return { desde: a.getTime(), volumen, enCurso: i === meses - 1 };
+    });
+  }
+  const cerrados = tramos.length > 1 ? tramos.filter((t) => !t.enCurso) : tramos;
+  const media = cerrados.reduce((s, t) => s + t.volumen, 0) / cerrados.length;
+  return { unidad, tramos, media };
+}
+
+export interface DiaCalor {
+  fecha: number;
+  entrenos: number;
+  series: number;
+  /** 0 = sin entreno; 1…4 según las series respecto al día con más. */
+  nivel: 0 | 1 | 2 | 3 | 4;
+  futuro: boolean;
+}
+
+/** Calendario de las últimas `semanas` semanas (columnas de lunes a domingo), hasta la actual. */
+export function calendarioDias(historial: Sesion[], semanas: number, hoy = new Date()): DiaCalor[][] {
+  const lunes = inicioSemana(hoy);
+  const fin = medianoche(hoy, 1).getTime();
+  const porDia = new Map<number, { entrenos: number; series: number }>();
+  for (const s of historial) {
+    const k = medianoche(s.inicio).getTime();
+    const v = porDia.get(k) ?? { entrenos: 0, series: 0 };
+    v.entrenos++;
+    v.series += estadisticas(s).hechas;
+    porDia.set(k, v);
+  }
+  const cols = Array.from({ length: semanas }, (_, c) =>
+    Array.from({ length: 7 }, (_, d) => {
+      const fecha = medianoche(lunes, (c - semanas + 1) * 7 + d).getTime();
+      const v = porDia.get(fecha) ?? { entrenos: 0, series: 0 };
+      return { fecha, ...v, nivel: 0 as DiaCalor['nivel'], futuro: fecha >= fin };
+    }));
+  const max = Math.max(1, ...cols.flat().map((d) => d.series));
+  for (const d of cols.flat())
+    if (d.entrenos) d.nivel = Math.min(4, Math.max(1, Math.ceil((d.series / max) * 4))) as DiaCalor['nivel'];
+  return cols;
+}
+
+/** Series hechas por grupo muscular en el rango, de más a menos. */
+export function musculosEnRango(historial: Sesion[], rango: Rango) {
+  return seriesPorMusculo(enRango(historial, rango), new Date(rango.desde)).filter((m) => m.series > 0);
+}
+
+// ---------------------------------------------------------------------------
+// Comparativas.
+
+const nombreMes = (d: Date) => d.toLocaleDateString('es-ES', { month: 'long' });
+const mayuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+
+/** Este mes (hasta hoy) frente al mes anterior completo. */
+export function comparativaMeses(historial: Sesion[], hoy = new Date()) {
+  const este = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
+  const pasado = new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1);
+  const recs = clavesRecord(historial);
+  const actual = cifras(enRango(historial, { desde: este.getTime(), hasta: medianoche(hoy, 1).getTime() }), recs);
+  const anterior = cifras(enRango(historial, { desde: pasado.getTime(), hasta: este.getTime() }), recs);
+  return {
+    nombreActual: mayuscula(nombreMes(este)),
+    nombreAnterior: mayuscula(nombreMes(pasado)),
+    metricas: [
+      { id: 'entrenos', nombre: 'Entrenos', actual: actual.entrenos, anterior: anterior.entrenos },
+      { id: 'volumen', nombre: 'Volumen', actual: actual.volumen, anterior: anterior.volumen },
+      { id: 'series', nombre: 'Series', actual: actual.series, anterior: anterior.series },
+    ] as const,
+  };
+}
+
+export interface FilaCompra extends ResumenCadena {
+  /** Productos de la lista (con y sin precio en esa cadena). */
+  productos: number;
+  /** Tiene todos los productos que tiene la cadena más completa. */
+  completa: boolean;
+  masBarata: boolean;
+}
+
+/**
+ * Coste de la lista de la semana en cada supermercado activo, del más barato al más caro.
+ * Para no comparar cestas distintas, "el más barato" se elige entre los que tienen más productos.
+ */
+export function comparativaCompra(resumenes: ResumenCadena[], activas?: string[]): FilaCompra[] {
+  const filas = resumenes.filter((r) => !activas || activas.includes(r.id));
+  const maxEncontrados = Math.max(0, ...filas.map((r) => r.encontrados));
+  const completas = filas.filter((r) => r.encontrados === maxEncontrados && maxEncontrados > 0);
+  const barata = completas.length ? completas.reduce((a, b) => (b.total < a.total ? b : a)) : null;
+  return filas
+    .map((r) => ({
+      ...r,
+      productos: r.encontrados + r.faltan.length,
+      completa: r.encontrados === maxEncontrados && maxEncontrados > 0,
+      masBarata: r.id === barata?.id,
+    }))
+    .sort((a, b) => Number(b.completa) - Number(a.completa) || a.total - b.total || a.nombre.localeCompare(b.nombre, 'es'));
+}
+
+// ---------------------------------------------------------------------------
+// Formatos.
+
+/** Porcentaje con signo y sin decimales: "+12 %", "−3 %". */
+export const porcentaje = (p: number) => `${conSigno(Math.round(p * 100))} %`;
+
+/** "12 h 5 min", "45 min", "0 min" */
+export function horas(ms: number): string {
+  const min = Math.round(ms / 60000);
+  const h = Math.floor(min / 60);
+  if (!h) return `${min} min`;
+  return min % 60 ? `${h} h ${min % 60} min` : `${h} h`;
+}
+
+/** Texto de la variación para una tarjeta del resumen. */
+export function textoVariacion(v: ReturnType<typeof variacion>, formato: (n: number) => string = (n) => conSigno(n)): string | null {
+  if (!v) return null;
+  if (v.diff === 0) return 'Igual';
+  if (v.pct == null) return formato(v.diff);
+  return porcentaje(v.pct);
+}

@@ -27,6 +27,8 @@ export interface ProductoAldi {
     basePrice?: { basePriceValue?: number | null; basePriceScale?: string | null }[] | null;
   } | null;
   assets?: { type?: string; url?: string }[] | null;
+  /** Categorías de la web ("Charcutería > Pollo, pavo y jamón cocido"). */
+  hierarchicalCategories?: { lvl0?: string[] | null; lvl1?: string[] | null } | null;
 }
 
 const esperar = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
@@ -83,6 +85,8 @@ export function aProductoCrudo(p: ProductoAldi): ProductoCrudo | null {
     reference_format = (base.basePriceScale ?? '').replace('100-', '100 ');
   }
   const nombre = formato && formato.toLowerCase() !== 'set' ? `${p.name} ${formato}` : p.name;
+  const cats = p.hierarchicalCategories;
+  const categoria = (cats?.lvl1?.length ? cats.lvl1 : (cats?.lvl0 ?? [])).join(' | ') || null;
   return {
     supermarket: 'Aldi',
     id: `aldi_${p.objectID}`,
@@ -93,6 +97,7 @@ export function aProductoCrudo(p: ProductoAldi): ProductoCrudo | null {
     reference_format,
     share_url: p.productSlug ? `${WEB}/producto/${p.productSlug}.html` : null,
     photo_url: p.assets?.find((a) => a.type === 'primary')?.url ?? p.assets?.[0]?.url ?? null,
+    categoria,
   };
 }
 

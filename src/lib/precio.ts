@@ -11,6 +11,8 @@ export interface ProductoCrudo {
   reference_format?: string | null;
   share_url?: string | null;
   photo_url?: string | null;
+  /** Categoría de la tienda, si la da (solo Aldi): "Charcutería > Pollo, pavo y jamón cocido". */
+  categoria?: string | null;
 }
 
 /** Minúsculas y sin tildes, para comparar nombres. */

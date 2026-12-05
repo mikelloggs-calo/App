@@ -1,7 +1,7 @@
 // Cálculos de la pestaña Hoy (sin React, para poder probarlos).
-import type { Rutina } from '../../data/ejercicios.ts';
+import { EJERCICIOS_POR_ID, type Rutina } from '../../data/ejercicios.ts';
 import { costeGramos, lineaCompra, listaCompra, type Precios } from '../../lib/compra.ts';
-import { estadisticas, inicioSemana, type Sesion } from '../../lib/entreno.ts';
+import { estadisticas, inicioSemana, unoRM, type Sesion } from '../../lib/entreno.ts';
 import { DIAS, LETRAS, hoyIndice, type Estado } from '../../lib/estado.ts';
 import { calcularDia, calcularSemana, ingredientesSemana, momentosDelDia } from '../../lib/plan.ts';
 
@@ -15,6 +15,13 @@ const mayuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 /** "Sábado, 5 de diciembre" */
 export function fechaLarga(d: Date): string {
   return mayuscula(d.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }));
+}
+
+/** "Buenos días, Ana" / "Buenas tardes" según la hora. */
+export function saludo(nombre: string | null, ahora = new Date()): string {
+  const h = ahora.getHours();
+  const base = h >= 6 && h < 14 ? 'Buenos días' : h >= 14 && h < 21 ? 'Buenas tardes' : 'Buenas noches';
+  return nombre ? `${base}, ${nombre}` : base;
 }
 
 /** Nombre del perfil, si otro módulo lo ha añadido y no está vacío. */
@@ -117,7 +124,7 @@ export function ultimoEntreno(historial: Sesion[]) {
   if (!historial.length) return null;
   const s = historial.reduce((a, b) => (b.inicio > a.inicio ? b : a));
   const st = estadisticas(s);
-  return { sesion: s, volumen: st.volumen, series: st.hechas, ms: s.fin ? s.fin - s.inicio : null };
+  return { sesion: s, volumen: st.volumen, series: st.hechas, records: st.records, ms: s.fin ? s.fin - s.inicio : null };
 }
 
 export interface ResumenCompra {
@@ -126,7 +133,6 @@ export interface ResumenCompra {
   /** Productos que en tu supermercado no tienen precio */
   sinPrecio: number;
   cadena: string;
-  /** Supermercado con todo lo que encuentra el tuyo y más barato */
   /** Otra cadena más barata en los productos que tienen las dos */
   alternativa: { nombre: string; ahorro: number; productos: number } | null;
 }
@@ -180,4 +186,74 @@ export function comidasHoy(estado: Estado, hoy: number, precios: Precios | null)
       else total += v;
     }
   return { comidas: dia.comidas, coste: { total, sinPrecio } };
+}
+
+// ---------------------------------------------------------------------------
+// Cifras de entreno (solo entreno: nada de peso corporal ni comida).
+
+/** Primer ejercicio de la sesión con series sin hacer (para "Sigue con…"). */
+export function siguienteEjercicio(sesion: Sesion): string | null {
+  const ej = sesion.ejercicios.find((e) => e.series.some((s) => !s.hecha));
+  return ej ? (EJERCICIOS_POR_ID[ej.id]?.nombre ?? ej.id) : null;
+}
+
+/**
+ * Semanas seguidas (de lunes a domingo) con al menos un entreno. La semana en curso
+ * suma si ya tiene entreno, pero no rompe la racha si aún no lo tiene.
+ */
+export function rachaSemanas(historial: Sesion[], ahora = new Date()): number {
+  const semanas = new Set(historial.map((s) => inicioSemana(new Date(s.inicio)).getTime()));
+  const lunes = inicioSemana(ahora);
+  if (!semanas.has(lunes.getTime())) lunes.setDate(lunes.getDate() - 7);
+  let racha = 0;
+  while (semanas.has(lunes.getTime())) {
+    racha++;
+    lunes.setDate(lunes.getDate() - 7);
+  }
+  return racha;
+}
+
+/** Entrenos empezados en el mes natural de `ahora`. */
+export function entrenosMes(historial: Sesion[], ahora = new Date()): number {
+  return historial.filter((s) => {
+    const f = new Date(s.inicio);
+    return f.getFullYear() === ahora.getFullYear() && f.getMonth() === ahora.getMonth();
+  }).length;
+}
+
+export const DIAS_RECORDS = 30;
+
+/**
+ * Ejercicios en los que has superado tu mejor marca anterior en los últimos 30 días
+ * (1RM estimado con carga; repeticiones en los de peso corporal). La primera vez que
+ * haces un ejercicio no cuenta como récord: no hay marca que superar.
+ */
+export function recordsRecientes(historial: Sesion[], ahora = new Date()): string[] {
+  const desde = medianoche(ahora);
+  desde.setDate(desde.getDate() - DIAS_RECORDS);
+  const mejor = new Map<string, number>();
+  const batidos = new Set<string>();
+  for (const s of [...historial].sort((a, b) => a.inicio - b.inicio)) {
+    const enSesion = new Map<string, number>();
+    for (const ej of s.ejercicios)
+      for (const x of ej.series) {
+        if (!x.hecha || !x.reps) continue;
+        const [clave, valor] = x.kg ? [ej.id, unoRM(x.kg, x.reps)] : [`${ej.id}:corporal`, x.reps];
+        enSesion.set(clave, Math.max(enSesion.get(clave) ?? 0, valor));
+      }
+    for (const [clave, valor] of enSesion) {
+      const antes = mejor.get(clave);
+      if (antes != null && valor > antes && s.inicio >= desde.getTime()) batidos.add(clave.split(':')[0]);
+      if (antes == null || valor > antes) mejor.set(clave, valor);
+    }
+  }
+  return [...batidos].map((id) => EJERCICIOS_POR_ID[id]?.nombre ?? id);
+}
+
+export function cifrasEntreno(historial: Sesion[], ahora = new Date()) {
+  return {
+    racha: rachaSemanas(historial, ahora),
+    mes: entrenosMes(historial, ahora),
+    records: recordsRecientes(historial, ahora),
+  };
 }

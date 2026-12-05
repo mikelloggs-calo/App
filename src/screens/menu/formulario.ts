@@ -2,7 +2,8 @@
 import { INGREDIENTES, type Ingrediente, type Seccion } from '../../data/ingredientes.ts';
 import type { Momento } from '../../data/recetas.ts';
 import { momentosDelDia, recetasPermitidas } from '../../lib/plan.ts';
-import { normalizarPerfil, RACIONES_MAX, RACIONES_MIN, type Estilo, type Perfil } from '../../lib/nutricion.ts';
+import type { Tema } from '../../lib/estado.ts';
+import { ESTILOS, normalizarPerfil, RACIONES_MAX, RACIONES_MIN, type Estilo, type Perfil } from '../../lib/nutricion.ts';
 
 /** Borrador sin guardar (sessionStorage): sobrevive a un toque accidental en la barra de pestañas. */
 export const CLAVE_BORRADOR = 'app-entreno-compra-v1:borrador-perfil';
@@ -81,4 +82,41 @@ export function momentosSinRecetas(estilo: Estilo, comidasDia: 3 | 4, evitar: st
   return momentosDelDia(comidasDia).filter(
     (m) => !recetasPermitidas(m, estilo).some((r) => r.ingredientes.every(([id]) => !fuera.has(id))),
   );
+}
+
+// ---- Textos de detalle de las filas del menú ----
+
+/** "1 persona", "2 personas"… */
+export function plural(n: number, uno: string, varios: string): string {
+  return `${n} ${n === 1 ? uno : varios}`;
+}
+
+const NOMBRE_TEMA: Record<Tema, string> = { sistema: 'Automático', claro: 'Claro', oscuro: 'Oscuro' };
+
+/** Detalle de la fila de Ajustes, p. ej. "Oscuro · 3 supermercados". */
+export function detalleAjustes(tema: Tema, cadenasActivas: string[]): string {
+  const n = new Set(cadenasActivas).size;
+  return `${NOMBRE_TEMA[tema] ?? NOMBRE_TEMA.sistema} · ${plural(n, 'supermercado', 'supermercados')}`;
+}
+
+/** Resumen corto de las preferencias guardadas. */
+export function detallePerfil(p: Perfil): string {
+  const n = normalizarPerfil(p);
+  return `${ESTILOS[n.estilo].nombre} · ${n.comidasDia} comidas · ${plural(n.raciones, 'persona', 'personas')}`;
+}
+
+/** Detalle de Rutinas y semana, p. ej. "4 rutinas · 4 días de entreno". */
+export function detalleRutinas(rutinas: number, semana: (string | null)[]): string {
+  const dias = semana.filter(Boolean).length;
+  return `${plural(rutinas, 'rutina', 'rutinas')} · ${dias === 0 ? 'sin días de entreno' : plural(dias, 'día de entreno', 'días de entreno')}`;
+}
+
+/** Detalle del panel de progreso según lo que haya registrado. */
+export function detalleProgreso(entrenos: number): string {
+  return entrenos === 0 ? 'Aparecerá al registrar tu primer entreno' : plural(entrenos, 'entreno registrado', 'entrenos registrados');
+}
+
+/** Texto del contador de alimentos marcados. */
+export function textoMarcados(n: number): string {
+  return n === 0 ? 'Ninguno marcado' : n === 1 ? '1 marcado' : `${n} marcados`;
 }
