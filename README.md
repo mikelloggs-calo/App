@@ -6,10 +6,11 @@ App web personal, instalable en el iPhone, que junta en un solo sitio el **entre
 
 - **Hoy**: resumen del día; el entreno que toca, las comidas previstas y la compra pendiente.
 - **Entreno**: rutinas y registro de series, repeticiones y pesos.
-- **Progreso**: evolución de tus marcas en cada ejercicio, volumen de entrenamiento y récords.
+- **Panel**: gráficas de tu entreno (evolución de cada ejercicio, volumen semanal, consistencia, series por músculo, este mes frente al anterior, récords) y qué supermercado sale más barato para tu compra.
 - **Comidas**: plan de comidas semanal variado según tu estilo de alimentación, las raciones y los alimentos que prefieres evitar.
-- **Compra**: lista de la compra generada a partir del plan, con el precio de cada producto en Mercadona, Dia, Carrefour y Lidl para elegir dónde sale más barato.
-- **Menú / Preferencias**: estilo de alimentación, comidas al día, raciones, alimentos a evitar, supermercado preferido, rutinas y copia de seguridad.
+- **Compra**: lista de la compra generada a partir del plan, con el precio de cada producto en Mercadona, Dia, Carrefour, Lidl y Aldi para elegir dónde sale más barato.
+- **Menú / Preferencias**: estilo de alimentación, comidas al día, raciones, alimentos a evitar, rutinas y copia de seguridad.
+- **Ajustes**: tema (sistema, claro u oscuro) y supermercados activos; solo se descargan los precios de los activos.
 
 ## Instalarla en el iPhone
 
@@ -24,6 +25,7 @@ Se abrirá a pantalla completa, como una app más, y funcionará sin conexión (
 ### Precios
 
 - Los precios vienen de [EasyCompra-datos](https://github.com/elopositor/EasyCompra-datos), que publica cada día el catálogo online de **Mercadona, Dia, Carrefour y Lidl** leído de sus webs.
+- **Aldi** no está en esa fuente: se lee de su propia web (aldi.es) en el mismo proceso diario (`scripts/aldi.ts`). Son precios de la Península; si su web falla o cambia, ese día se publica sin Aldi.
 - Se usan solo para **uso personal y no comercial**. Pueden estar **desfasados o tener errores** (precios de otra zona, ofertas que ya han acabado, tamaños mal leídos…): compruébalos en la tienda antes de decidir.
 - Alternativa: OpenCesta, que además guarda el histórico de precios.
 
@@ -61,7 +63,7 @@ Si la relación con la comida te preocupa, habla con tu médico o con un profesi
 Un workflow de GitHub Actions (`.github/workflows/desplegar.yml`) se ejecuta **cada día a las 06:47 UTC**, después de que EasyCompra-datos se actualice (06:00 UTC), y también en cada `push` a `main` o a mano:
 
 1. Instala dependencias y pasa las pruebas.
-2. Descarga los precios del día (`npm run precios` genera `public/data/precios.json`). Si falla, reintenta; si sigue fallando, el job falla con un mensaje claro y **no se publica nada**: la versión ya desplegada sigue funcionando con los precios anteriores.
+2. Descarga los precios del día (`npm run precios` genera `public/data/precios/`: `index.json` y un archivo por supermercado). Si falla, reintenta; si sigue fallando, el job falla con un mensaje claro y **no se publica nada**: la versión ya desplegada sigue funcionando con los precios anteriores.
 3. Construye la app y la publica en GitHub Pages.
 
 En el iPhone, la app pide primero a la red la página y los precios (y guarda una copia); sin conexión usa la última copia guardada.
@@ -72,15 +74,16 @@ Necesitas Node 22.18 o superior.
 
 ```sh
 npm install        # dependencias
-npm run precios    # descarga los precios del día a public/data/precios.json
+npm run precios    # descarga los precios del día a public/data/precios/
 npm run dev        # servidor de desarrollo
 npm test           # pruebas (Vitest)
 npm run build      # comprobación de tipos y build de producción en dist/
 npm run preview    # sirve dist/ para probar la PWA (el service worker solo se activa en producción)
+npm run tamano     # tamaño inicial de JS y CSS (gzip) del build
 npm run iconos     # regenera los iconos de public/icons/ (necesita Playwright)
 ```
 
-El service worker está en `public/sw.js`. Si cambias algo que deba forzar que todos los dispositivos descarguen todo de nuevo, sube la constante `VERSION` de ese archivo.
+El service worker está en `public/sw.js`. Cada build le escribe la lista de archivos y su huella, así que se actualiza solo cuando cambia el código. Sube la constante `VERSION` solo si quieres forzar que todos los dispositivos borren su caché entera.
 
 ## Despliegue en GitHub Pages
 

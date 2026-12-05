@@ -134,7 +134,7 @@ export const RECETAS: Receta[] = [
     [['pan', 60], ['tomate', 50], ['atun', 60], ['aceite', 5]]),
   r('m-batido', 'merienda', 'Batido de leche, plátano y avena', ['veg', 'med'],
     [['leche', 300], ['platano', 100], ['avena', 30]],
-    'Tritura todo junto. Si quieres más proteína, añade 100 g de queso batido.'),
+    'Tritura todo junto. Si te apetece más cremoso, añade 100 g de queso batido.'),
   r('m-wrap-pavo', 'merienda', 'Wrap de pavo y tomate', [],
     [['tortilla_trigo', 60], ['pavo_fiambre', 60], ['tomate', 50], ['lechuga', 20]]),
   r('m-queso-nueces', 'merienda', 'Queso batido con nueces y manzana', ['veg', 'med'],

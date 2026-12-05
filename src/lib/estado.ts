@@ -5,6 +5,7 @@ import type { Precios } from './compra.ts';
 import { CargadorPrecios, resumirCarga, type IndicePrecios } from './precio.ts';
 import type { Sesion } from './entreno.ts';
 import { PERFIL_INICIAL, normalizarPerfil, type Perfil } from './nutricion.ts';
+import { leerCopia, sanearEstado } from './seguridad.ts';
 import { generarPlan, type PlanSemana } from './plan.ts';
 
 export interface Extra {
@@ -72,7 +73,7 @@ export function estadoInicial(): Estado {
 function cargar(): Estado {
   try {
     const crudo = localStorage.getItem(CLAVE);
-    if (crudo) return limpiar(JSON.parse(crudo));
+    if (crudo) return limpiar(sanearEstado(JSON.parse(crudo)));
   } catch {
     // Datos corruptos: empezamos de cero (el usuario puede restaurar una copia).
   }
@@ -101,9 +102,8 @@ export function exportarCopia(estado: Estado): string {
 }
 
 export function importarCopia(texto: string): Estado {
-  const datos = JSON.parse(texto);
-  if (!datos || datos.version !== 1 || !Array.isArray(datos.historial)) throw new Error('No es una copia de esta app');
-  return limpiar(datos);
+  // Tamaño, formato y lista blanca de campos: una copia manipulada no entra tal cual.
+  return limpiar(sanearEstado(leerCopia(texto)));
 }
 
 /**

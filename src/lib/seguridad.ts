@@ -42,7 +42,7 @@ const FECHA_MAX = 4_102_444_800_000;
 const CLAVES_PELIGROSAS = new Set(['__proto__', 'constructor', 'prototype']);
 // Caracteres de control (salvo tabulador y saltos de línea) y marcas de dirección de texto,
 // que podrían desordenar cómo se ve un nombre.
-const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f‪-‮⁦-⁩]/g;
+const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g;
 
 /** Todas las claves de T (también las opcionales), para que no se olvide validar ninguna. */
 type Campos<T> = { [K in keyof Required<T>]: T[K] | undefined };

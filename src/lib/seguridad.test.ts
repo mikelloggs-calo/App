@@ -102,7 +102,7 @@ describe('sanearEstado', () => {
   });
 
   it('quita caracteres de control y de dirección de texto', () => {
-    const r = sanearEstado({ extras: [{ id: 'a', nombre: 'Pan\u0000 de‮ molde\u0007' }, { id: 'b', nombre: '\u0001\u0002' }] });
+    const r = sanearEstado({ extras: [{ id: 'a', nombre: 'Pan\u0000 de\u202e molde\u0007' }, { id: 'b', nombre: '\u0001\u0002' }] });
     expect(r.extras).toEqual([{ id: 'a', nombre: 'Pan de molde' }]);
   });
 

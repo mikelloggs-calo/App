@@ -254,7 +254,8 @@ export function decodificarCadena(datos: unknown): IngredientesCadena {
         foto: urlSegura(fila[5], f),
       });
     }
-    if (ops.length) res[ing] = ops;
+    // Claves de un JSON externo: nada que pueda tocar el prototipo del objeto.
+    if (ops.length && ing !== '__proto__' && ing !== 'constructor' && ing !== 'prototype') res[ing] = ops;
   }
   return res;
 }

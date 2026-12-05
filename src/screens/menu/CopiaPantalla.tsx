@@ -3,7 +3,7 @@ import { entero, estadoInicial, exportarCopia, importarCopia, type Estado } from
 import type { PropsPantalla } from '../tipos.ts';
 import { CabeceraPagina, comportamientoScroll, IconoFila, IconoMenu } from './comun.tsx';
 import { CLAVE_BORRADOR } from './formulario.ts';
-import { describirCopia, mensajeErrorImportar, nombreArchivoCopia } from './copia.ts';
+import { describirCopia, mensajeErrorImportar, nombreArchivoCopia, leerArchivoCopia } from './copia.ts';
 
 type Zona = 'exportar' | 'importar' | 'borrar';
 type Mensaje = { tipo: 'ok' | 'error'; texto: string; zona: Zona; n: number } | null;
@@ -86,7 +86,7 @@ export default function CopiaPantalla({ estado, actualizar, volver }: PropsPanta
     setMensaje(null);
     setBorrado(0);
     try {
-      const datos = importarCopia(await f.text());
+      const datos = importarCopia(await leerArchivoCopia(f));
       setPendiente({ datos, archivo: f.name });
     } catch (e) {
       setPendiente(null);
