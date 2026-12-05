@@ -27,7 +27,8 @@
 
 /* ---- Resumen (lo más importante mientras se compra: lo que queda) ---- */
 .cp-resumen {
-  background: var(--acento); color: var(--sobre-acento); border-radius: var(--radio);
+  /* Colores de .superficie-acento (styles.css): en oscuro, cobalto profundo */
+  border-radius: var(--radio);
   padding: 18px 18px 16px; display: flex; flex-direction: column; gap: 12px;
 }
 .cp-resumen-cifras { display: flex; flex-direction: column; gap: 4px; }

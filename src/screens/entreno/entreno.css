@@ -328,6 +328,7 @@ span.serie-anterior { display: flex; align-items: center; }
   position: relative; background: var(--tarjeta); padding: 10px 0 12px;
   display: flex; flex-direction: column; gap: 8px;
 }
+.ejercicio-rutina:focus-within { z-index: 1; }
 .ejercicio-rutina .fila > div:first-child { display: flex; flex-direction: column; }
 .ejercicio-rutina small { font-size: 13px; color: var(--suave); }
 .nombre-ejercicio { font-size: 15px; font-weight: 650; }

@@ -196,7 +196,7 @@ const TarjetaResumen = memo(function TarjetaResumen({ resumen, nombre, conPrecio
   const pct = progresoCarro(resumen);
   const completo = productos > 0 && comprados === productos;
   return (
-    <section className="cp-resumen" aria-label="Resumen de la compra">
+    <section className="cp-resumen superficie-acento" aria-label="Resumen de la compra">
       {cargando ? (
         <div className="cp-resumen-cifras" aria-hidden="true">
           <Esqueleto alto={14} ancho="55%" className="cp-esq-claro" />

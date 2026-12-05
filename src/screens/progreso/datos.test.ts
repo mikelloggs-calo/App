@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { Precios } from '../../lib/compra.ts';
 import type { Sesion } from '../../lib/entreno.ts';
 import {
   calendarioDias, clavesRecord, comparativaCompra, comparativaMeses, conSigno, ejerciciosPorFrecuencia, escala,
@@ -203,26 +204,45 @@ describe('progreso: datos', () => {
     ]);
   });
 
-  it('compara este mes con el anterior', () => {
+  it('compara este mes con los mismos días del anterior', () => {
     const c = comparativaMeses(HISTORIAL, HOY);
     expect(c.nombreActual).toBe('Diciembre');
     expect(c.nombreAnterior).toBe('Noviembre');
-    expect(c.metricas.map((m) => [m.id, m.actual, m.anterior])).toEqual([
-      ['entrenos', 2, 2], ['volumen', 935, 1300], ['series', 3, 5],
+    expect(c.diaHasta).toBe(5);
+    // Del 1 al 5 de noviembre no hubo entrenos; en todo noviembre, 2.
+    expect(c.metricas.map((m) => [m.id, m.actual, m.anterior, m.completo])).toEqual([
+      ['entrenos', 2, 0, 2], ['volumen', 935, 0, 1300], ['series', 3, 0, 5],
     ]);
+    // El 31 de marzo se compara con todo febrero (no se pasa de mes).
+    expect(comparativaMeses([], new Date(2027, 2, 31)).diaHasta).toBe(28);
   });
 
-  it('compara el coste de la compra: el más barato entre los más completos', () => {
-    const f = comparativaCompra([
-      { id: 'a', nombre: 'A', total: 40, encontrados: 20, faltan: [] },
-      { id: 'b', nombre: 'B', total: 30, encontrados: 18, faltan: ['x', 'y'] },
-      { id: 'c', nombre: 'C', total: 38, encontrados: 20, faltan: [] },
-      { id: 'd', nombre: 'D', total: 10, encontrados: 20, faltan: [] },
-    ], ['a', 'b', 'c']);
-    expect(f.map((x) => x.id)).toEqual(['c', 'a', 'b']);
-    expect(f.map((x) => x.masBarata)).toEqual([true, false, false]);
-    expect(f[2]).toMatchObject({ productos: 20, completa: false });
-    expect(comparativaCompra([{ id: 'a', nombre: 'A', total: 0, encontrados: 0, faltan: ['x'] }])[0].masBarata).toBe(false);
+  it('compara el coste de la misma cesta en cada supermercado', () => {
+    const op = (precio: number) => ({ nombre: 'x', marca: null, precio, eurKg: precio, g: 1000, url: null, foto: null });
+    const precios: Precios = {
+      generado: '', fuente: { nombre: '', url: '', actualizado: '' },
+      cadenas: [
+        { id: 'a', nombre: 'A', productos: 1, fresco: true },
+        { id: 'b', nombre: 'B', productos: 1, fresco: true },
+        { id: 'c', nombre: 'C', productos: 1, fresco: true },
+      ],
+      ingredientes: {
+        pan: { a: [op(2)], b: [op(1.5)], c: [op(0.5)] },
+        leche: { a: [op(1)], b: [op(1.2)] },
+        arroz: { a: [op(3)] },
+      },
+    };
+    const nec = { pan: 500, leche: 1000, arroz: 1000 };
+    // A y B: la cesta común es pan + leche; C no está activo.
+    const r = comparativaCompra(precios, nec, ['a', 'b']);
+    expect(r).toMatchObject({ comun: 2, productos: 3, modo: 'comun' });
+    expect(r.filas.map((f) => [f.id, f.total, f.totalLista, f.encontrados, f.masBarata])).toEqual([
+      ['b', 2.7, 2.7, 2, true], ['a', 3, 6, 3, false],
+    ]);
+    // Sin productos en común: se compara la lista y gana el más barato de los más completos.
+    const sinComun = comparativaCompra({ ...precios, ingredientes: { pan: { a: [op(2)] }, leche: { b: [op(1)] }, arroz: { a: [op(3)] } } }, nec, ['a', 'b']);
+    expect(sinComun.modo).toBe('lista');
+    expect(sinComun.filas.find((f) => f.masBarata)?.id).toBe('a');
   });
 
   it('formatea horas', () => {
