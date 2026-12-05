@@ -11,6 +11,18 @@ export interface Extra {
   nombre: string;
 }
 
+/** Tema de color: el del sistema (por defecto), claro u oscuro. */
+export type Tema = 'sistema' | 'claro' | 'oscuro';
+
+/** Supermercados de los que se pueden descargar precios (ids de public/data/precios/). */
+export const CADENAS_DISPONIBLES: { id: string; nombre: string }[] = [
+  { id: 'mercadona', nombre: 'Mercadona' },
+  { id: 'dia', nombre: 'Dia' },
+  { id: 'carrefour', nombre: 'Carrefour' },
+  { id: 'lidl', nombre: 'Lidl' },
+  { id: 'aldi', nombre: 'Aldi' },
+];
+
 export interface Estado {
   version: 1;
   perfil: Perfil;
@@ -27,6 +39,10 @@ export interface Estado {
   extras: Extra[];
   /** Producto alternativo elegido por ingrediente (índice en la lista de opciones) */
   elecciones: Record<string, number>;
+  /** Tema de color elegido en Ajustes */
+  tema: Tema;
+  /** Supermercados activados en Ajustes: solo se descargan sus precios. `cadena` siempre es uno de ellos. */
+  cadenasActivas: string[];
 }
 
 const CLAVE = 'app-entreno-compra-v1';
@@ -47,6 +63,8 @@ export function estadoInicial(): Estado {
     marcados: {},
     extras: [],
     elecciones: {},
+    tema: 'sistema',
+    cadenasActivas: CADENAS_DISPONIBLES.map((c) => c.id),
   };
 }
 
@@ -93,7 +111,12 @@ export function importarCopia(texto: string): Estado {
  */
 function limpiar(datos: Partial<Estado>): Estado {
   const e = { ...estadoInicial(), ...datos };
-  return { ...e, perfil: normalizarPerfil(e.perfil) };
+  const ids = CADENAS_DISPONIBLES.map((c) => c.id);
+  let cadenasActivas = Array.isArray(e.cadenasActivas) ? e.cadenasActivas.filter((c) => ids.includes(c)) : ids;
+  if (!cadenasActivas.length) cadenasActivas = ids;
+  const cadena = cadenasActivas.includes(e.cadena) ? e.cadena : cadenasActivas[0];
+  const tema: Tema = e.tema === 'claro' || e.tema === 'oscuro' ? e.tema : 'sistema';
+  return { ...e, perfil: normalizarPerfil(e.perfil), cadenasActivas, cadena, tema };
 }
 
 export type EstadoPrecios = { precios: Precios | null; error: string | null; cargando: boolean };

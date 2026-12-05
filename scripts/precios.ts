@@ -2,7 +2,8 @@
 //
 // Fuente: EasyCompra-datos (https://github.com/elopositor/EasyCompra-datos), que cada día
 // a las 06:00 UTC publica el catálogo online de Mercadona, Dia, Carrefour y Lidl leído de
-// sus webs. Uso personal y no comercial.
+// sus webs. Aldi no está ahí: se lee de su propia web (ver scripts/aldi.ts).
+// Uso personal y no comercial.
 //
 // Uso:  node scripts/precios.ts            (descarga)
 //       PRECIOS_DIR=/ruta node scripts/precios.ts   (lee <cadena>.json de una carpeta)
@@ -11,6 +12,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { EXCLUIR_SIEMPRE, INGREDIENTES, type Ingrediente } from '../src/data/ingredientes.ts';
+import { descargarAldi } from './aldi.ts';
 import { gramosEnvase, norm, precioPorKgDetalle, type ProductoCrudo } from '../src/lib/precio.ts';
 
 const BASE = 'https://raw.githubusercontent.com/elopositor/EasyCompra-datos/main/';
@@ -110,10 +112,33 @@ async function main() {
     console.log(`${nombre}: ${productos.length} productos, ${encontrados}/${INGREDIENTES.length} ingredientes encontrados`);
   }
 
+  // Aldi: si su web falla, se publica igual con el resto de cadenas.
+  let aldi: ProductoCrudo[] | null = null;
+  try {
+    aldi = process.env.PRECIOS_DIR
+      ? ((await leerJson('aldi.json').catch(() => null)) as ProductoCrudo[] | null)
+      : await descargarAldi((m) => console.warn(m));
+  } catch (e) {
+    console.warn(`Aviso: sin precios de Aldi hoy (${(e as Error).message})`);
+  }
+  if (aldi?.length) {
+    cadenas.push({ id: 'aldi', nombre: 'Aldi', productos: aldi.length, fresco: true });
+    let encontrados = 0;
+    for (const ing of INGREDIENTES) {
+      const opciones = candidatos(aldi, ing).slice(0, ALTERNATIVAS);
+      if (opciones.length) {
+        (ingredientes[ing.id] ??= {}).aldi = opciones;
+        encontrados++;
+      }
+    }
+    console.log(`Aldi: ${aldi.length} productos, ${encontrados}/${INGREDIENTES.length} ingredientes encontrados`);
+    if (process.env.ALDI_GUARDAR) await writeFile(process.env.ALDI_GUARDAR, JSON.stringify(aldi));
+  }
+
   const resultado = {
     generado: new Date().toISOString(),
     fuente: {
-      nombre: 'EasyCompra-datos',
+      nombre: aldi?.length ? 'EasyCompra-datos y web de Aldi' : 'EasyCompra-datos',
       url: 'https://github.com/elopositor/EasyCompra-datos',
       actualizado: indice.updated_at,
     },

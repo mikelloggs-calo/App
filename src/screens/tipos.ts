@@ -4,7 +4,7 @@ import type { Actualizar, Estado, EstadoPrecios } from '../lib/estado.ts';
 /** Pestañas de la barra inferior. */
 export type Pestana = 'hoy' | 'entreno' | 'comidas' | 'compra' | 'menu';
 /** Páginas a pantalla completa (con botón "atrás"). */
-export type Pagina = 'perfil' | 'rutinas' | 'progreso' | 'copia';
+export type Pagina = 'perfil' | 'rutinas' | 'progreso' | 'copia' | 'ajustes';
 export type Destino = Pestana | Pagina;
 
 export interface PropsPantalla {
