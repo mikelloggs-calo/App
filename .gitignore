@@ -1,5 +1,5 @@
 node_modules/
 dist/
 # Se genera cada día en GitHub Actions con `npm run precios`
-public/data/precios.json
+public/data/
 .DS_Store
