@@ -21,16 +21,23 @@ export interface Ingrediente {
   liquido?: boolean;
   buscar: string;
   excluir?: string;
+  /**
+   * Descarta productos por la categoría de la tienda (solo la da Aldi): p. ej. la pechuga de
+   * pollo de charcutería o la cebolla picada congelada, que por el nombre parecen frescas.
+   */
+  excluirCategoria?: string;
 }
 
 export const INGREDIENTES: Ingrediente[] = [
   // ---- Carne y pescado ----
   { id: 'pollo', nombre: 'Pechuga de pollo', seccion: 'Carne y pescado',
     buscar: '^(filetes? (de )?)?pechugas? (entera |fileteada |de pollo entera )?(de )?pollo',
-    excluir: 'empanad|asad|cocid|loncha|fiambre|nugget|marinad|rellen|cordon|kebab|hamburg|brocheta|salchich|croquet|tiras|caldo|sandwich|pizza|ensalada|plato|curry|al ajillo|adobad|tikka|teriyaki|bbq|barbacoa|mostaza|limon|finas hierbas|especiad' },
+    excluir: 'empanad|asad|cocid|loncha|fiambre|nugget|marinad|rellen|cordon|kebab|hamburg|brocheta|salchich|croquet|tiras|caldo|sandwich|pizza|ensalada|plato|curry|al ajillo|adobad|tikka|teriyaki|bbq|barbacoa|mostaza|limon|finas hierbas|especiad|braseada',
+    excluirCategoria: 'charcuteria' },
   { id: 'pavo', nombre: 'Pechuga de pavo fresca', seccion: 'Carne y pescado',
     buscar: '^(filetes? (de )?|solomillos? (de )?)?(pechuga de )?pavo',
-    excluir: 'contramuslo|muslo|loncha|fiambre|cocid|asad|braseado|finas|ahumad|picad|hamburg|salchich|empanad|marinad|adobad|jamon|chopped|tacos|taquitos|mortadela|nugget|croquet|al horno|sandwich|bacon|pate|rellen|kebab|brocheta|especiad|bbq|barbacoa' },
+    excluir: 'contramuslo|muslo|loncha|fiambre|cocid|asad|braseado|finas|ahumad|picad|hamburg|salchich|empanad|marinad|adobad|jamon|chopped|tacos|taquitos|mortadela|nugget|croquet|al horno|sandwich|bacon|pate|rellen|kebab|brocheta|especiad|bbq|barbacoa',
+    excluirCategoria: 'charcuteria' },
   { id: 'ternera', nombre: 'Filetes de vacuno (añojo)', seccion: 'Carne y pescado',
     buscar: '^(filetes? (finos? )?(de )?(primera (de )?)?(vacuno|ternera|anojo)|escalopin(es)? de (vacuno|ternera|anojo)|(ternera|anojo) (en )?filetes)',
     excluir: 'empanad|rellen|hamburg|picad|marinad|adobad|guisad|cocid|asad|estofad|albondig|salsa|plato' },
@@ -68,8 +75,8 @@ export const INGREDIENTES: Ingrediente[] = [
     buscar: '^(yogur |postre lacteo )?(tipo )?skyr( natural)?|skyr natural',
     excluir: 'fresa|frutas|melocoton|vainilla|arandano|mango|frambuesa|frutos rojos|limon|cereza|pina|bebible|liquido|coco|platano' },
   { id: 'yogur_griego', nombre: 'Yogur griego natural', seccion: 'Lácteos y huevos',
-    buscar: '^yogur (estilo )?griego natural',
-    excluir: 'ligero|light|azucar|edulcorad|fresa|frutas|miel|nueces|vainilla|stracciatella|limon|coco|cereza|frambuesa|arandano|mango|bebible|proteina' },
+    buscar: '^yogur (al )?(estilo )?griego natural|^yogur natural (al )?estilo griego',
+    excluir: 'ligero|light|azucar|edulcorad|fresa|frutas|miel|nueces|vainilla|stracciatella|limon|coco|cereza|frambuesa|arandano|mango|bebible|proteina|soja|sojasun' },
   { id: 'tofu', nombre: 'Tofu', seccion: 'Lácteos y huevos',
     buscar: '^tofu',
     excluir: 'ahumado.*salsa|postre|bebida' },
@@ -80,7 +87,7 @@ export const INGREDIENTES: Ingrediente[] = [
     excluir: 'weetabix|oatibix|bebida|chocolate|cacao|miel|frutas|galleta|barrita|crunchy|granola|muesli|gel|champu|crema|jabon|leche|pudding|porridge|tortitas|instant|sobres|vasito' },
   { id: 'arroz', nombre: 'Arroz', seccion: 'Despensa',
     buscar: '^arroz (redondo|largo|extra|vaporizado|basmati|integral|bomba|jazmin|thai|categoria extra|grano largo|blanco)',
-    excluir: 'vasito|microondas|cocido|precocinad|listo|bebida|leche|tortitas|hinchado|inflado|con leche|paella preparada|salvaje mezcla|con verduras|tres delicias|perro|gato|sushi|harina|risotto con|setas|ajo|tomate|pollo|curry' },
+    excluir: 'vasito|tarrina|microondas|cocido|precocinad|listo|bebida|leche|tortitas|hinchado|inflado|con leche|paella preparada|salvaje mezcla|con verduras|tres delicias|perro|gato|sushi|harina|risotto con|setas|ajo|tomate|pollo|curry' },
   { id: 'pasta', nombre: 'Pasta integral', seccion: 'Despensa',
     buscar: '^(macarron(es)?|espaguetis?|spaghetti|tallarines|penne|pasta|fusilli|tiburones|plumas|hélices|helices|caracolas|lazos)( de)?( trigo)? integral|^(pasta|macarron(es)?|espaguetis?|spaghetti|tallarines|penne|fusilli|plumas|helices) .*integral',
     excluir: 'tomate|espinaca|vegetal|rellen|fresca.*rellen|ensalada|plato|salsa|lasaña|lasana|canelon|tortellini|ravioli|gnocchi|legumbre|lenteja|garbanzo|guisante' },
@@ -106,10 +113,10 @@ export const INGREDIENTES: Ingrediente[] = [
     buscar: '^aceite (de oliva )?virgen extra|^aceite de oliva virgen extra',
     excluir: 'spray|aroma|ajo|guindilla|trufa|limon|albahaca|romero|oregano|picual.*gourmet|pack|garrafa 5' },
   { id: 'nueces', nombre: 'Nueces peladas', seccion: 'Despensa',
-    buscar: '^(nuez|nueces)\\b.*pelad|^nueces (en )?mitades',
+    buscar: '^(nuez|nueces)\\b.*pelad|^nueces (en )?mitades|^nueces naturales\\b',
     excluir: 'macadamia|pecan|brasil|india|anacardo|chocolate|miel|caramel|cubierta|surtido|coctel|mix|con cascara|crema|pan|galleta|tarta|moscada' },
   { id: 'crema_cacahuete', nombre: 'Crema de cacahuete', seccion: 'Despensa',
-    buscar: '^crema (100 ?% )?de cacahuete',
+    buscar: '^crema (100 ?% )?(de )?cacahuete',
     excluir: 'chocolate|cacao|bombon|barrita|galleta|helado|tarta|relleno|miel' },
 
   // ---- Fruta y verdura ----
@@ -120,7 +127,7 @@ export const INGREDIENTES: Ingrediente[] = [
     buscar: '^manzanas? (golden|royal gala|gala|fuji|pink lady|granny|reineta|roja|verde|red delicious|ecologica|pink|starking|cripps)',
     excluir: 'zumo|compota|pure|chips|deshidratad|seca|tarta|bebida|mermelada|vinagre|sidra|gel|champu|smoothie|bolsita|yogur|asada' },
   { id: 'frutos_rojos', nombre: 'Frutos rojos congelados', seccion: 'Congelados',
-    buscar: '(frutos (rojos|del bosque)|frutas del bosque).*congelad|congelad.*(frutos rojos|frutos del bosque|frutas del bosque)|^frutos rojos|^frutos del bosque|^mezcla de frutos rojos',
+    buscar: '(frutos (rojos|del bosque)|frutas del bosque).*congelad|congelad.*(frutos rojos|frutos del bosque|frutas del bosque)|^frutos rojos|^frutos del bosque|^frutas del bosque|^mezcla de frutos rojos',
     excluir: 'yogur|helado|zumo|mermelada|bebida|infusion|te |tarta|bizcocho|smoothie|sirope|muesli|granola|barrita|deshidratad|liofiliz|chocolate|kefir|postre|batido|bolsita|galleta|cereal' },
   { id: 'aguacate', nombre: 'Aguacates', seccion: 'Fruta y verdura',
     buscar: '^aguacates?( hass| maduro| listo| ecologico| bolsa| malla| tropical| extra)?\\b',
@@ -135,14 +142,16 @@ export const INGREDIENTES: Ingrediente[] = [
     buscar: '^tomates? (pera|canario|ensalada|rama|en rama|maduro|raf|kumato|cherry|redondo|liso|de ensalada|para ensalada|corazon de buey|rosa|daniela|bola|monterosa|barbaro)',
     excluir: 'triturad|frito|seco|zumo|salsa|ketchup|gazpacho|concentrad|pelado|tamizad|rallad|pure|chips|deshidratad|confitad|mermelada|semillas|crema|sopa' },
   { id: 'pimiento', nombre: 'Pimientos', seccion: 'Fruta y verdura',
-    buscar: '^pimientos? (rojos?|verdes?|amarillos?|italianos?|tricolor|asar|california|lamuyo|de freir|surtidos?)',
-    excluir: 'trozos|asados|piquillo|rellen|morron|tiras|conserva|lata|bote|pimenton|en aceite|salsa|crema|chips|padron|choricero|guindilla|molido|cayena|escabeche' },
+    buscar: '^pimientos? (dulces? )?(rojos?|verdes?|amarillos?|italianos?|tricolor|asar|california|lamuyo|de freir|surtidos?)',
+    excluir: 'trozos|asados|piquillo|rellen|morron|tiras|conserva|lata|bote|pimenton|en aceite|salsa|crema|chips|padron|choricero|guindilla|molido|cayena|escabeche',
+    excluirCategoria: 'congelad' },
   { id: 'calabacin', nombre: 'Calabacín', seccion: 'Fruta y verdura',
     buscar: '^calabacin(es)?( verde| blanco| ecologico| espiralizado| troceado| en rodajas| congelado)?\\b',
     excluir: 'crema|pure|tortilla|lasaña|lasana|rellen|hamburg|gratinad|pizza|sopa|chips|tortitas' },
   { id: 'cebolla', nombre: 'Cebollas', seccion: 'Fruta y verdura',
     buscar: '^cebollas?( dulces?| blancas?| moradas?| rojas?| amarillas?| de figueres| tiernas?| malla| bolsa| ecologicas?| grano de oro)?\\b',
-    excluir: 'granulad|molid|aperitivo|frita|crujiente|caramelizada|confitada|polvo|deshidratad|en vinagre|encurtid|aros|cebolleta|cebollino|sopa|crema|tortilla|salsa|chips|pizza|ajo y cebolla|mermelada' },
+    excluir: 'granulad|molid|aperitivo|frita|crujiente|caramelizada|confitada|polvo|deshidratad|en vinagre|encurtid|aros|cebolleta|cebollino|sopa|crema|tortilla|salsa|chips|pizza|ajo y cebolla|mermelada|picad|congelad',
+    excluirCategoria: 'congelad' },
   { id: 'zanahoria', nombre: 'Zanahorias', seccion: 'Fruta y verdura',
     buscar: '^zanahorias?( baby| ecologicas?| ralladas?| bolsa| malla| en tiras| troceadas| mini| enteras)?\\b',
     excluir: 'zumo|crema|pure|tarta|bizcocho|mezcla|coliflor|guisantes|menestra|salteado|chips|batido|smoothie|cake' },
@@ -167,5 +176,7 @@ export const INGREDIENTES_POR_ID: Record<string, Ingrediente> = Object.fromEntri
 /** Palabras que descartan un producto para cualquier ingrediente (comida de mascotas, droguería…). */
 export const EXCLUIR_SIEMPRE =
   // Reclamos de dieta o de "fitness" en el nombre: la app evita mostrarlos a propósito.
+  // "0 %", "0%", "00%" y "0,0%" (pero no "100%" ni "50%").
   '(alto|rico|altos|ricos) en proteina|\\+ ?pro\\b|proteico|\\blight\\b|ligero|zero\\b|fitness|\\bfit\\b|quemagrasa|adelgaz|'
+  + '(?<![\\d.,])0+(?:[.,]0+)? ?%|'
   + '\\b(perro|perros|gato|gatos|mascota|cachorro|felino|canino)\\b|champu|\\bgel\\b|jabon|desodorante|colonia|crema corporal|crema facial|mascarilla|ambientador|detergente|suavizante|limpiador|papilla|potito|infantil|bebe\\b|maquillaje|locion|exfoliante|balsamo|vela\\b';

@@ -295,3 +295,183 @@ export function combinarPrecios(indice: IndicePrecios, datos: Record<string, Ing
   for (const c of cadenas) for (const [ing, ops] of Object.entries(datos[c.id])) (ingredientes[ing] ??= {})[c.id] = ops;
   return { generado: indice.generado, fuente: indice.fuente, cadenas, ingredientes };
 }
+
+// ---------------------------------------------------------------------------------------
+// Carga en la app: el índice y solo los archivos de las cadenas activas, en paralelo.
+// Independiente de React para poder probarlo; `usePrecios` (estado.ts) lo envuelve.
+// ---------------------------------------------------------------------------------------
+
+export type PedirJson = (ruta: string, signal: AbortSignal) => Promise<unknown>;
+
+/** Petición real: rutas relativas para que funcione igual en / que en /App/ (GitHub Pages). */
+export const pedirJsonPrecios: PedirJson = async (ruta, signal) => {
+  // no-cache: revalida con el servidor (304 si no ha cambiado) y sin red usa la copia del SW.
+  const r = await fetch(`./data/precios/${ruta}`, { cache: 'no-cache', signal });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.json();
+};
+
+export interface FotoCarga {
+  indice: IndicePrecios | null;
+  errorIndice: string | null;
+  /** Cadenas ya cargadas (se conservan aunque se desactiven: no se vuelven a pedir). */
+  datos: Readonly<Record<string, IngredientesCadena>>;
+  /** Cadenas activas cuyo archivo falló, con el motivo. */
+  fallos: Readonly<Record<string, string>>;
+}
+
+const mensaje = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+export class CargadorPrecios {
+  private foto: FotoCarga = { indice: null, errorIndice: null, datos: {}, fallos: {} };
+  private oyentes = new Set<() => void>();
+  private enCurso = new Map<string, AbortController>();
+  private ctlIndice: AbortController | null = null;
+  /** null = todas las del índice. */
+  private activas: readonly string[] | null = null;
+  private pedir: PedirJson;
+
+  constructor(pedir: PedirJson = pedirJsonPrecios) {
+    this.pedir = pedir;
+  }
+
+  suscribir = (oyente: () => void) => {
+    this.oyentes.add(oyente);
+    return () => {
+      this.oyentes.delete(oyente);
+    };
+  };
+
+  obtener = (): FotoCarga => this.foto;
+
+  private cambiar(cambio: Partial<FotoCarga>) {
+    this.foto = { ...this.foto, ...cambio };
+    for (const o of this.oyentes) o();
+  }
+
+  /** Pide el índice (una vez; se reintenta si falló o se canceló). */
+  iniciar() {
+    if (this.foto.indice || this.ctlIndice) return;
+    const ctl = new AbortController();
+    this.ctlIndice = ctl;
+    if (this.foto.errorIndice) this.cambiar({ errorIndice: null });
+    this.pedir('index.json', ctl.signal)
+      .then(leerIndice)
+      .then(
+        (indice) => {
+          if (ctl.signal.aborted) return;
+          this.ctlIndice = null;
+          this.cambiar({ indice });
+          this.sincronizar();
+        },
+        (e) => {
+          if (ctl.signal.aborted) return;
+          this.ctlIndice = null;
+          this.cambiar({ errorIndice: mensaje(e) });
+        },
+      );
+  }
+
+  /** Cambia las cadenas activas: cancela lo que ya no hace falta y pide lo que falta. */
+  activar(ids: readonly string[] | null) {
+    this.activas = ids;
+    this.sincronizar();
+  }
+
+  /** Ids activos que existen en el índice (en su orden). */
+  idsActivos(): string[] {
+    const { indice } = this.foto;
+    if (!indice) return [];
+    return indice.cadenas.map((c) => c.id).filter((id) => !this.activas || this.activas.includes(id));
+  }
+
+  private sincronizar() {
+    if (!this.foto.indice) return;
+    const ids = this.idsActivos();
+    for (const [id, ctl] of this.enCurso)
+      if (!ids.includes(id)) {
+        ctl.abort();
+        this.enCurso.delete(id);
+      }
+    // Un fallo de una cadena desactivada se olvida: al volver a activarla se reintenta.
+    const fallos = Object.fromEntries(Object.entries(this.foto.fallos).filter(([id]) => ids.includes(id)));
+    if (Object.keys(fallos).length !== Object.keys(this.foto.fallos).length) this.cambiar({ fallos });
+    for (const id of ids) {
+      if (this.foto.datos[id] || this.foto.fallos[id] || this.enCurso.has(id)) continue;
+      this.cargarCadena(id);
+    }
+  }
+
+  private cargarCadena(id: string) {
+    const ctl = new AbortController();
+    this.enCurso.set(id, ctl);
+    const fin = () => {
+      if (this.enCurso.get(id) === ctl) this.enCurso.delete(id);
+    };
+    this.pedir(`${id}.json`, ctl.signal)
+      .then(decodificarCadena)
+      .then(
+        (ing) => {
+          if (ctl.signal.aborted) return;
+          fin();
+          this.cambiar({ datos: { ...this.foto.datos, [id]: ing } });
+        },
+        (e) => {
+          if (ctl.signal.aborted) return;
+          fin();
+          this.cambiar({ fallos: { ...this.foto.fallos, [id]: mensaje(e) } });
+        },
+      );
+  }
+
+  /** Cancela todo lo que esté en marcha (al desmontar). Lo ya cargado se conserva. */
+  cerrar() {
+    this.ctlIndice?.abort();
+    this.ctlIndice = null;
+    for (const ctl of this.enCurso.values()) ctl.abort();
+    this.enCurso.clear();
+  }
+}
+
+export interface ResumenCarga {
+  precios: Precios | null;
+  error: string | null;
+  cargando: boolean;
+  /** Ids de las cadenas activas que no se pudieron cargar. */
+  fallidas: string[];
+  /** Ids de las cadenas activas que aún se están descargando. */
+  pendientes: string[];
+}
+
+/**
+ * Lo que ve la app a partir del estado de la carga. Mientras se descarga la primera tanda
+ * (`yaMostrado` falso) no se enseñan precios a medias, para que la tienda elegida no cambie
+ * de golpe; después, al activar otra cadena se siguen viendo las ya cargadas mientras llega.
+ */
+export function resumirCarga(foto: FotoCarga, activas: readonly string[] | null, yaMostrado: boolean): ResumenCarga {
+  const { indice } = foto;
+  if (!indice) {
+    return { precios: null, error: foto.errorIndice, cargando: !foto.errorIndice, fallidas: [], pendientes: [] };
+  }
+  const ids = indice.cadenas.map((c) => c.id).filter((id) => !activas || activas.includes(id));
+  const fallidas = ids.filter((id) => foto.fallos[id]);
+  const cargadas = ids.filter((id) => foto.datos[id]);
+  const pendientes = ids.filter((id) => !foto.datos[id] && !foto.fallos[id]);
+  const nombre = (id: string) => indice.cadenas.find((c) => c.id === id)?.nombre ?? id;
+  if (!ids.length) {
+    return { precios: null, error: 'Hoy no hay precios de los supermercados elegidos', cargando: false, fallidas, pendientes };
+  }
+  if (pendientes.length && (!yaMostrado || !cargadas.length)) {
+    return { precios: null, error: null, cargando: true, fallidas, pendientes };
+  }
+  if (!cargadas.length) {
+    return {
+      precios: null,
+      error: `No se han podido cargar los precios de ${fallidas.map(nombre).join(', ')}`,
+      cargando: false,
+      fallidas,
+      pendientes,
+    };
+  }
+  return { precios: combinarPrecios(indice, foto.datos, cargadas), error: null, cargando: false, fallidas, pendientes };
+}

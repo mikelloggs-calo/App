@@ -42,7 +42,7 @@ export default function PerfilPantalla({ estado, actualizar, volver }: PropsPant
   const [recuperado, setRecuperado] = useState(inicio.recuperado);
   const [confirmarSalida, setConfirmarSalida] = useState(false);
   const refConfirmar = useRef<HTMLDivElement>(null);
-  const [direccion, setDireccion] = useState<'sube' | 'baja'>('sube');
+  const [direccion, setDireccion] = useState<'sube' | 'baja' | null>(null);
 
   const cambios = hayCambios(b, guardado);
   const perfil = borradorAPerfil(b);
@@ -161,7 +161,7 @@ export default function PerfilPantalla({ estado, actualizar, volver }: PropsPant
               </button>
               <output className="perfil-valor" aria-live="polite" aria-atomic="true">
                 <span className="perfil-numero-caja">
-                  <span key={raciones} className="perfil-numero num" data-direccion={direccion}>{raciones}</span>
+                  <span key={raciones} className="perfil-numero num" data-direccion={direccion ?? undefined}>{raciones}</span>
                 </span>
                 <span className="perfil-unidad">{raciones === 1 ? 'persona' : 'personas'}</span>
               </output>

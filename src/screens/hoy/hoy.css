@@ -4,7 +4,7 @@
 .hoy .hoy-tinta { color: var(--tinta); font-weight: 600; }
 .hoy .h2 { text-wrap: balance; }
 .hoy .titulo { text-wrap: balance; }
-.hoy .hoy-ajustes { color: var(--suave); margin-right: -10px; }
+.hoy .hoy-ajustes { flex: none; color: var(--suave); margin-right: -10px; }
 .hoy-botones { display: flex; flex-wrap: wrap; gap: 8px; }
 .hoy-botones .boton { flex: 1 1 auto; }
 
@@ -35,8 +35,8 @@
 }
 .hoy-meta { margin: 0; font-size: 15px; color: var(--sobre-suave); }
 .hoy-meta b { color: var(--sobre-acento); font-weight: 600; }
-.hoy-hero-fila { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.hoy-reloj { flex: none; font-family: var(--titulo); font-size: 30px; font-weight: 600; letter-spacing: -0.01em; }
+.hoy-hero-fila { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.hoy-reloj { flex: none; font-family: var(--titulo); font-size: 22px; font-weight: 600; letter-spacing: -0.01em; }
 .hoy-avance { display: flex; flex-direction: column; gap: 10px; margin: 4px 0 6px; }
 .hoy .hoy-hero .barra { background: color-mix(in srgb, var(--sobre-acento) 24%, transparent); }
 .hoy .hoy-hero .barra > span { background: var(--sobre-acento); }
@@ -95,7 +95,7 @@
 .hoy-dia.e-planificado .hoy-marca,
 .hoy-dia.e-hoy.con-rutina .hoy-marca { background: var(--acento-tinte); color: var(--acento); }
 .hoy-dia.e-hecho .hoy-marca { background: var(--acento); color: var(--sobre-acento); }
-.hoy-dia.e-sin-hacer .hoy-marca { border: 2px dashed var(--linea); }
+.hoy-dia.e-sin-hacer .hoy-marca { border: 2px dashed var(--linea-fuerte); }
 .hoy-dia.e-hoy .hoy-marca { border-color: var(--acento); color: var(--acento); font-weight: 700; }
 .hoy-dia.e-hoy .hoy-letra { color: var(--acento); }
 
@@ -104,7 +104,7 @@
 .hoy-punto { width: 12px; height: 12px; border-radius: 999px; display: inline-block; border: 2px solid transparent; }
 .hoy-punto.e-hecho { background: var(--acento); }
 .hoy-punto.e-planificado { background: var(--acento-tinte); }
-.hoy-punto.e-sin-hacer { border: 2px dashed var(--linea); }
+.hoy-punto.e-sin-hacer { border: 2px dashed var(--linea-fuerte); }
 .hoy-punto.e-descanso { background: var(--linea-suave); }
 
 /* Tira de cifras: tres números en una fila, separados por filetes. */

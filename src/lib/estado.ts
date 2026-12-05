@@ -1,7 +1,8 @@
 // Estado de la app guardado en el propio iPhone (localStorage).
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { RUTINAS_INICIALES, SEMANA_INICIAL, type Rutina } from '../data/ejercicios.ts';
 import type { Precios } from './compra.ts';
+import { CargadorPrecios, resumirCarga, type IndicePrecios } from './precio.ts';
 import type { Sesion } from './entreno.ts';
 import { PERFIL_INICIAL, normalizarPerfil, type Perfil } from './nutricion.ts';
 import { generarPlan, type PlanSemana } from './plan.ts';
@@ -119,24 +120,47 @@ function limpiar(datos: Partial<Estado>): Estado {
   return { ...e, perfil: normalizarPerfil(e.perfil), cadenasActivas, cadena, tema };
 }
 
-export type EstadoPrecios = { precios: Precios | null; error: string | null; cargando: boolean };
+export interface EstadoPrecios {
+  precios: Precios | null;
+  error: string | null;
+  cargando: boolean;
+  /** Índice publicado (supermercados, nº de productos y tamaño de cada archivo). */
+  indice?: IndicePrecios | null;
+  /** Ids de las cadenas activas cuyo archivo no se pudo cargar (las demás funcionan igual). */
+  fallidas?: string[];
+  /** Ids de las cadenas activas que aún se están descargando. */
+  pendientes?: string[];
+}
 
-export function usePrecios(): EstadoPrecios {
-  const [st, setSt] = useState<EstadoPrecios>({ precios: null, error: null, cargando: true });
+/**
+ * Precios del día: descarga data/precios/index.json y solo los archivos de `cadenasActivas`
+ * (todas si no se indica), en paralelo. Si cambian las activas, cancela lo que ya no hace
+ * falta y no vuelve a pedir lo que ya tiene. `precios.cadenas` solo lleva las cargadas.
+ */
+export function usePrecios(cadenasActivas?: readonly string[]): EstadoPrecios {
+  const [cargador] = useState(() => new CargadorPrecios());
+  const foto = useSyncExternalStore(cargador.suscribir, cargador.obtener, cargador.obtener);
+  // Clave estable: el array puede ser nuevo en cada render aunque tenga lo mismo.
+  const clave = cadenasActivas ? [...new Set(cadenasActivas)].sort().join(',') : null;
+  const activas = useMemo(() => (clave == null ? null : clave.split(',').filter(Boolean)), [clave]);
+
   useEffect(() => {
-    let vivo = true;
-    fetch('./data/precios.json', { cache: 'no-cache' })
-      .then((r) => {
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        return r.json();
-      })
-      .then((precios: Precios) => vivo && setSt({ precios, error: null, cargando: false }))
-      .catch((e: Error) => vivo && setSt({ precios: null, error: e.message, cargando: false }));
-    return () => {
-      vivo = false;
-    };
-  }, []);
-  return st;
+    cargador.activar(activas);
+  }, [cargador, activas]);
+  useEffect(() => {
+    cargador.iniciar();
+    return () => cargador.cerrar();
+  }, [cargador]);
+
+  // Una vez enseñados los precios, activar otra cadena no vuelve a mostrar "cargando".
+  const [yaMostrado, setYaMostrado] = useState(false);
+  const resumen = useMemo(() => resumirCarga(foto, activas, yaMostrado), [foto, activas, yaMostrado]);
+  if (resumen.precios && !yaMostrado) setYaMostrado(true);
+
+  return useMemo(
+    () => ({ ...resumen, indice: foto.indice }),
+    [resumen, foto.indice],
+  );
 }
 
 /** Re-renderiza cada segundo mientras `activo` (cronómetros). */

@@ -2,10 +2,14 @@
 <html lang="es">
   <head>
     <meta charset="utf-8" />
+    <!-- Al construir, vite.config.ts inserta aquí la Content-Security-Policy (src/lib/seguridad.ts).
+         En desarrollo no se pone: Vite usa estilos y scripts en línea para recargar en caliente. -->
+    <meta name="referrer" content="no-referrer" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="description" content="Entrenamiento, plan de comidas y lista de la compra con precios reales de supermercados." />
-    <meta name="theme-color" content="#f3f2ee" />
-    <meta name="color-scheme" content="light" />
+    <!-- App.tsx ajusta theme-color y color-scheme al tema elegido en Ajustes. -->
+    <meta name="theme-color" content="#f2f3f6" />
+    <meta name="color-scheme" content="light dark" />
     <meta name="format-detection" content="telephone=no" />
     <!-- iOS: abrir a pantalla completa al lanzarla desde la pantalla de inicio -->
     <meta name="mobile-web-app-capable" content="yes" />
@@ -19,9 +23,6 @@
     <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
     <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" crossorigin href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" />
   </head>
   <body>
     <div id="root"></div>

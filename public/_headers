@@ -1,0 +1,30 @@
+# Cabeceras HTTP para Cloudflare Pages o Netlify (en GitHub Pages este archivo no tiene efecto:
+# Pages no permite cabeceras propias; allí la CSP va solo en la <meta> de index.html).
+# La CSP sale de politicaCSP() en src/lib/seguridad.ts; una prueba comprueba que coinciden.
+# Como cabecera, además de la <meta>, añade frame-ancestors (impide meter la app en un iframe).
+
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://prod-mercadona.imgix.net https://www.dia.es https://static.carrefour.es https://www.lidl.es https://s7g10.scene7.com https://prd.an-pcm.com; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types 'none'; upgrade-insecure-requests; frame-ancestors 'none'
+  Referrer-Policy: no-referrer
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Resource-Policy: same-origin
+  Strict-Transport-Security: max-age=31536000
+  Permissions-Policy: accelerometer=(), autoplay=(self), bluetooth=(), camera=(), display-capture=(), encrypted-media=(), fullscreen=(self), geolocation=(), gyroscope=(), hid=(), idle-detection=(), magnetometer=(), microphone=(), midi=(), payment=(), picture-in-picture=(), publickey-credentials-get=(), screen-wake-lock=(), serial=(), usb=(), web-share=(self), xr-spatial-tracking=(), browsing-topics=()
+
+# Recursos con hash en el nombre: no cambian nunca.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Siempre se revalidan: la página, el service worker, el manifest y los precios del día.
+/
+  Cache-Control: no-cache
+/index.html
+  Cache-Control: no-cache
+/sw.js
+  Cache-Control: no-cache
+/manifest.webmanifest
+  Cache-Control: no-cache
+/data/*
+  Cache-Control: no-cache

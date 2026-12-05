@@ -31,7 +31,7 @@ export default function HoyPantalla({ estado, actualizar, precios, ir }: PropsPa
           ante={fechaLarga(new Date())}
           titulo={saludo(nombre)}
           accion={
-            <button type="button" className="icono-boton hoy-ajustes pulsable" aria-label="Ajustes" onClick={() => ir('ajustes')}>
+            <button type="button" className="icono-boton hoy-ajustes" aria-label="Ajustes" onClick={() => ir('ajustes')}>
               <Icono nombre="ajustes" />
             </button>
           }
@@ -83,8 +83,8 @@ function Bienvenida({ ir, estilo }: { ir: Ir; estilo: CSSProperties }) {
         de comidas y tu lista de la compra.
       </p>
       <div className="hoy-botones">
-        <button type="button" className="boton pulsable" onClick={() => ir('perfil')}>Configurar preferencias</button>
-        <button type="button" className="boton secundario pulsable" onClick={() => ir('ajustes')}>Tema y supermercados</button>
+        <button type="button" className="boton" onClick={() => ir('perfil')}>Configurar preferencias</button>
+        <button type="button" className="boton secundario" onClick={() => ir('ajustes')}>Tema y supermercados</button>
       </div>
     </section>
   );
@@ -119,7 +119,7 @@ function EntrenoHoy({ estado, hoy, actualizar, ir, estilo }: {
         <h2 className="hoy-rutina" id="hoy-entreno">{rutina.nombre}</h2>
         <p className="hoy-meta">{resumenRutina(rutina)}</p>
         {rutina.ejercicios.length > 0 && <ListaEjercicios rutina={rutina} />}
-        <button type="button" className="boton bloque hoy-cta pulsable" onClick={() => empezar(rutina)}>
+        <button type="button" className="boton bloque hoy-cta" onClick={() => empezar(rutina)}>
           <Icono nombre="play" tam={18} /> Empezar entreno
         </button>
       </section>
@@ -146,9 +146,9 @@ function EntrenoHoy({ estado, hoy, actualizar, ir, estilo }: {
       </p>
       <div className="hoy-botones">
         {!hecho && !proximo && (
-          <button type="button" className="boton pulsable" onClick={() => ir('rutinas')}>Planificar semana</button>
+          <button type="button" className="boton" onClick={() => ir('rutinas')}>Planificar semana</button>
         )}
-        <button type="button" className="boton secundario pulsable" onClick={() => empezar(null)}>
+        <button type="button" className="boton secundario" onClick={() => empezar(null)}>
           <Icono nombre="mas" tam={18} /> Entreno libre
         </button>
       </div>
@@ -171,11 +171,11 @@ function SesionEnCurso({ sesion, ir, estilo }: { sesion: Sesion; ir: Ir; estilo:
   const siguiente = siguienteEjercicio(sesion);
   return (
     <section className="tarjeta hoy-hero" style={estilo} aria-labelledby="hoy-entreno">
-      <p className="hoy-ante fila-inicio"><span className="hoy-vivo" aria-hidden="true" /> Entreno en curso</p>
       <div className="hoy-hero-fila">
-        <h2 className="hoy-rutina" id="hoy-entreno">{sesion.nombre}</h2>
+        <p className="hoy-ante fila-inicio"><span className="hoy-vivo" aria-hidden="true" /> Entreno en curso</p>
         <Cronometro inicio={sesion.inicio} />
       </div>
+      <h2 className="hoy-rutina" id="hoy-entreno">{sesion.nombre}</h2>
       {st.total > 0 && (
         <div className="hoy-avance">
           <p className="hoy-meta num">
@@ -184,7 +184,7 @@ function SesionEnCurso({ sesion, ir, estilo }: { sesion: Sesion; ir: Ir; estilo:
           <Barra pct={(st.hechas / st.total) * 100} etiqueta="Series hechas" />
         </div>
       )}
-      <button type="button" className="boton bloque hoy-cta pulsable" onClick={() => ir('entreno')}>
+      <button type="button" className="boton bloque hoy-cta" onClick={() => ir('entreno')}>
         <Icono nombre="play" tam={18} /> Continuar entreno
       </button>
     </section>

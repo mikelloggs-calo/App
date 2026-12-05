@@ -211,6 +211,18 @@ p { text-wrap: pretty; }
 }
 .tarjeta.acento { background: var(--acento); color: var(--sobre-acento); box-shadow: none; }
 .tarjeta.acento .suave { color: var(--sobre-acento); opacity: 0.85; }
+/* En oscuro, la tarjeta destacada es cobalto profundo (el de la marca) en vez del acento claro:
+   dentro de ella se redefinen --acento y --sobre-acento para que botones y barras sigan cuadrando. */
+:root[data-tema='oscuro'] .tarjeta.acento {
+  --acento: #2643c4; --sobre-acento: #ffffff; --acento-tinte: rgb(255 255 255 / 0.14);
+  background: var(--acento); box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-tema='claro']) .tarjeta.acento {
+    --acento: #2643c4; --sobre-acento: #ffffff; --acento-tinte: rgb(255 255 255 / 0.14);
+    background: var(--acento); box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08);
+  }
+}
 .fila { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .fila-inicio { display: flex; align-items: center; gap: 8px; }
 .rejilla-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }

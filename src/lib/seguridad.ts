@@ -327,7 +327,6 @@ export function politicaCSP({ cabecera = false } = {}): string {
     ['connect-src', "'self'"],
     ['manifest-src', "'self'"],
     ['worker-src', "'self'"],
-    ['media-src', "'none'"],
     ['frame-src', "'none'"],
     ['object-src', "'none'"],
     ['base-uri', "'none'"],

@@ -1,5 +1,6 @@
-import { useEffect } from 'react';
-import { Barra, Icono } from '../../components/comunes.tsx';
+import { useEffect, useState, type CSSProperties } from 'react';
+import { Icono } from '../../components/comunes.tsx';
+import { ajustarDescanso, progresoDescanso } from '../../lib/entreno.ts';
 import { reloj, useReloj } from '../../lib/estado.ts';
 import type { Pestana, PropsPantalla } from '../tipos.ts';
 import { avisarFinDescanso } from './sonido.ts';
@@ -7,6 +8,8 @@ import './entreno.css';
 
 /** Si el descanso terminó hace más de esto (p. ej. con la app cerrada), no pitamos al volver. */
 const MARGEN_AVISO = 10_000;
+/** En los últimos segundos el contador cambia de color para avisar de que toca volver. */
+const ULTIMOS = 5;
 
 /**
  * Se muestra encima de la barra de pestañas:
@@ -36,53 +39,70 @@ export default function BarraSesion({ estado, actualizar, ir, pestana }: PropsPa
   }, [descansoFin, activa, actualizar]);
 
   if (!sesion) return null;
-  const restante = descansoFin != null ? Math.max(0, descansoFin - ahora) : 0;
-  const descansando = restante > 0;
+  const { segundos, fraccion } = progresoDescanso(descansoFin, descansoTotal, ahora);
+  const descansando = segundos > 0;
 
   if (pestana === 'entreno') {
     if (!descansando || descansoFin == null) return null;
-    const segundos = Math.ceil(restante / 1000);
-    const total = Math.max(descansoTotal, segundos, 1);
     const ajustar = (delta: number) =>
-      actualizar((e) => {
-        if (e.descansoFin == null) return {};
-        const fin = Math.max(Date.now(), e.descansoFin + delta * 1000);
-        return { descansoFin: fin, descansoTotal: Math.max(15, e.descansoTotal + delta) };
-      });
+      actualizar((e) => (e.descansoFin == null ? {} : ajustarDescanso(e.descansoFin, e.descansoTotal, delta, Date.now())));
     return (
-      <section className="descanso" aria-label="Descanso entre series">
-        <div className="fila">
-          <div className="descanso-tiempo">
+      <section className={`panel-descanso${segundos <= ULTIMOS ? ' acabando' : ''}`} aria-label="Descanso entre series">
+        <PistaDescanso key={`${descansoFin}-${descansoTotal}`} fin={descansoFin} total={descansoTotal} fraccion={fraccion} />
+        <div className="panel-descanso-fila">
+          <div className="descanso-reloj">
             <small>Descanso</small>
             <b className="num" role="timer" aria-label={`Quedan ${reloj(segundos)} de descanso`}>{reloj(segundos)}</b>
           </div>
-          <div className="fila-inicio">
-            <button type="button" aria-label="Quitar 15 segundos" onClick={() => ajustar(-15)}>−15 s</button>
-            <button type="button" aria-label="Añadir 15 segundos" onClick={() => ajustar(15)}>+15 s</button>
-            <button type="button" className="claro" onClick={() => actualizar({ descansoFin: null })}>Saltar</button>
+          <div className="descanso-botones">
+            <button type="button" className="pulsable" aria-label="Quitar 15 segundos" onClick={() => ajustar(-15)}>−15</button>
+            <button type="button" className="pulsable" aria-label="Añadir 15 segundos" onClick={() => ajustar(15)}>+15</button>
+            <button type="button" className="pulsable saltar" onClick={() => actualizar({ descansoFin: null })}>Saltar</button>
           </div>
         </div>
-        <Barra pct={(segundos / total) * 100} />
       </section>
     );
   }
 
   return (
-    <button type="button" className="en-curso" onClick={() => ir('entreno')}>
-      <span className="fila-inicio en-curso-texto">
-        <span className="punto-vivo" aria-hidden="true" />
-        <span className="en-curso-nombre">Entreno en curso · {sesion.nombre}</span>
-        <span className="num">&nbsp;· {reloj((ahora - sesion.inicio) / 1000)}</span>
+    <button type="button" className="aviso-en-curso pulsable" onClick={() => ir('entreno')}>
+      <span className="aviso-en-curso-texto">
+        <span className="en-vivo-punto" aria-hidden="true" />
+        <span className="aviso-en-curso-nombre">{sesion.nombre}</span>
+        <span className="num aviso-en-curso-tiempo">{reloj((ahora - sesion.inicio) / 1000)}</span>
       </span>
-      <span className="fila-inicio en-curso-derecha">
+      <span className="aviso-en-curso-derecha">
         {descansando && (
-          <span className="num en-curso-descanso">
+          <span className="num aviso-en-curso-descanso">
             <Icono nombre="reloj" tam={14} />
-            <span className="solo-lector">Descanso:</span> {reloj(Math.ceil(restante / 1000))}
+            <span className="solo-lector">Descanso:</span> {reloj(segundos)}
           </span>
         )}
-        <span className="chevron-derecha" aria-hidden="true"><Icono nombre="atras" tam={18} /></span>
+        <span className="solo-lector">Volver al entreno en curso</span>
+        <Icono nombre="adelante" tam={18} />
       </span>
     </button>
+  );
+}
+
+/**
+ * Barra que se vacía durante el descanso. La animación (transform: scaleX, lineal porque representa
+ * tiempo) la hace el compositor de principio a fin; se reinicia con `key` al ajustar el descanso.
+ * Con reduced-motion no hay animación y la barra salta cada segundo con `--ahora`.
+ */
+function PistaDescanso({ fin, total, fraccion }: { fin: number; total: number; fraccion: number }) {
+  const [inicio] = useState(() => {
+    const t = Date.now();
+    return { desde: progresoDescanso(fin, total, t).fraccion, ms: Math.max(0, fin - t) };
+  });
+  const estilo = {
+    '--desde': inicio.desde,
+    '--ahora': fraccion,
+    animationDuration: `${inicio.ms}ms`,
+  } as CSSProperties;
+  return (
+    <div className="pista-descanso" aria-hidden="true">
+      <span style={estilo} />
+    </div>
   );
 }

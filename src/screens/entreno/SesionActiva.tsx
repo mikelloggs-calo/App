@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Cabecera, Icono } from '../../components/comunes.tsx';
 import { EJERCICIOS_POR_ID } from '../../data/ejercicios.ts';
 import {
@@ -10,10 +10,13 @@ import type { PropsPantalla } from '../tipos.ts';
 import { CampoNumero } from './CampoNumero.tsx';
 import { useConfirmar } from './Confirmar.tsx';
 import { SelectorEjercicio } from './SelectorEjercicio.tsx';
-import { prepararAudio } from './sonido.ts';
+import { prepararAudio, vibrar } from './sonido.ts';
 import './entreno.css';
 
 type CambioSesion = (s: Sesion, historial: Sesion[]) => Sesion;
+
+/** Serie recién marcada por el usuario (solo ella anima el check, el tinte y el récord). */
+type Recien = { ei: number; si: number } | null;
 
 /** Registro de series de la sesión en curso. */
 export function SesionActiva({ estado, actualizar, onTerminada }: PropsPantalla & { onTerminada: (s: Sesion) => void }) {
@@ -21,7 +24,26 @@ export function SesionActiva({ estado, actualizar, onTerminada }: PropsPantalla 
   const ahora = useReloj(true);
   const [dialogo, preguntar] = useConfirmar();
   const [eligiendo, setEligiendo] = useState(false);
+  const [recien, setRecien] = useState<Recien>(null);
+  const [anadido, setAnadido] = useState<number | null>(null);
   const st = estadisticas(sesion);
+
+  // Récord en la serie que se acaba de marcar: aviso para lectores de pantalla y vibración doble.
+  const serieRecien = recien ? sesion.ejercicios[recien.ei]?.series[recien.si] : undefined;
+  const ejRecien = recien ? sesion.ejercicios[recien.ei] : undefined;
+  const esRecord = !!(serieRecien?.hecha && serieRecien.record);
+  const aviso = esRecord && ejRecien && serieRecien
+    ? `Nuevo récord personal en ${EJERCICIOS_POR_ID[ejRecien.id]?.nombre ?? ejRecien.id}: ${escribirNumero(serieRecien.kg ?? 0)} kilos por ${serieRecien.reps ?? 0}.`
+    : '';
+  useEffect(() => {
+    if (esRecord) vibrar([14, 70, 24]);
+  }, [esRecord, recien]);
+
+  // Ejercicio recién añadido: lo llevamos a la vista.
+  useEffect(() => {
+    if (anadido == null) return;
+    document.getElementById(`ejercicio-${anadido}`)?.scrollIntoView({ block: 'nearest' });
+  }, [anadido]);
 
   /** Aplica un cambio sobre la sesión más reciente (evita pisar cambios si hay varios seguidos). */
   const cambiar = (f: CambioSesion, extra?: (e: Estado) => Partial<Estado>) =>
@@ -36,6 +58,10 @@ export function SesionActiva({ estado, actualizar, onTerminada }: PropsPantalla 
       // Sin repeticiones no hay serie que guardar: llevamos al campo para rellenarlo.
       document.getElementById(idCampo(ei, si, 'reps'))?.focus();
       return;
+    }
+    if (marcando) {
+      vibrar(10);
+      setRecien({ ei, si });
     }
     const descanso = EJERCICIOS_POR_ID[ej.id]?.descanso ?? 90;
     cambiar(
@@ -89,7 +115,11 @@ export function SesionActiva({ estado, actualizar, onTerminada }: PropsPantalla 
 
   const quitar = (ei: number, ej: EjercicioSesion) => {
     const nombre = EJERCICIOS_POR_ID[ej.id]?.nombre ?? 'este ejercicio';
-    const hacer = () => cambiar((s) => quitarEjercicio(s, ei));
+    const hacer = () => {
+      setRecien(null);
+      setAnadido(null);
+      cambiar((s) => quitarEjercicio(s, ei));
+    };
     if (ej.series.some((x) => x.hecha))
       preguntar({
         titulo: `¿Quitar ${nombre}?`,
@@ -99,32 +129,45 @@ export function SesionActiva({ estado, actualizar, onTerminada }: PropsPantalla 
     else hacer();
   };
 
+  const pct = st.total ? st.hechas / st.total : 0;
+
   return (
     <>
-      <Cabecera ante="Entreno en curso" titulo={sesion.nombre}
-        accion={<button type="button" className="boton pildora" onClick={terminar}>Terminar</button>} />
+      <Cabecera ante={<span className="en-vivo"><span className="en-vivo-punto" aria-hidden="true" />Entreno en curso</span>}
+        titulo={sesion.nombre}
+        accion={<button type="button" className="boton pildora pulsable" onClick={terminar}>Terminar</button>} />
 
-      <div className="rejilla-3 resumen-vivo" aria-label="Resumen del entreno">
-        <div className="caja">
-          <small className="suave">Duración</small>
+      <section className="marcador" aria-label="Resumen del entreno">
+        <div className="marcador-dato">
+          <small>Duración</small>
           <b className="num">{reloj((ahora - sesion.inicio) / 1000)}</b>
         </div>
-        <div className="caja">
-          <small className="suave">Volumen</small>
-          <b className="num">{entero(st.volumen)} kg</b>
+        <div className="marcador-dato">
+          <small>Volumen</small>
+          <b className="num">{entero(st.volumen)}<span className="unidad"> kg</span></b>
         </div>
-        <div className="caja">
-          <small className="suave">Series</small>
-          <b className="num">{st.hechas}/{st.total}</b>
+        <div className="marcador-dato">
+          <small>Series</small>
+          <b className="num">{st.hechas}<span className="unidad">/{st.total}</span></b>
         </div>
-      </div>
+        <div className="marcador-pista" role="progressbar" aria-label="Series hechas" aria-valuemin={0}
+          aria-valuemax={st.total} aria-valuenow={st.hechas}>
+          <span style={{ transform: `scaleX(${pct})` }} />
+        </div>
+      </section>
+      <p className="solo-lector" aria-live="polite">{aviso}</p>
 
       {sesion.ejercicios.length === 0 && (
-        <p className="vacio">Aún no hay ejercicios. Añade el primero desde la biblioteca.</p>
+        <div className="vacio-sesion">
+          <span className="vacio-icono" aria-hidden="true"><Icono nombre="entreno" tam={28} /></span>
+          <p>Aún no hay ejercicios. Añade el primero desde la biblioteca.</p>
+        </div>
       )}
 
       {sesion.ejercicios.map((ej, ei) => (
         <TarjetaEjercicio key={`${ej.id}-${ei}`} ej={ej} ei={ei} historial={estado.historial}
+          nuevo={anadido === ei}
+          recien={recien?.ei === ei ? recien.si : null}
           onEditar={(si, cambio) => cambiar((s, h) => editarSerie(s, ei, si, cambio, h))}
           onAlternar={(si) => alternar(ei, si)}
           onAnadirSerie={() => cambiar((s) => anadirSerie(s, ei))}
@@ -132,7 +175,7 @@ export function SesionActiva({ estado, actualizar, onTerminada }: PropsPantalla 
           onQuitar={() => quitar(ei, ej)} />
       ))}
 
-      <button type="button" className="boton borde bloque" onClick={() => setEligiendo(true)}>
+      <button type="button" className="boton borde bloque pulsable anadir-ejercicio" onClick={() => setEligiendo(true)}>
         <Icono nombre="mas" tam={20} /> Añadir ejercicio
       </button>
       <button type="button" className="boton peligro bloque"
@@ -147,8 +190,8 @@ export function SesionActiva({ estado, actualizar, onTerminada }: PropsPantalla 
       {eligiendo && (
         <SelectorEjercicio yaAnadidos={sesion.ejercicios.map((x) => x.id)} onCerrar={() => setEligiendo(false)}
           onElegir={(id) => {
+            setAnadido(sesion.ejercicios.length);
             cambiar((s, h) => anadirEjercicio(s, id, h));
-            setEligiendo(false);
           }} />
       )}
       {dialogo}
@@ -160,10 +203,24 @@ const idCampo = (ei: number, si: number, campo: 'kg' | 'reps') => `serie-${ei}-$
 
 const anterior = (s?: Serie) => (s ? `${escribirNumero(s.kg ?? 0)} × ${s.reps ?? 0}` : '');
 
-function TarjetaEjercicio({ ej, ei, historial, onEditar, onAlternar, onAnadirSerie, onQuitarSerie, onQuitar }: {
+/** Check que se dibuja al marcar la serie (trazo con pathLength 1 para animar el dibujo). */
+function CheckDibujado() {
+  return (
+    <svg className="check-trazo" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="m5 12.5 4.5 4.5L19 7" pathLength={1} />
+    </svg>
+  );
+}
+
+function TarjetaEjercicio({ ej, ei, historial, nuevo, recien, onEditar, onAlternar, onAnadirSerie, onQuitarSerie, onQuitar }: {
   ej: EjercicioSesion;
   ei: number;
   historial: Sesion[];
+  /** Se acaba de añadir: entra con animación. */
+  nuevo: boolean;
+  /** Índice de la serie recién marcada en este ejercicio (o null). */
+  recien: number | null;
   onEditar: (si: number, cambio: Partial<Pick<Serie, 'kg' | 'reps'>>) => void;
   onAlternar: (si: number) => void;
   onAnadirSerie: () => void;
@@ -174,61 +231,75 @@ function TarjetaEjercicio({ ej, ei, historial, onEditar, onAlternar, onAnadirSer
   const nombre = info?.nombre ?? ej.id;
   const previas = seriesAnteriores(historial, ej.id);
   const idTitulo = `ejercicio-${ei}`;
+  const hechas = ej.series.filter((s) => s.hecha).length;
+  const completo = hechas === ej.series.length && hechas > 0;
   return (
-    <section className="tarjeta ejercicio" aria-labelledby={idTitulo}>
-      <div className="fila">
-        <div style={{ minWidth: 0 }}>
-          <h2 id={idTitulo} className="h3">{nombre}</h2>
-          <p className="suave pequeno sin-margen">
+    <section className={`tarjeta ejercicio-sesion${nuevo ? ' aparecer' : ''}${completo ? ' completo' : ''}`} aria-labelledby={idTitulo}>
+      <div className="ejercicio-cabecera">
+        <div className="ejercicio-titulos">
+          <h2 id={idTitulo} className="ejercicio-nombre">{nombre}</h2>
+          <p className="ejercicio-meta">
             {info?.musculo}{info ? ` · Descanso ${reloj(info.descanso)}` : ''}{info?.corporal ? ' · kg = lastre' : ''}
           </p>
         </div>
+        <span className="ejercicio-cuenta num" aria-label={`${hechas} de ${ej.series.length} series hechas`}>
+          {hechas}/{ej.series.length}
+        </span>
         <button type="button" className="icono-boton suave" aria-label={`Quitar ${nombre}`} onClick={onQuitar}>
           <Icono nombre="papelera" tam={20} />
         </button>
       </div>
 
-      <div className="tabla-series cabecera" aria-hidden="true">
-        <span>Serie</span><span>Anterior</span><span className="centro">{info?.corporal ? '+kg' : 'kg'}</span>
+      <div className="series-tabla series-cabecera" aria-hidden="true">
+        <span className="centro">Serie</span><span>Anterior</span><span className="centro">{info?.corporal ? '+kg' : 'kg'}</span>
         <span className="centro">Reps</span><span className="centro"><Icono nombre="check" tam={14} grosor={3} /></span>
       </div>
-      <ol className="lista-limpia series">
+      <ol className="lista-limpia series-lista">
         {ej.series.map((s, si) => {
           const prev = previas[si];
           const n = si + 1;
+          const esRecien = recien === si;
           return (
-            <li key={si} className={`tabla-series serie${s.hecha ? ' hecha' : ''}`}>
-              <span className="numero-serie num">
+            <li key={si} className={`series-tabla serie-fila${s.hecha ? ' hecha' : ''}${esRecien ? ' recien' : ''}${s.record ? ' con-record' : ''}`}>
+              <span className="serie-numero num">
                 {n}
-                {s.record && <span className="record pr" aria-label="récord personal">PR</span>}
+                {s.record && (
+                  <span className="insignia-pr" role="img" aria-label="Récord personal">PR</span>
+                )}
               </span>
               {prev ? (
-                <button type="button" className="anterior num" aria-label={`Usar la anterior: ${anterior(prev).replace('×', 'kg por')} repeticiones`}
+                <button type="button" className="serie-anterior num"
+                  aria-label={`Usar la anterior: ${escribirNumero(prev.kg ?? 0)} kilos por ${prev.reps ?? 0} repeticiones`}
                   onClick={() => onEditar(si, { kg: prev.kg, reps: prev.reps })}>
                   {anterior(prev)}
                 </button>
               ) : (
-                <span className="anterior suave" aria-label="Sin datos anteriores">—</span>
+                <span className="serie-anterior vacia" aria-label="Sin datos anteriores">—</span>
               )}
-              <CampoNumero id={idCampo(ei, si, 'kg')} decimal valor={s.kg} etiqueta={`${nombre}, serie ${n}, kilos`}
+              <CampoNumero id={idCampo(ei, si, 'kg')} className="serie-campo" decimal valor={s.kg}
+                etiqueta={`${nombre}, serie ${n}, kilos`} siguiente={idCampo(ei, si, 'reps')}
                 sugerencia={escribirNumero(prev?.kg) || undefined} onCambio={(kg) => onEditar(si, { kg })} />
-              <CampoNumero id={idCampo(ei, si, 'reps')} valor={s.reps} etiqueta={`${nombre}, serie ${n}, repeticiones`}
+              <CampoNumero id={idCampo(ei, si, 'reps')} className="serie-campo" valor={s.reps}
+                etiqueta={`${nombre}, serie ${n}, repeticiones`}
                 sugerencia={prev?.reps != null ? String(prev.reps) : undefined} onCambio={(reps) => onEditar(si, { reps })} />
-              <button type="button" className="boton-check" aria-pressed={s.hecha} aria-label={`Serie ${n} hecha`}
+              <button type="button" className="serie-check" aria-pressed={s.hecha} aria-label={`Serie ${n} hecha`}
                 onClick={() => onAlternar(si)}>
-                <span className="check"><Icono nombre="check" tam={18} grosor={3} /></span>
+                <span className="check-caja"><CheckDibujado /></span>
               </button>
             </li>
           );
         })}
       </ol>
 
-      <div className="fila">
-        <button type="button" className="enlace" onClick={onAnadirSerie}>
+      <div className="ejercicio-pie">
+        <button type="button" className="boton secundario pulsable anadir-serie" onClick={onAnadirSerie}>
           <Icono nombre="mas" tam={18} /> Añadir serie
         </button>
         {ej.series.length > 1 && (
-          <button type="button" className="enlace quitar-serie" onClick={onQuitarSerie}>Quitar última serie</button>
+          <button type="button" className="icono-boton quitar-serie" aria-label={`Quitar la última serie de ${nombre}`}
+            onClick={onQuitarSerie}>
+            <Icono nombre="menos" tam={20} />
+          </button>
         )}
       </div>
     </section>

@@ -1,5 +1,6 @@
 // Cálculos de la pestaña Comidas: lo que cuesta cada comida y el día con los precios de hoy.
 import { costeGramos, type Precios } from '../../lib/compra.ts';
+import type { Momento } from '../../data/recetas.ts';
 import type { DiaCalculado } from '../../lib/plan.ts';
 
 // ---------------------------------------------------------------- Costes
@@ -50,6 +51,13 @@ export function costeLista(precios: Precios, cadena: string, gramos: [string, nu
 
 export function costeDia(precios: Precios, cadena: string, dia: DiaCalculado): CosteLista {
   return costeLista(precios, cadena, dia.comidas.flatMap((c) => c.gramos));
+}
+
+/** Coste del día y de cada comida de una vez (para memoizarlo junto en la pantalla). */
+export function costesDelDia(precios: Precios, cadena: string, dia: DiaCalculado): { dia: CosteLista; comidas: Partial<Record<Momento, CosteLista>> } {
+  const comidas: Partial<Record<Momento, CosteLista>> = {};
+  for (const c of dia.comidas) comidas[c.momento] = costeLista(precios, cadena, c.gramos);
+  return { dia: costeDia(precios, cadena, dia), comidas };
 }
 
 export const nombreCadena = (precios: Precios | null, id: string) =>
