@@ -1,0 +1,134 @@
+// Estado de la app guardado en el propio iPhone (localStorage).
+import { useCallback, useEffect, useState } from 'react';
+import { RUTINAS_INICIALES, SEMANA_INICIAL, type Rutina } from '../data/ejercicios.ts';
+import type { Precios } from './compra.ts';
+import type { Sesion } from './entreno.ts';
+import { PERFIL_INICIAL, type Perfil } from './nutricion.ts';
+import { generarPlan, type PlanSemana } from './plan.ts';
+
+export interface Extra {
+  id: string;
+  nombre: string;
+}
+
+export interface Estado {
+  version: 1;
+  perfil: Perfil;
+  perfilConfigurado: boolean;
+  rutinas: Rutina[];
+  semana: (string | null)[];
+  historial: Sesion[];
+  sesion: Sesion | null;
+  descansoFin: number | null;
+  descansoTotal: number;
+  plan: PlanSemana;
+  cadena: string;
+  marcados: Record<string, boolean>;
+  extras: Extra[];
+  /** Producto alternativo elegido por ingrediente (índice en la lista de opciones) */
+  elecciones: Record<string, number>;
+}
+
+const CLAVE = 'app-entreno-compra-v1';
+
+export function estadoInicial(): Estado {
+  return {
+    version: 1,
+    perfil: PERFIL_INICIAL,
+    perfilConfigurado: false,
+    rutinas: RUTINAS_INICIALES,
+    semana: SEMANA_INICIAL,
+    historial: [],
+    sesion: null,
+    descansoFin: null,
+    descansoTotal: 90,
+    plan: generarPlan(PERFIL_INICIAL.estilo, PERFIL_INICIAL.comidasDia),
+    cadena: 'mercadona',
+    marcados: {},
+    extras: [],
+    elecciones: {},
+  };
+}
+
+function cargar(): Estado {
+  try {
+    const crudo = localStorage.getItem(CLAVE);
+    if (crudo) return { ...estadoInicial(), ...JSON.parse(crudo) };
+  } catch {
+    // Datos corruptos: empezamos de cero (el usuario puede restaurar una copia).
+  }
+  return estadoInicial();
+}
+
+export type Actualizar = (cambio: Partial<Estado> | ((e: Estado) => Partial<Estado>)) => void;
+
+export function useEstado(): [Estado, Actualizar] {
+  const [estado, setEstado] = useState<Estado>(cargar);
+  useEffect(() => {
+    try {
+      localStorage.setItem(CLAVE, JSON.stringify(estado));
+    } catch {
+      // Sin espacio o modo privado: seguimos en memoria.
+    }
+  }, [estado]);
+  const actualizar = useCallback<Actualizar>((cambio) => {
+    setEstado((e) => ({ ...e, ...(typeof cambio === 'function' ? cambio(e) : cambio) }));
+  }, []);
+  return [estado, actualizar];
+}
+
+export function exportarCopia(estado: Estado): string {
+  return JSON.stringify(estado, null, 2);
+}
+
+export function importarCopia(texto: string): Estado {
+  const datos = JSON.parse(texto);
+  if (!datos || datos.version !== 1 || !Array.isArray(datos.historial)) throw new Error('No es una copia de esta app');
+  return { ...estadoInicial(), ...datos };
+}
+
+export type EstadoPrecios = { precios: Precios | null; error: string | null; cargando: boolean };
+
+export function usePrecios(): EstadoPrecios {
+  const [st, setSt] = useState<EstadoPrecios>({ precios: null, error: null, cargando: true });
+  useEffect(() => {
+    let vivo = true;
+    fetch('./data/precios.json', { cache: 'no-cache' })
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      })
+      .then((precios: Precios) => vivo && setSt({ precios, error: null, cargando: false }))
+      .catch((e: Error) => vivo && setSt({ precios: null, error: e.message, cargando: false }));
+    return () => {
+      vivo = false;
+    };
+  }, []);
+  return st;
+}
+
+/** Re-renderiza cada segundo mientras `activo` (cronómetros). */
+export function useReloj(activo: boolean): number {
+  const [ahora, setAhora] = useState(Date.now());
+  useEffect(() => {
+    if (!activo) return;
+    const iv = setInterval(() => setAhora(Date.now()), 1000);
+    return () => clearInterval(iv);
+  }, [activo]);
+  return ahora;
+}
+
+export const hoyIndice = (d = new Date()) => (d.getDay() + 6) % 7;
+export const DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+export const LETRAS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+
+export function reloj(seg: number): string {
+  seg = Math.max(0, Math.floor(seg));
+  const h = Math.floor(seg / 3600);
+  const m = Math.floor((seg % 3600) / 60);
+  const s = seg % 60;
+  return (h ? `${h}:${String(m).padStart(2, '0')}` : String(m)) + ':' + String(s).padStart(2, '0');
+}
+
+export const kg = (n: number) => n.toLocaleString('es-ES', { maximumFractionDigits: 1 }) + ' kg';
+export const entero = (n: number) => Math.round(n).toLocaleString('es-ES');
