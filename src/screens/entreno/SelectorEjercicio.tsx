@@ -31,7 +31,6 @@ export function SelectorEjercicio({ titulo = 'Añadir ejercicio', yaAnadidos = [
   return (
     <dialog {...props} className="hoja-entreno" aria-labelledby={idTitulo}>
       <div className="hoja-cabecera">
-        <span className="hoja-asa" aria-hidden="true" />
         <div className="fila">
           <h2 id={idTitulo} className="hoja-titulo">{titulo}</h2>
           <button type="button" className="enlace" onClick={() => cerrar()}>Cerrar</button>

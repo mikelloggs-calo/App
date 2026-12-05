@@ -1,5 +1,5 @@
 // Ajustes: tema de color y supermercados (solo se descargan los precios de los activos).
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Esqueleto, Icono, Segmentos } from '../../components/comunes.tsx';
 import { CADENAS_DISPONIBLES, entero, type Tema } from '../../lib/estado.ts';
 import type { PropsPantalla } from '../tipos.ts';
@@ -141,7 +141,7 @@ function FilaCadena({ id, nombre, activa, principal, bloqueada, detalle, onAlter
   activa: boolean;
   principal: boolean;
   bloqueada: boolean;
-  detalle: React.ReactNode;
+  detalle: ReactNode;
   onAlternar: () => void;
 }) {
   return (

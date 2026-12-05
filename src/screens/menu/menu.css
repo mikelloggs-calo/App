@@ -170,10 +170,17 @@
 /* ---- Barra de guardar fija abajo ----
    Siempre ocupa su sitio (sin saltos de diseño); el panel entra desde abajo cuando hay cambios. */
 .perfil-guardar {
-  position: sticky; bottom: -28px; z-index: 2;
-  margin: 0 -20px -28px; padding: 10px 14px 14px;
+  position: sticky; bottom: -28px; z-index: 2; /* -28px = padding inferior de .contenido */
+  margin: 0 -20px -28px; padding: 10px 20px 12px;
   overflow: hidden; pointer-events: none;
 }
+/* Velo con el color de fondo bajo el panel, para que el contenido no asome por debajo */
+.perfil-guardar::before {
+  content: ''; position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(to bottom, transparent, var(--fondo) 45%);
+  opacity: 0; transition: opacity var(--dur) ease;
+}
+.perfil-guardar[data-visible]::before { opacity: 1; }
 .perfil-guardar-panel {
   display: flex; flex-direction: column; gap: 10px; padding: 12px;
   background: var(--tarjeta); border-radius: var(--radio); box-shadow: var(--sombra-2);

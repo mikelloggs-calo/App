@@ -1,0 +1,89 @@
+/* Ajustes: tema y supermercados. Solo tokens del sistema (claro y oscuro). */
+
+.aj-cabecera { display: flex; flex-direction: column; align-items: flex-start; }
+.aj-atras { margin-left: -10px; padding: 0 10px 0 4px; font-size: 16px; }
+
+.aj-grupo { display: flex; flex-direction: column; gap: 7px; }
+.aj-grupo-titulo { margin: 6px 16px 0; font-size: 13px; font-weight: 600; color: var(--suave); letter-spacing: -0.003em; }
+.aj-nota { margin: 0; }
+.aj-intro { margin: 0; font-size: 15px; line-height: 1.45; text-wrap: pretty; }
+.aj-pie { margin: 4px 16px 0; }
+
+/* ---- Lista de supermercados con interruptores ---- */
+.aj-super { gap: 6px; }
+.aj-lista { list-style: none; margin: 0 -8px; padding: 0; }
+.aj-lista > li + li { border-top: 1px solid var(--linea-suave); }
+.aj-fila {
+  display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px;
+  padding: 10px 8px; border: 0; background: none; color: var(--tinta); text-align: left;
+  border-radius: var(--radio-xs);
+}
+.aj-fila[aria-disabled='true'] { cursor: default; }
+.aj-fila-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.aj-nombre { display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 600; letter-spacing: -0.012em; }
+.aj-marca {
+  font-size: 12px; font-weight: 600; line-height: 1; padding: 4px 8px; border-radius: 999px;
+  background: var(--acento-tinte); color: var(--acento); letter-spacing: 0;
+}
+.aj-detalle {
+  font-size: 13px; line-height: 1.35; color: var(--suave); font-variant-numeric: tabular-nums;
+  min-height: 18px; display: flex; align-items: center;
+}
+.aj-error { color: var(--peligro); }
+
+/* Interruptor (51 × 31, como en iOS). Solo se anima transform y colores. */
+.aj-interruptor {
+  flex: none; position: relative; width: 51px; height: 31px; border-radius: 999px;
+  background: var(--relleno-2); box-shadow: inset 0 0 0 1px var(--linea);
+  transition: background-color var(--dur) var(--ease-out), box-shadow var(--dur) var(--ease-out);
+}
+.aj-interruptor > span {
+  position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 999px;
+  background: var(--sobre-invertido); box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.06), 0 2px 5px rgb(0 0 0 / 0.18);
+  transition: transform var(--dur) var(--ease-out);
+}
+.aj-fila[aria-checked='true'] .aj-interruptor { background: var(--acento); box-shadow: none; }
+.aj-fila[aria-checked='true'] .aj-interruptor > span { transform: translateX(20px); }
+.aj-fila:active:not([aria-disabled='true']) .aj-interruptor > span { transform: scale(1.06, 0.94); }
+.aj-fila[aria-checked='true']:active:not([aria-disabled='true']) .aj-interruptor > span { transform: translateX(20px) scale(1.06, 0.94); }
+.aj-fila[aria-disabled='true'] .aj-interruptor { opacity: 0.55; }
+@media (hover: hover) and (pointer: fine) {
+  .aj-fila:not([aria-disabled='true']):hover { background: var(--relleno); }
+}
+
+/* ---- Lo que se descarga ---- */
+.aj-descarga {
+  margin-top: 6px; padding: 12px; border-radius: var(--radio-sm); background: var(--tarjeta-2);
+  display: flex; flex-direction: column; gap: 8px;
+}
+.aj-peso { font-size: 17px; font-variant-numeric: tabular-nums; }
+.aj-medidor { height: 6px; border-radius: 999px; background: var(--relleno-2); overflow: hidden; }
+.aj-medidor > span {
+  display: block; height: 100%; width: 100%; background: var(--acento); border-radius: 999px;
+  transform-origin: left center; transition: transform var(--dur-lenta) var(--ease-out);
+}
+
+/* ---- Supermercado principal: opciones de radio ---- */
+.aj-principales { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.aj-opcion {
+  display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 12px;
+  border: 1px solid var(--linea); border-radius: var(--radio-sm); background: var(--tarjeta); color: var(--tinta);
+  font-weight: 600; font-size: 15px; text-align: left;
+  transition: transform var(--dur-rapida) var(--ease-out), border-color var(--dur-rapida) ease, background-color var(--dur-rapida) ease;
+}
+.aj-opcion:active { transform: scale(0.97); }
+.aj-opcion[aria-pressed='true'] { border-color: var(--acento); background: var(--acento-tinte); box-shadow: inset 0 0 0 1px var(--acento); }
+.aj-radio {
+  flex: none; width: 20px; height: 20px; border-radius: 999px; border: 2px solid var(--linea-fuerte);
+  display: grid; place-items: center;
+  transition: border-color var(--dur-rapida) ease;
+}
+.aj-radio::after {
+  content: ''; width: 10px; height: 10px; border-radius: 999px; background: var(--acento);
+  transform: scale(0); transition: transform var(--dur) var(--ease-spring);
+}
+.aj-opcion[aria-pressed='true'] .aj-radio { border-color: var(--acento); }
+.aj-opcion[aria-pressed='true'] .aj-radio::after { transform: scale(1); }
+@media (hover: hover) and (pointer: fine) {
+  .aj-opcion:not([aria-pressed='true']):hover { background: var(--relleno); }
+}

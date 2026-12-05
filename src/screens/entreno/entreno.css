@@ -1,137 +1,435 @@
-/* Estilos propios de Entreno (complementan las clases de src/styles.css). */
+/* Estilos propios de Entreno. Solo tokens de src/styles.css (claro y oscuro); sin colores fijos.
+   Paleta con significado: acento = acciones, éxito = serie hecha, aviso (ámbar) = récord.
+   Movimiento: solo transform y opacity (salvo el trazo del check, que se dibuja con stroke-dashoffset). */
 
 .sin-margen { margin: 0; }
 .centro { text-align: center; }
 .lista-limpia { list-style: none; margin: 0; padding: 0; }
 .primera-mayuscula::first-letter { text-transform: uppercase; }
-.lista-ejercicios { line-height: 1.45; }
 
-/* ---- Inicio ---- */
-.tarjeta.acento .lista-ejercicios { color: #fff; }
-.boton.boton-libre { background: #fff; }
-.acceso {
-  border: 0; text-align: left; align-items: flex-start; gap: 4px; min-height: 96px; color: var(--tinta);
+/* ======================================================================
+   Inicio
+   ====================================================================== */
+.tarjeta.acento.hoy-rutina { padding: 20px; gap: 6px; }
+.hoy-rutina-ante, .hoy-descanso .hoy-rutina-ante { margin: 0; font-size: 13px; font-weight: 600; }
+.hoy-rutina .hoy-rutina-ante, .hoy-rutina-meta { color: color-mix(in srgb, var(--sobre-acento) 84%, var(--acento)); }
+.hoy-descanso .hoy-rutina-ante { color: var(--suave); }
+.hoy-rutina-nombre {
+  margin: 0; font-family: var(--titulo); font-size: 30px; font-weight: 700; line-height: 1.08;
+  letter-spacing: -0.03em; text-wrap: balance;
 }
-.acceso svg { color: var(--acento); margin-bottom: 4px; }
-.acceso b { font-size: 15px; line-height: 1.25; }
-.acceso small { font-size: 13px; }
-.rutinas-lista { display: flex; flex-direction: column; gap: 10px; }
-.rutina-tarjeta .boton { flex: none; min-height: 44px; }
+.hoy-rutina-meta { margin: 0; font-size: 15px; }
+.hoy-rutina-ejercicios { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
+.hoy-rutina-ejercicios li {
+  font-size: 13px; font-weight: 550; padding: 5px 10px; border-radius: 999px;
+  background: color-mix(in srgb, var(--sobre-acento) 15%, transparent);
+}
+.boton.boton-empezar { background: var(--sobre-acento); color: var(--acento); margin-top: 6px; min-height: 50px; }
+.hoy-descanso { gap: 6px; }
+.hoy-descanso .suave { line-height: 1.45; }
 
-/* ---- Historial ---- */
-.historial { display: flex; flex-direction: column; gap: 10px; }
+.accesos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.tarjeta.acceso {
+  border: 0; text-align: left; align-items: flex-start; gap: 3px; min-height: 116px; padding: 16px;
+  color: var(--tinta);
+}
+.acceso-icono {
+  width: 40px; height: 40px; border-radius: 12px; margin-bottom: 8px;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--acento-tinte); color: var(--acento);
+}
+.acceso b { font-size: 16px; font-weight: 650; line-height: 1.25; }
+.acceso small { font-size: 13px; line-height: 1.35; color: var(--suave); text-wrap: pretty; }
+
+.titulo-seccion { margin: 4px 0 -6px; }
+.titulo-seccion .etiqueta { margin: 0 4px; }
+.titulo-seccion .enlace { margin-right: -4px; }
+.rutinas-lista { display: flex; flex-direction: column; gap: 10px; }
+.tarjeta.rutina-tarjeta { gap: 8px; padding: 16px 16px 16px 18px; }
+.rutina-tarjeta-cabecera { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.rutina-tarjeta-titulos { min-width: 0; }
+.rutina-tarjeta-nombre { margin: 0; font-size: 17px; font-weight: 650; letter-spacing: -0.012em; }
+.rutina-tarjeta-dias { margin: 2px 0 0; font-size: 13px; color: var(--suave); }
+.rutina-tarjeta .boton { flex: none; min-height: 44px; padding: 0 16px; font-size: 15px; }
+.rutina-tarjeta-ejercicios { margin: 0; font-size: 14px; line-height: 1.45; color: var(--suave); }
+
+/* ======================================================================
+   Vacíos
+   ====================================================================== */
+.vacio-sesion {
+  display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center;
+  color: var(--suave); font-size: 15px; line-height: 1.5; padding: 24px 18px;
+}
+.vacio-sesion p { margin: 0; text-wrap: balance; }
+.vacio-icono {
+  width: 52px; height: 52px; border-radius: 999px; background: var(--relleno); color: var(--suave);
+  display: flex; align-items: center; justify-content: center;
+}
+
+/* ======================================================================
+   Historial
+   ====================================================================== */
+.historial-lista { display: flex; flex-direction: column; gap: 10px; }
 .tarjeta.sesion-historial, .tarjeta.editor-rutina { padding: 0; gap: 0; }
 .sesion-boton {
-  width: 100%; border: 0; background: none; text-align: left; padding: 14px 12px 14px 18px; min-height: 64px;
-  display: flex; align-items: center; justify-content: space-between; gap: 10px; border-radius: var(--radio);
+  width: 100%; border: 0; background: none; color: inherit; text-align: left;
+  padding: 14px 12px 14px 18px; min-height: 64px; border-radius: var(--radio);
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
 }
 .sesion-texto { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.sesion-texto b { font-size: 16px; }
-.sesion-texto small { font-size: 13px; }
-.datos-sesion { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--tinta); margin-top: 3px; }
+.sesion-texto b { font-size: 16px; font-weight: 650; letter-spacing: -0.01em; }
+.sesion-texto small { font-size: 13px; color: var(--suave); }
+.sesion-titulo { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.datos-sesion { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--tinta); margin-top: 4px; }
 .datos-sesion > span { display: inline-flex; align-items: center; gap: 4px; }
-.chevron { display: inline-flex; color: var(--suave); transform: rotate(-90deg); transition: transform 0.2s ease; }
-.chevron.abierto { transform: rotate(90deg); }
-.chevron-derecha { display: inline-flex; transform: rotate(180deg); }
-.girar-arriba { display: inline-flex; transform: rotate(90deg); }
-.girar-abajo { display: inline-flex; transform: rotate(-90deg); }
-.detalle-sesion { padding: 0 18px 12px; display: flex; flex-direction: column; gap: 12px; border-top: 1px solid var(--linea-suave); padding-top: 12px; }
-.detalle-ejercicio { display: flex; flex-direction: column; gap: 4px; }
-.detalle-series { display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 14px; }
-.detalle-series li { background: var(--fondo); border-radius: 8px; padding: 3px 8px; }
-.detalle-sesion .boton.peligro { align-self: flex-start; padding: 0 4px; }
-
-/* ---- Resumen ---- */
-.resumen-datos > div, .resumen-vivo .caja { display: flex; flex-direction: column; gap: 2px; }
-.resumen-datos small, .resumen-vivo small { font-size: 12px; }
-.resumen-datos b { font-family: var(--titulo); font-size: 24px; }
-.resumen-vivo .caja { background: #fff; padding: 10px 12px; }
-.resumen-vivo b { font-family: var(--titulo); font-size: 19px; white-space: nowrap; }
-.fila-record { padding: 10px 0; }
-
-/* ---- Registro de series ---- */
-.tarjeta.ejercicio { gap: 8px; padding: 16px 14px; }
-.ejercicio .icono-boton { margin: -8px -6px 0 0; flex: none; }
-.series { display: flex; flex-direction: column; gap: 2px; }
-.numero-serie { display: flex; flex-direction: column; align-items: center; line-height: 1.05; font-weight: 700; font-size: 15px; }
-.numero-serie .pr { font-size: 10px; letter-spacing: 0.04em; }
-.anterior {
-  border: 0; background: none; padding: 0 2px; min-height: 44px; font-size: 13px; color: var(--suave);
-  text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+.datos-sesion svg { color: var(--suave); }
+.chevron-giro { display: inline-flex; flex: none; color: var(--suave); transition: transform var(--dur) var(--ease-out); }
+.chevron-giro.abierto { transform: rotate(180deg); }
+.detalle-sesion {
+  padding: 12px 18px 14px; display: flex; flex-direction: column; gap: 12px;
+  border-top: 1px solid var(--linea-suave);
 }
-span.anterior { display: flex; align-items: center; }
-.serie.hecha .anterior { color: var(--tinta); }
-.boton-check { width: 44px; height: 44px; border: 0; background: none; padding: 0; display: flex; align-items: center; justify-content: center; }
-.boton-check .check { background: #8d9098; transition: background 0.15s ease; }
-.boton-check[aria-pressed='false'] .check svg { opacity: 0.9; }
-.serie input::placeholder { color: #6b7078; font-weight: 500; }
-.quitar-serie { color: var(--peligro); }
+.detalle-ejercicio { display: flex; flex-direction: column; gap: 6px; }
+.detalle-ejercicio b { font-size: 14px; font-weight: 600; }
+.detalle-series { display: flex; flex-wrap: wrap; gap: 6px; font-size: 14px; }
+.detalle-series li {
+  display: inline-flex; align-items: center; gap: 4px;
+  background: var(--relleno); border-radius: 8px; padding: 4px 9px;
+}
+.detalle-series li.con-record { background: var(--aviso-fondo); color: var(--aviso-tinta); box-shadow: inset 0 0 0 1px var(--aviso-borde); }
+.detalle-n { color: var(--suave); font-size: 12px; margin-right: 2px; }
+.detalle-series li.con-record .detalle-n { color: inherit; opacity: 0.75; }
+.boton.borrar-sesion { align-self: flex-start; padding: 0 6px; margin-left: -6px; min-height: 44px; font-size: 15px; }
 
-/* ---- Barra de sesión ---- */
-.descanso-tiempo { display: flex; flex-direction: column; }
-.descanso-tiempo small { font-size: 12px; color: #c9ccd2; }
-.descanso-tiempo b { font-family: var(--titulo); font-size: 26px; line-height: 1.1; }
-.descanso .fila-inicio { gap: 6px; }
-.en-curso { width: 100%; gap: 10px; text-align: left; }
-.en-curso .en-curso-texto { min-width: 0; gap: 0; white-space: nowrap; }
-.en-curso-texto .punto-vivo { flex: none; margin-right: 8px; }
-.en-curso-nombre { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.en-curso-derecha { flex: none; gap: 6px; }
-.en-curso-descanso { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: #c9ccd2; white-space: nowrap; }
-.record-detalle { display: inline-flex; gap: 10px; align-items: baseline; }
+/* Esqueleto: aparece con retraso para no parpadear si los datos llegan enseguida. */
+.historial-esqueleto { animation: aparecer-tarde var(--dur) var(--ease-out) 150ms both; }
+.tarjeta.esqueleto-sesion { gap: 10px; padding: 18px; }
+@keyframes aparecer-tarde { from { opacity: 0; } }
 
-/* ---- Rutinas ---- */
-.atras { align-self: flex-start; margin: -10px 0 -10px -8px; }
+/* Insignia de récord (ámbar, la misma en toda la app de entreno) */
+.insignia-pr {
+  position: relative; overflow: hidden; display: inline-flex; align-items: center; flex: none;
+  font-size: 11px; font-weight: 750; letter-spacing: 0.02em; line-height: 1; padding: 3px 6px; border-radius: 6px;
+  background: var(--aviso-fondo); color: var(--aviso-tinta); box-shadow: inset 0 0 0 1px var(--aviso-borde);
+  font-variant-numeric: tabular-nums;
+}
+.insignia-pr.mini { font-size: 10px; padding: 2px 4px; margin-left: 2px; box-shadow: none; background: none; }
+
+/* ======================================================================
+   Resumen al terminar
+   ====================================================================== */
+.tarjeta.acento.resumen-sesion { padding: 20px; gap: 16px; }
+.resumen-nombre { margin: 0; font-family: var(--titulo); font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
+.resumen-datos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 12px; margin: 0; }
+.resumen-datos dt { font-size: 13px; color: color-mix(in srgb, var(--sobre-acento) 84%, var(--acento)); }
+.resumen-datos dd { margin: 2px 0 0; font-family: var(--titulo); font-size: 26px; font-weight: 700; letter-spacing: -0.025em; }
+.fila-record { padding: 12px 0; }
+.record-detalle { display: inline-flex; gap: 10px; align-items: center; font-weight: 600; }
+
+/* ======================================================================
+   Sesión activa
+   ====================================================================== */
+.en-vivo { display: inline-flex; align-items: center; gap: 8px; }
+.en-vivo-punto {
+  flex: none; width: 8px; height: 8px; border-radius: 999px; background: var(--exito);
+  animation: latido-entreno 2.4s var(--ease-in-out) infinite;
+}
+@keyframes latido-entreno { 50% { opacity: 0.35; } }
+
+/* Marcador: se queda arriba al hacer scroll (cronómetro siempre a la vista). */
+.marcador {
+  position: sticky; top: calc(env(safe-area-inset-top) * -1); z-index: 2;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: var(--tarjeta); border-radius: var(--radio); box-shadow: var(--sombra-1);
+  padding: 14px 4px 17px; overflow: hidden;
+}
+.marcador-dato { display: flex; flex-direction: column; gap: 2px; padding: 0 14px; min-width: 0; }
+.marcador-dato + .marcador-dato { box-shadow: inset 1px 0 0 var(--linea-suave); }
+.marcador-dato small { font-size: 12px; font-weight: 550; color: var(--suave); }
+.marcador-dato b {
+  font-family: var(--titulo); font-size: 22px; font-weight: 700; letter-spacing: -0.02em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.marcador-dato .unidad { font-size: 15px; font-weight: 600; color: var(--suave); letter-spacing: 0; }
+.marcador-pista { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--relleno); }
+.marcador-pista span {
+  display: block; height: 100%; background: var(--exito); transform-origin: left center;
+  transition: transform var(--dur-lenta) var(--ease-out);
+}
+
+/* Tarjeta de ejercicio */
+.tarjeta.ejercicio-sesion { gap: 8px; padding: 14px 12px 12px; }
+.ejercicio-cabecera { display: flex; align-items: flex-start; gap: 6px; padding-left: 4px; }
+.ejercicio-titulos { flex: 1; min-width: 0; padding-top: 2px; }
+.ejercicio-nombre { margin: 0; font-size: 17px; font-weight: 650; line-height: 1.3; letter-spacing: -0.012em; text-wrap: balance; }
+.ejercicio-meta { margin: 2px 0 0; font-size: 13px; color: var(--suave); }
+.ejercicio-cuenta {
+  flex: none; align-self: center; font-size: 13px; font-weight: 650; padding: 3px 9px; border-radius: 999px;
+  background: var(--relleno); color: var(--suave);
+  transition: background-color var(--dur) ease, color var(--dur) ease;
+}
+.ejercicio-sesion.completo .ejercicio-cuenta { background: var(--exito-tinte); color: var(--exito); }
+.ejercicio-cabecera .icono-boton { flex: none; margin: -4px -4px 0 0; color: var(--suave); }
+
+/* Tabla de series: columnas pensadas para el pulgar (check a la derecha, 48 px). */
+.series-tabla {
+  display: grid; grid-template-columns: 36px minmax(0, 1fr) 68px 56px 48px; gap: 6px; align-items: center;
+}
+.series-cabecera { font-size: 12px; font-weight: 600; color: var(--suave); padding: 4px 0 0; }
+.series-cabecera svg { display: inline-block; vertical-align: middle; }
+.series-lista { display: flex; flex-direction: column; gap: 2px; }
+
+.serie-fila {
+  position: relative; isolation: isolate; min-height: 52px; margin: 0 -6px; padding: 4px 6px;
+  border-radius: 12px;
+}
+/* Tinte de serie hecha: barre desde el check hacia la izquierda (transform, interrumpible). */
+.serie-fila::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
+  background: var(--exito-tinte); transform: scaleX(0); transform-origin: right center; opacity: 0;
+  transition: transform var(--dur-lenta) var(--ease-out), opacity var(--dur) ease;
+}
+.serie-fila.hecha::before { transform: scaleX(1); opacity: 1; }
+
+.serie-numero {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  font-size: 15px; font-weight: 700; line-height: 1;
+}
+.serie-numero .insignia-pr { font-size: 10px; padding: 2px 4px; }
+
+.serie-anterior {
+  border: 0; background: none; color: var(--suave); padding: 0 2px; min-height: 44px; font-size: 13px;
+  text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-radius: 8px;
+}
+span.serie-anterior { display: flex; align-items: center; }
+
+.serie-campo {
+  width: 100%; height: 44px; border: 0; border-radius: 10px; padding: 0 4px; text-align: center;
+  font-size: 17px; font-weight: 650; color: var(--tinta); background: var(--relleno);
+  transition: background-color var(--dur) ease, box-shadow var(--dur-rapida) ease;
+}
+.serie-campo:focus-visible { outline: none; background: var(--tarjeta); box-shadow: inset 0 0 0 2px var(--acento); }
+.serie-campo::placeholder { color: var(--suave); opacity: 0.75; font-weight: 500; }
+/* Hecha: los números quedan «escritos» sobre el tinte, sin caja. */
+.serie-fila.hecha .serie-campo:not(:focus-visible) { background: transparent; }
+
+.serie-check {
+  width: 48px; height: 44px; border: 0; background: none; padding: 0; color: inherit;
+  display: flex; align-items: center; justify-content: center; border-radius: 12px;
+}
+.check-caja {
+  width: 34px; height: 34px; border-radius: 10px; box-shadow: inset 0 0 0 2px var(--linea-fuerte);
+  display: flex; align-items: center; justify-content: center; color: var(--tarjeta);
+  transition: background-color var(--dur-rapida) ease, box-shadow var(--dur-rapida) ease, transform var(--dur-rapida) var(--ease-out);
+}
+.serie-check:active .check-caja { transform: scale(0.9); }
+.check-trazo path {
+  stroke-dasharray: 1; stroke-dashoffset: 1;
+  transition: stroke-dashoffset var(--dur) var(--ease-out);
+}
+.serie-fila.hecha .check-caja { background: var(--exito); box-shadow: inset 0 0 0 2px var(--exito); }
+.serie-fila.hecha .check-trazo path { stroke-dashoffset: 0; transition-delay: 40ms; transition-duration: var(--dur-lenta); }
+/* Solo la serie que se acaba de marcar hace el «pop». */
+.serie-fila.recien.hecha .check-caja { animation: check-pop var(--dur-lenta) var(--ease-spring); }
+@keyframes check-pop { from { transform: scale(0.78); } }
+
+/* Récord: la insignia entra con un muelle, le pasa un brillo y la fila tiene un halo que se desvanece. */
+.serie-fila.recien.con-record .insignia-pr { animation: pr-entra 420ms var(--ease-spring) 120ms both; }
+.serie-fila.recien.con-record .insignia-pr::after {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--aviso-fondo) 20%, transparent) 45%,
+    var(--tarjeta) 50%, transparent 65%);
+  transform: translateX(-110%); animation: pr-brillo 700ms var(--ease-in-out) 420ms both;
+}
+.serie-fila.recien.con-record::after {
+  content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+  box-shadow: 0 0 0 2px var(--aviso-borde), 0 0 18px var(--aviso-borde);
+  opacity: 0; animation: pr-halo 1100ms var(--ease-out) 120ms both;
+}
+@keyframes pr-entra { from { opacity: 0; transform: scale(0.4); } }
+@keyframes pr-brillo { to { transform: translateX(110%); } }
+@keyframes pr-halo {
+  0% { opacity: 0; transform: scale(0.98); }
+  25% { opacity: 1; }
+  100% { opacity: 0; transform: scale(1.01); }
+}
+
+.ejercicio-pie { display: flex; gap: 8px; margin-top: 2px; }
+.boton.anadir-serie { flex: 1; min-height: 44px; font-size: 15px; }
+.icono-boton.quitar-serie { flex: none; background: var(--relleno); color: var(--suave); border-radius: var(--radio-sm); }
+.boton.anadir-ejercicio { min-height: 52px; }
+
+/* ======================================================================
+   Barra de sesión: descanso y aviso de entreno en curso
+   ====================================================================== */
+.panel-descanso {
+  position: relative; flex: none; overflow: hidden;
+  background: var(--invertido); color: var(--sobre-invertido); padding: 13px 20px 12px;
+  animation: panel-sube var(--dur-lenta) var(--ease-out) both;
+}
+@keyframes panel-sube { from { transform: translateY(100%); opacity: 0; } }
+.panel-descanso-fila { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.descanso-reloj { display: flex; flex-direction: column; min-width: 0; }
+.descanso-reloj small { font-size: 12px; font-weight: 550; color: color-mix(in srgb, var(--sobre-invertido) 72%, var(--invertido)); }
+.descanso-reloj b { font-family: var(--titulo); font-size: 30px; font-weight: 700; line-height: 1.05; letter-spacing: -0.02em; }
+.descanso-botones { display: flex; gap: 6px; flex: none; }
+.descanso-botones button {
+  border: 0; border-radius: 12px; min-width: 52px; min-height: 44px; padding: 0 12px; font-weight: 650; font-size: 15px;
+  background: color-mix(in srgb, var(--sobre-invertido) 14%, transparent); color: var(--sobre-invertido);
+  font-variant-numeric: tabular-nums;
+}
+.descanso-botones button.saltar { background: var(--sobre-invertido); color: var(--invertido); }
+.descanso-botones button:focus-visible { outline-color: var(--sobre-invertido); }
+
+/* Pista que se vacía (lineal: representa tiempo). */
+.pista-descanso {
+  position: absolute; left: 0; right: 0; top: 0; height: 3px;
+  background: color-mix(in srgb, var(--sobre-invertido) 16%, transparent);
+}
+.pista-descanso span {
+  display: block; height: 100%; background: var(--sobre-invertido); transform-origin: left center;
+  transform: scaleX(var(--ahora, 0));
+  animation-name: vaciar; animation-timing-function: linear; animation-fill-mode: both;
+}
+@keyframes vaciar {
+  from { transform: scaleX(var(--desde, 1)); }
+  to { transform: scaleX(0); }
+}
+
+.aviso-en-curso {
+  flex: none; width: 100%; border: 0; min-height: 50px; padding: 0 16px 0 20px;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left;
+  background: var(--invertido); color: var(--sobre-invertido); font-weight: 600; font-size: 14px;
+}
+.aviso-en-curso:active { transform: none; }
+.aviso-en-curso:focus-visible { outline-color: var(--sobre-invertido); outline-offset: -4px; }
+.aviso-en-curso-texto { display: flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; }
+.aviso-en-curso .en-vivo-punto { background: color-mix(in srgb, var(--exito) 55%, var(--sobre-invertido)); }
+.aviso-en-curso-nombre { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.aviso-en-curso-tiempo { color: color-mix(in srgb, var(--sobre-invertido) 72%, var(--invertido)); }
+.aviso-en-curso-derecha { flex: none; display: flex; align-items: center; gap: 8px; }
+.aviso-en-curso-descanso {
+  display: inline-flex; align-items: center; gap: 4px; font-size: 13px; padding: 3px 8px; border-radius: 999px;
+  background: color-mix(in srgb, var(--sobre-invertido) 14%, transparent);
+}
+
+/* ======================================================================
+   Rutinas y semana
+   ====================================================================== */
+.volver-entreno { align-self: flex-start; margin: -10px 0 -10px -8px; }
 .semana { padding: 4px 18px; gap: 0; }
 .dia-semana { padding: 6px 0; }
 .dia-semana label { font-weight: 600; }
-.dia-semana select.descanso-opcion { color: var(--suave); }
 .dia-semana select { width: auto; min-width: 170px; max-width: 60%; height: 44px; }
-.panel-rutina { padding: 0 18px 14px; display: flex; flex-direction: column; gap: 12px; }
-.ejercicio-rutina { padding: 10px 0 12px; display: flex; flex-direction: column; gap: 8px; }
+.dia-semana select.descanso-opcion { color: var(--suave); }
+.boton.nueva-rutina { min-height: 44px; padding: 0 14px; font-size: 15px; }
+.editar-rutina-texto { display: inline-flex; align-items: center; gap: 6px; flex: none; font-size: 13px; color: var(--suave); }
+.panel-rutina { padding: 0 18px 16px; display: flex; flex-direction: column; gap: 12px; }
+.ejercicios-rutina { position: relative; }
+.ejercicio-rutina {
+  position: relative; background: var(--tarjeta); padding: 10px 0 12px;
+  display: flex; flex-direction: column; gap: 8px;
+}
 .ejercicio-rutina .fila > div:first-child { display: flex; flex-direction: column; }
-.nombre-ejercicio { font-size: 15px; }
+.ejercicio-rutina small { font-size: 13px; color: var(--suave); }
+.nombre-ejercicio { font-size: 15px; font-weight: 650; }
 .acciones-ejercicio { gap: 0; flex: none; margin-right: -8px; }
-.icono-boton:disabled { opacity: 0.35; }
+.acciones-ejercicio .icono-boton:disabled { opacity: 0.3; cursor: default; }
 .peligro-icono { color: var(--peligro); }
 .contador { display: flex; flex-direction: column; gap: 4px; }
-.contador-controles { background: var(--fondo); border-radius: 12px; padding: 0; gap: 0; }
-.contador-controles button { width: 44px; height: 44px; border: 0; background: none; font-size: 22px; font-weight: 600; color: var(--acento); }
-.contador-controles button:disabled { color: #a2a5ab; }
+.contador small { font-size: 13px; color: var(--suave); }
+.contador-controles { background: var(--relleno); border-radius: var(--radio-sm); padding: 0; gap: 0; }
+.contador-controles button {
+  width: 44px; height: 44px; border: 0; background: none; color: var(--acento); border-radius: var(--radio-sm);
+  display: flex; align-items: center; justify-content: center;
+}
+.contador-controles button:disabled { color: var(--suave); opacity: 0.45; cursor: default; }
 .contador-controles output { font-weight: 700; font-size: 17px; }
 
-/* ---- Diálogos ---- */
-.boton.rojo { background: var(--peligro); color: #fff; }
-.dialogo {
+/* ======================================================================
+   Diálogos: confirmación (escala) y hoja de ejercicios (sube desde abajo)
+   ====================================================================== */
+.dialogo-entreno {
   border: 0; border-radius: var(--radio); padding: 22px 20px 18px; width: min(360px, calc(100% - 40px));
-  background: #fff; color: var(--tinta); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+  background: var(--tarjeta); color: var(--tinta); box-shadow: var(--sombra-2);
+  animation: dialogo-entra var(--dur) var(--ease-out) both;
 }
-.dialogo::backdrop, .hoja::backdrop { background: rgba(22, 24, 29, 0.45); }
-.dialogo-texto { margin: 8px 0 0; line-height: 1.45; font-size: 15px; }
-.dialogo-botones { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
-.dialogo-botones .boton { padding: 0 10px; }
+.dialogo-entreno[data-saliendo] { animation: dialogo-sale var(--dur-rapida) var(--ease-out) both; }
+@keyframes dialogo-entra { from { opacity: 0; transform: scale(0.95); } }
+@keyframes dialogo-sale { to { opacity: 0; transform: scale(0.97); } }
+.dialogo-titulo { margin: 0; font-family: var(--titulo); font-size: 19px; font-weight: 650; line-height: 1.25; letter-spacing: -0.018em; text-wrap: balance; }
+.dialogo-texto { margin: 8px 0 0; line-height: 1.45; font-size: 15px; color: var(--suave); }
+.dialogo-botones { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 20px; }
+.dialogo-botones .boton { padding: 0 10px; white-space: normal; line-height: 1.2; }
+.boton.boton-peligro { background: var(--peligro); color: var(--sobre-peligro); }
 
-.hoja {
-  border: 0; padding: 0; margin: auto auto 0; width: 100%; max-width: 560px; height: calc(100% - 40px);
-  max-height: none; border-radius: var(--radio) var(--radio) 0 0; background: var(--fondo); color: var(--tinta);
-  display: none; flex-direction: column;
+/* Velo: mismo tiempo y curva que el diálogo al que acompaña. */
+.dialogo-entreno::backdrop, .hoja-entreno::backdrop {
+  background: var(--velo, rgb(0 0 0 / 0.48));
+  animation: velo-entra var(--dur) var(--ease-out) both;
 }
-.hoja[open] { display: flex; }
-.hoja-cabecera { padding: 16px 20px 10px; display: flex; flex-direction: column; gap: 8px; background: var(--fondo); }
-.hoja-cuerpo { flex: 1; overflow-y: auto; padding: 0 20px calc(env(safe-area-inset-bottom) + 20px); }
-.hoja-cuerpo section { background: #fff; border-radius: 16px; padding: 4px 14px; margin-top: 12px; }
-.hoja-cuerpo .etiqueta { margin: 8px 0 0; font-size: 12px; }
+.hoja-entreno::backdrop { animation-duration: var(--dur-lenta); }
+.dialogo-entreno[data-saliendo]::backdrop { animation: velo-sale var(--dur-rapida) var(--ease-out) both; }
+.hoja-entreno[data-saliendo]::backdrop { animation: velo-sale var(--dur) var(--ease-out) both; }
+@keyframes velo-entra { from { opacity: 0; } }
+@keyframes velo-sale { to { opacity: 0; } }
+
+.hoja-entreno {
+  border: 0; padding: 0; margin: auto auto 0; width: 100%; max-width: 560px;
+  height: calc(100% - env(safe-area-inset-top) - 28px); max-height: none;
+  border-radius: var(--radio) var(--radio) 0 0; background: var(--fondo); color: var(--tinta);
+  box-shadow: var(--sombra-2);
+  display: none; flex-direction: column; overflow: hidden;
+  animation: hoja-sube var(--dur-lenta) var(--ease-out) both;
+}
+.hoja-entreno[open] { display: flex; }
+.hoja-entreno[data-saliendo] { animation: hoja-baja var(--dur) var(--ease-out) both; }
+@keyframes hoja-sube { from { transform: translateY(100%); } }
+@keyframes hoja-baja { to { transform: translateY(100%); } }
+
+.hoja-cabecera {
+  padding: 16px 20px 12px; display: flex; flex-direction: column; gap: 10px;
+  background: var(--fondo); box-shadow: 0 1px 0 var(--linea-suave);
+}
+.hoja-titulo { margin: 0; font-family: var(--titulo); font-size: 22px; font-weight: 700; letter-spacing: -0.022em; min-width: 0; }
+.hoja-cabecera .enlace { margin-right: -4px; flex: none; }
+.filtro-musculo button { min-height: 40px; padding: 0 14px; }
+.hoja-cuerpo {
+  flex: 1; overflow-y: auto; overscroll-behavior: contain;
+  padding: 4px 20px calc(env(safe-area-inset-bottom) + 24px);
+}
+.grupo-ejercicios { margin-top: 14px; }
+.grupo-titulo { margin: 0 4px 6px; font-size: 13px; font-weight: 600; color: var(--suave); }
+.grupo-ejercicios ul { background: var(--tarjeta); border-radius: var(--radio-sm); box-shadow: var(--sombra-1); padding: 0 14px; }
+.grupo-ejercicios li + li { box-shadow: inset 0 1px 0 var(--linea-suave); }
 .ejercicio-opcion {
-  width: 100%; border: 0; background: none; text-align: left; padding: 10px 0; min-height: 56px;
-  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  width: 100%; border: 0; background: none; color: var(--tinta); text-align: left; padding: 10px 0; min-height: 60px;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
 }
-.ejercicio-opcion > span:first-child { display: flex; flex-direction: column; gap: 2px; }
-.ejercicio-opcion b { font-size: 15px; font-weight: 600; }
-.ejercicio-opcion small { font-size: 13px; }
+.ejercicio-opcion-texto { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ejercicio-opcion b { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
+.ejercicio-opcion small { font-size: 13px; color: var(--suave); }
 .ejercicio-opcion:disabled { cursor: default; }
 .ejercicio-opcion:disabled b { color: var(--suave); }
-.redondo { width: 32px; height: 32px; border-radius: 999px; background: var(--acento-tinte); color: var(--acento); display: flex; align-items: center; justify-content: center; flex: none; }
+.ejercicio-opcion:focus-visible { outline-offset: -2px; border-radius: 10px; }
+.opcion-mas {
+  width: 32px; height: 32px; border-radius: 999px; flex: none;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--acento-tinte); color: var(--acento);
+  transition: transform var(--dur-rapida) var(--ease-out);
+}
+.ejercicio-opcion:active .opcion-mas { transform: scale(0.88); }
+.opcion-anadida { display: inline-flex; align-items: center; gap: 4px; flex: none; font-size: 13px; font-weight: 600; color: var(--exito); }
 
+/* ======================================================================
+   Movimiento reducido: sin animaciones ni transiciones propias
+   ====================================================================== */
 @media (prefers-reduced-motion: reduce) {
-  .chevron, .boton-check .check { transition: none; }
+  .en-vivo-punto, .historial-esqueleto, .panel-descanso, .pista-descanso span,
+  .serie-fila.recien.hecha .check-caja, .serie-fila.recien.con-record .insignia-pr,
+  .serie-fila.recien.con-record .insignia-pr::after, .serie-fila.recien.con-record::after,
+  .dialogo-entreno, .dialogo-entreno[data-saliendo], .hoja-entreno, .hoja-entreno[data-saliendo],
+  .dialogo-entreno::backdrop, .hoja-entreno::backdrop { animation: none; }
+  .serie-fila::before, .check-caja, .check-trazo path, .chevron-giro, .marcador-pista span,
+  .ejercicio-cuenta, .serie-campo, .opcion-mas { transition: none; }
 }

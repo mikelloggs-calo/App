@@ -56,13 +56,21 @@ jobs:
         shell: bash
         run: |
           node -e "
-            const p = JSON.parse(require('fs').readFileSync('public/data/precios.json', 'utf8'));
-            const n = Object.keys(p.ingredientes || {}).length;
-            if (!Array.isArray(p.cadenas) || !p.cadenas.length || !n) {
-              console.error('::error title=Precios vacíos::precios.json no tiene cadenas o ingredientes; no se publica.');
+            const fs = require('fs');
+            const dir = 'public/data/precios/';
+            const i = JSON.parse(fs.readFileSync(dir + 'index.json', 'utf8'));
+            if (!Array.isArray(i.cadenas) || !i.cadenas.length) {
+              console.error('::error title=Precios vacíos::index.json no tiene cadenas; no se publica.');
               process.exit(1);
             }
-            console.log('Precios OK: ' + p.cadenas.map(c => c.nombre + ' (' + c.productos + ')').join(', ') + '; ' + n + ' ingredientes; fuente actualizada ' + p.fuente.actualizado);
+            for (const c of i.cadenas) {
+              const a = JSON.parse(fs.readFileSync(dir + c.id + '.json', 'utf8'));
+              if (!a.i || !Object.keys(a.i).length) {
+                console.error('::error title=Precios vacíos::' + c.id + '.json no tiene ingredientes; no se publica.');
+                process.exit(1);
+              }
+            }
+            console.log('Precios OK: ' + i.cadenas.map(c => c.nombre + ' (' + c.productos + ' productos, ' + c.encontrados + '/' + i.ingredientes + ', ' + (c.gzip / 1024).toFixed(1) + ' KB)').join(', ') + '; fuente actualizada ' + i.fuente.actualizado);
           "
 
       - name: Construir

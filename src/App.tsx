@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState, type ComponentType, type CSSProperties, type LazyExoticComponent } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ComponentType, type CSSProperties, type LazyExoticComponent } from 'react';
 import { flushSync } from 'react-dom';
 import { EsqueletoPantalla, Icono } from './components/comunes.tsx';
 import { useEstado, usePrecios, type Tema } from './lib/estado.ts';
@@ -119,8 +119,20 @@ export default function App() {
     if (!animada && !reducirMovimiento()) setEntra(true);
   }, []);
 
+  const destino: Destino = pagina ?? pestana;
+  const destinoActual = useRef(destino);
+  useEffect(() => {
+    destinoActual.current = destino;
+  }, [destino]);
+
   const ir = useCallback((d: Destino) => {
-    const hacer = () => {
+    // Volver a tocar la pestaña en la que ya estás sube al principio (como en iOS).
+    if (d === destinoActual.current) {
+      document.querySelector('.contenido')?.scrollTo({ top: 0, behavior: reducirMovimiento() ? 'auto' : 'smooth' });
+      return;
+    }
+    // La vista nueva se monta de cero (key), así que empieza arriba sin tocar el scroll.
+    const hacer = () =>
       cambiar(() => {
         if ((PAGINAS as string[]).includes(d)) setPagina(d as Pagina);
         else {
@@ -128,8 +140,6 @@ export default function App() {
           setPestana(d as Pestana);
         }
       });
-      document.querySelector('.contenido')?.scrollTo(0, 0);
-    };
     if (CARGAS[d].listo()) return hacer();
     // Espera un instante a que llegue la pantalla para animar hacia ella y no hacia el esqueleto.
     let hecho = false;
@@ -155,7 +165,6 @@ export default function App() {
   }, []);
 
   const props: PropsPantalla = { estado, actualizar, precios, ir, volver };
-  const destino: Destino = pagina ?? pestana;
   const Vista = PANTALLAS[destino];
   const activa = PESTANAS.findIndex((p) => p.id === pestana);
 

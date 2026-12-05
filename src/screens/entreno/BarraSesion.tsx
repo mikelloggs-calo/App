@@ -8,8 +8,6 @@ import './entreno.css';
 
 /** Si el descanso terminó hace más de esto (p. ej. con la app cerrada), no pitamos al volver. */
 const MARGEN_AVISO = 10_000;
-/** En los últimos segundos el contador cambia de color para avisar de que toca volver. */
-const ULTIMOS = 5;
 
 /**
  * Se muestra encima de la barra de pestañas:
@@ -47,7 +45,7 @@ export default function BarraSesion({ estado, actualizar, ir, pestana }: PropsPa
     const ajustar = (delta: number) =>
       actualizar((e) => (e.descansoFin == null ? {} : ajustarDescanso(e.descansoFin, e.descansoTotal, delta, Date.now())));
     return (
-      <section className={`panel-descanso${segundos <= ULTIMOS ? ' acabando' : ''}`} aria-label="Descanso entre series">
+      <section className="panel-descanso" aria-label="Descanso entre series">
         <PistaDescanso key={`${descansoFin}-${descansoTotal}`} fin={descansoFin} total={descansoTotal} fraccion={fraccion} />
         <div className="panel-descanso-fila">
           <div className="descanso-reloj">

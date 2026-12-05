@@ -210,7 +210,7 @@ p { text-wrap: pretty; }
   box-shadow: var(--sombra-1);
 }
 .tarjeta.acento { background: var(--acento); color: var(--sobre-acento); box-shadow: none; }
-.tarjeta.acento .suave { color: var(--sobre-acento); opacity: 0.85; }
+:is(.tarjeta.acento, .superficie-acento) .suave { color: var(--sobre-acento); opacity: 0.85; }
 /* Superficie llena de acento (tarjetas destacadas). En oscuro es cobalto profundo (el de la marca)
    en vez del acento claro, y dentro se redefinen --acento y --sobre-acento para que botones
    (.boton.blanco), barras y textos sigan cuadrando. Úsala en cualquier bloque héroe. */
@@ -284,8 +284,8 @@ p { text-wrap: pretty; }
   display: block; height: 100%; background: var(--acento); border-radius: 999px;
   transition: transform var(--dur-lenta) var(--ease-out);
 }
-.tarjeta.acento .barra { background: color-mix(in srgb, var(--sobre-acento) 22%, transparent); }
-.tarjeta.acento .barra > span { background: var(--sobre-acento); }
+:is(.tarjeta.acento, .superficie-acento) .barra { background: color-mix(in srgb, var(--sobre-acento) 22%, transparent); }
+:is(.tarjeta.acento, .superficie-acento) .barra > span { background: var(--sobre-acento); }
 
 /* ---- Selector de días / segmentos / chips ---- */
 .dias { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }

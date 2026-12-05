@@ -204,7 +204,7 @@ export default function CopiaPantalla({ estado, actualizar, volver }: PropsPanta
             </p>
             <p className="pequeno" id="copia-borrar-texto">
               {borrado === 1
-                ? `Se borrarán tus preferencias, tus rutinas, ${resumen.entrenos === 1 ? '1 entreno registrado' : `${entero(resumen.entrenos)} entrenos registrados`}, el plan de comidas y la lista de la compra.`
+                ? `Se borrarán tus preferencias, tus rutinas, ${resumen.entrenos === 0 ? '' : resumen.entrenos === 1 ? '1 entreno registrado, ' : `${entero(resumen.entrenos)} entrenos registrados, `}el plan de comidas y la lista de la compra.`
                 : 'Esta acción no se puede deshacer. ¿Borrar definitivamente todos los datos de este iPhone?'}
             </p>
             <div className="menu-acciones">

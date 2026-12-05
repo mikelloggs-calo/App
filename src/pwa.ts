@@ -54,6 +54,7 @@ export function registrarPWA(): void {
     // updateViaCache 'none': busca sw.js nuevo sin pasar por la caché HTTP.
     sw.register('./sw.js', { scope: './', updateViaCache: 'none' })
       .then((registro) => {
+        if (!registro) return; // registro bloqueado (p. ej. por el navegador de pruebas)
         const vigilar = (nuevo: ServiceWorker | null) => {
           if (!nuevo) return;
           const comprobar = () => {

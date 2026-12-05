@@ -8,7 +8,8 @@
 /* ---- Día: entra deslizándose desde el lado hacia el que avanzas ---- */
 .cm-dia {
   display: flex; flex-direction: column; gap: 12px;
-  overflow-x: clip; overflow-clip-margin: 8px; /* sin barra horizontal durante el deslizamiento */
+  /* Sin barra horizontal durante el deslizamiento; 2 px de aire para no recortar las sombras */
+  overflow: clip; overflow-clip-margin: 8px; padding: 2px; margin: -2px;
 }
 .cm-dia[data-direccion='1'] { animation: cm-desde-derecha var(--dur-lenta) var(--ease-out); }
 .cm-dia[data-direccion='-1'] { animation: cm-desde-izquierda var(--dur-lenta) var(--ease-out); }

@@ -30,7 +30,7 @@ function Inicio({ estado, actualizar, ir }: PropsPantalla) {
       <Cabecera ante={DIAS[dia]} titulo="Entreno" />
 
       {deHoy ? (
-        <section className="hoy-rutina" aria-labelledby="rutina-hoy">
+        <section className="tarjeta acento hoy-rutina" aria-labelledby="rutina-hoy">
           <p className="hoy-rutina-ante">Rutina de hoy</p>
           <h2 id="rutina-hoy" className="hoy-rutina-nombre">{deHoy.nombre}</h2>
           <p className="hoy-rutina-meta num">
@@ -121,9 +121,9 @@ function Resumen({ sesion, onHecho }: { sesion: Sesion; onHecho: () => void }) {
   return (
     <>
       <Cabecera ante="Entreno guardado" titulo="¡Buen trabajo!" />
-      <section className="resumen-sesion aparecer-escalonado" aria-labelledby="resumen-nombre">
-        <h2 id="resumen-nombre" className="resumen-nombre" style={{ '--i': 0 } as CSSProperties}>{sesion.nombre}</h2>
-        <dl className="resumen-datos">
+      <section className="tarjeta acento resumen-sesion aparecer" aria-labelledby="resumen-nombre">
+        <h2 id="resumen-nombre" className="resumen-nombre">{sesion.nombre}</h2>
+        <dl className="resumen-datos aparecer-escalonado">
           {datos.map((d, i) => (
             <div key={d.nombre} style={{ '--i': i + 1 } as CSSProperties}>
               <dt>{d.nombre}</dt>

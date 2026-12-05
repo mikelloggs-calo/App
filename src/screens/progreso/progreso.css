@@ -1,72 +1,231 @@
-/* Página Progreso. Complementa las clases de gráficas de styles.css. */
+/* Panel (página Progreso): gráficas propias en SVG/HTML.
+   Colores de datos validados con el validador de dataviz (categórico de 2 series y rampa ordinal
+   del calendario) sobre --tarjeta en claro (#fff) y oscuro (#171a20). El texto nunca lleva el
+   color de la serie: usa --tinta / --suave. */
 
-.pg-titulo { align-items: flex-start; }
-.pg-titulo .enlace { flex: none; margin: -10px -4px -10px 0; }
-.pg-sub { margin: 2px 0 0; }
-.pg-tarjeta .grande { font-variant-numeric: normal; }
-.pg-seleccion { display: flex; flex-direction: column; gap: 2px; min-height: 66px; }
-.pg-seleccion p { margin: 0; }
-.pg-seleccion .fecha::first-letter { text-transform: uppercase; }
-
-/* Resumen */
-.pg-dato { display: flex; flex-direction: column; gap: 2px; }
-.pg-dato p { margin: 0; }
-
-/* Línea */
-.grafica.pg-linea { height: 160px; margin-top: 22px; }
-.pg-cruz { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1px solid var(--linea); pointer-events: none; }
-.pg-zona {
-  position: absolute; top: -12px; bottom: -12px; border: 0; background: none; padding: 0; border-radius: 8px;
+.pg {
+  /* Serie 1 (azul) y 2 (naranja); gris de contexto (énfasis); rampa del calendario (menos → más). */
+  --pg-s1: #257de0;
+  --pg-s2: #f47230;
+  --pg-gris: #8f8f8f;
+  --pg-c1: #84b9f3;
+  --pg-c2: #519ced;
+  --pg-c3: #2370cd;
+  --pg-c4: #0f4a96;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
-.pg-punto {
-  position: absolute; width: 8px; height: 8px; border-radius: 999px; background: var(--acento);
-  border: 2px solid var(--tarjeta); box-sizing: content-box; transform: translate(-50%, -50%);
+/* Oscuro: pasos seleccionados para la superficie oscura (no una inversión automática).
+   La rampa se invierte: en oscuro "más" es más claro. */
+:root[data-tema='oscuro'] .pg {
+  --pg-s1: #338ced;
+  --pg-s2: #e76624;
+  --pg-gris: #757575;
+  --pg-c1: #1757ac;
+  --pg-c2: #2370cd;
+  --pg-c3: #519ced;
+  --pg-c4: #9dc8f7;
 }
-.pg-zona[aria-pressed='true'] .pg-punto { width: 10px; height: 10px; border-width: 3px; box-shadow: 0 0 0 1px var(--acento); }
-
-/* Columnas */
-.grafica.pg-columnas { height: 140px; margin-top: 22px; }
-.pg-columnas .area { display: flex; align-items: stretch; }
-.pg-columnas .area button {
-  flex: 1 1 0; min-width: 0; height: 100%; border: 0; background: none; padding: 0 1px;
-  display: flex; align-items: flex-end; justify-content: center; border-radius: 6px;
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-tema='claro'])) .pg {
+    --pg-s1: #338ced;
+    --pg-s2: #e76624;
+    --pg-gris: #757575;
+    --pg-c1: #1757ac;
+    --pg-c2: #2370cd;
+    --pg-c3: #519ced;
+    --pg-c4: #9dc8f7;
+  }
 }
-.pg-columnas .area button span {
-  display: block; width: 100%; max-width: 18px; border-radius: 4px 4px 0 0;
-  background: var(--acento); opacity: 0.5; transition: opacity 0.15s ease;
+
+.pg-secciones { display: flex; flex-direction: column; gap: 14px; }
+.pg-volver { margin: -8px 0 -8px -12px; align-self: flex-start; }
+.pg-sin-margen { margin: 0; line-height: 1.5; }
+.pg-grupo { margin-top: 10px; }
+.pg-mayus::first-letter { text-transform: uppercase; }
+
+/* ---- Filtro de periodo: una fila, encima de todo lo que filtra ---- */
+.pg-filtros .segmentos { width: 100%; }
+.pg-filtros .segmentos button { min-height: 44px; }
+
+/* ---- Resumen: tarjetas de cifras ---- */
+.pg-resumen { display: flex; flex-direction: column; gap: 8px; }
+.pg-cifras { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.pg-cifra { padding: 14px 16px; gap: 2px; }
+.pg-cifra p { margin: 0; }
+.pg-cifra-nombre { font-size: 13px; color: var(--suave); }
+/* Cifras sueltas grandes: números proporcionales (tabular solo en columnas). */
+.pg-cifra-valor { font-family: var(--sans); font-size: 24px; font-weight: 650; letter-spacing: -0.01em; line-height: 1.2; }
+.pg-delta { display: flex; align-items: center; gap: 3px; font-size: 13px; color: var(--suave); min-height: 18px; }
+.pg-delta svg { flex: none; }
+.pg-nota { padding: 0 4px; }
+
+/* ---- Tarjeta de gráfica ---- */
+.pg-tarjeta { gap: 12px; }
+.pg-titulo { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.pg-sub { margin: 2px 0 0; line-height: 1.4; }
+.pg-ver-tabla { flex: none; margin: -10px -4px -10px 0; min-height: 44px; }
+.pg-resumen-texto { margin: 0; font-size: 14px; line-height: 1.45; color: var(--tinta); }
+.pg-contenido { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+
+.pg-selector { display: flex; flex-direction: column; gap: 4px; }
+.pg-selector select {
+  min-height: 44px; width: 100%; padding: 0 12px; font-size: 16px; color: var(--tinta);
+  background: var(--tarjeta-2); border: 1px solid var(--linea); border-radius: var(--radio-sm);
 }
-.pg-columnas .area button span.cero { height: 2px; max-width: 18px; border-radius: 0; background: #c9c8c1; opacity: 1; }
-.pg-columnas .area button[aria-pressed='true'] span:not(.cero) { opacity: 1; }
-.pg-columnas .area button[aria-pressed='true'] span.cero { background: var(--acento); }
 
-/* Eje X (etiquetas colocadas a mano para que no se solapen) */
-.pg-eje-x { position: relative; height: 16px; margin: 8px 10px 0 40px; font-size: 12px; color: var(--suave); }
-.pg-eje-x span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
-.pg-eje-x span.izq { transform: none; }
-.pg-eje-x span.der { transform: translateX(-100%); }
+/* Lectura del punto elegido (hace de "tooltip" fijo: los valores primero) */
+.pg-lectura { display: flex; flex-direction: column; gap: 2px; min-height: 62px; }
+.pg-lectura p { margin: 0; }
+.pg-lectura-valor { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; font-size: 22px; font-weight: 650; line-height: 1.25; }
+.pg-chip-record { align-self: center; font-size: 12px; padding: 2px 8px; }
+.pg-lectura-dia { min-height: 20px; }
 
-/* Barras horizontales */
-.pg-horizontales { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
-.pg-horizontales .horizontal { grid-template-columns: 92px 1fr 28px; }
-.pg-horizontales .horizontal b { text-align: right; }
+/* ---- Leyenda ---- */
+.pg-leyenda { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--suave); }
+.pg-leyenda li { display: inline-flex; align-items: center; gap: 6px; }
+.pg-clave { display: inline-block; flex: none; }
+.pg-clave.linea { width: 16px; height: 2px; border-radius: 1px; }
+.pg-clave.barra { width: 10px; height: 10px; border-radius: 2px; }
+.pg-clave.punto { width: 9px; height: 9px; border-radius: 50%; box-shadow: 0 0 0 2px var(--tarjeta); }
+.pg .s1:is(.pg-clave, .pg-barra) { background: var(--pg-s1); }
+.pg .s2:is(.pg-clave, .pg-barra) { background: var(--pg-s2); }
+.pg .gris:is(.pg-clave, .pg-barra) { background: var(--pg-gris); }
 
-/* Tablas */
-.pg-tabla-envoltorio { max-height: 340px; overflow-y: auto; }
+/* ---- SVG común ---- */
+.pg-grafica { position: relative; width: 100%; min-width: 0; }
+.pg-svg { display: block; overflow: visible; }
+.pg-guia { stroke: var(--linea); stroke-width: 1; shape-rendering: crispEdges; }
+.pg-guia-texto, .pg-eje-x text { fill: var(--suave); font-size: 11px; font-variant-numeric: tabular-nums; }
+.pg-cruz { stroke: var(--linea-fuerte); stroke-width: 1; shape-rendering: crispEdges; }
+.pg-trazo { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.pg-trazo.s1 { stroke: var(--pg-s1); }
+.pg-trazo.s2 { stroke: var(--pg-s2); }
+.pg-punto { stroke: var(--tarjeta); stroke-width: 2; }
+.pg-punto.s1 { fill: var(--pg-s1); }
+.pg-punto.s2 { fill: var(--pg-s2); }
+.pg-final { fill: var(--tinta); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pg-columna.s1 { fill: var(--pg-s1); }
+.pg-cero { fill: var(--linea-fuerte); }
+.pg-realce { fill: var(--relleno); }
+.pg-media line { stroke: var(--tinta); stroke-width: 1; shape-rendering: crispEdges; }
+.pg-media text {
+  fill: var(--tinta); font-size: 11px; font-weight: 600;
+  paint-order: stroke; stroke: var(--tarjeta); stroke-width: 3px; stroke-linejoin: round;
+}
+
+/* Capa táctil: el arrastre horizontal recorre los puntos; el vertical sigue haciendo scroll. */
+.pg-capa { position: absolute; touch-action: pan-y; border-radius: var(--radio-xs); cursor: crosshair; -webkit-user-select: none; user-select: none; }
+.pg-capa:focus-visible { outline: 3px solid var(--acento); outline-offset: 2px; }
+
+/* ---- Calendario de calor ---- */
+.pg-calor { --celda-max: 26px; display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--suave); }
+.pg-calor-meses, .pg-calor-cuerpo { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 4px; }
+.pg-calor-meses { grid-template-columns: 16px repeat(var(--semanas), minmax(0, var(--celda-max))); gap: 3px; height: 14px; }
+.pg-calor-meses span { white-space: nowrap; overflow: visible; line-height: 14px; }
+.pg-calor-cuerpo { gap: 3px; }
+.pg-calor-dias { display: grid; grid-template-rows: repeat(7, minmax(0, 1fr)); gap: 3px; }
+.pg-calor-dias span { display: flex; align-items: center; line-height: 1; }
+.pg-calor-rejilla {
+  display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, auto);
+  grid-template-columns: repeat(var(--semanas), minmax(0, var(--celda-max))); gap: 3px;
+}
+.pg-celda { display: block; aspect-ratio: 1; width: 100%; border: 0; padding: 0; border-radius: 4px; background: var(--relleno-2); }
+.pg-celda.futuro { visibility: hidden; }
+.pg-celda.n1 { background: var(--pg-c1); }
+.pg-celda.n2 { background: var(--pg-c2); }
+.pg-celda.n3 { background: var(--pg-c3); }
+.pg-celda.n4 { background: var(--pg-c4); }
+button.pg-celda[aria-pressed='true'] { outline: 2px solid var(--tinta); outline-offset: 1px; }
+button.pg-celda:focus-visible { outline: 3px solid var(--acento); outline-offset: 2px; }
+.pg-leyenda-calor { display: flex; align-items: center; gap: 3px; font-size: 12px; color: var(--suave); }
+.pg-leyenda-calor .pg-celda { width: 12px; height: 12px; border-radius: 3px; }
+.pg-leyenda-calor span:first-child { margin-right: 4px; }
+.pg-leyenda-calor span:last-child { margin-left: 4px; }
+
+/* ---- Barras horizontales (nombre · cifra / barra / nota) ---- */
+.pg-barras { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.pg-barras li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 12px; }
+.pg-barras-nombre { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-weight: 600; font-size: 15px; min-width: 0; }
+.pg-barras-valor { font-size: 15px; text-align: right; }
+.pg-barras .pg-pista { grid-column: 1 / -1; }
+.pg-barras-nota { grid-column: 1 / -1; margin-top: -2px; }
+.pg-barras.compacta { gap: 10px; }
+.pg-barras.compacta li { grid-template-columns: 88px minmax(0, 1fr) 34px; }
+.pg-barras.compacta .pg-barras-nombre { font-weight: 400; font-size: 14px; }
+.pg-barras.compacta .pg-pista { grid-column: auto; }
+.pg-pista { display: block; height: 12px; min-width: 0; }
+/* Extremo de datos redondeado (4 px), base recta pegada al eje. */
+.pg-barra { display: block; height: 100%; border-radius: 0 4px 4px 0; }
+.pg-chip-barato { font-size: 12px; padding: 2px 8px 2px 6px; gap: 3px; font-weight: 600; }
+
+/* ---- Pares de barras (mes anterior / este mes) ---- */
+.pg-pares { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.pg-pares li { display: flex; flex-direction: column; gap: 2px; }
+.pg-pares-nombre { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+.pg-pares-fila { display: grid; grid-template-columns: minmax(0, 1fr) 86px; align-items: center; gap: 10px; }
+.pg-pares-fila .pg-pista { height: 10px; }
+.pg-pares-fila b { font-size: 14px; text-align: right; }
+
+/* ---- Tablas ---- */
+.pg-tabla-envoltorio { max-height: 360px; overflow-y: auto; border-radius: var(--radio-xs); }
+.pg-tabla-envoltorio:focus-visible { outline: 3px solid var(--acento); outline-offset: 2px; }
 .pg-tabla { width: 100%; border-collapse: collapse; font-size: 14px; }
 .pg-tabla th, .pg-tabla td { padding: 9px 4px; text-align: left; border-bottom: 1px solid var(--linea-suave); font-weight: 400; }
-.pg-tabla thead th { font-size: 12px; font-weight: 600; color: var(--suave); text-transform: uppercase; letter-spacing: 0.04em; position: sticky; top: 0; background: var(--tarjeta); }
+.pg-tabla thead th {
+  font-size: 12px; font-weight: 600; color: var(--suave); text-transform: uppercase; letter-spacing: 0.04em;
+  position: sticky; top: 0; background: var(--tarjeta);
+}
 .pg-tabla tbody th { font-weight: 600; }
 .pg-tabla .n { text-align: right; }
 
-/* Récords */
+/* ---- Mejores marcas ---- */
+.pg-lista { list-style: none; margin: 0; padding: 0; }
 .pg-record { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 0; }
 .pg-record p { margin: 0; }
-.pg-record .cuando { flex: none; text-align: right; }
+.pg-record-nombre { font-weight: 600; }
+.pg-cuando { flex: none; text-align: right; }
 
-.pg-volver { margin: -8px 0 -8px -12px; align-self: flex-start; }
+/* ---- Vacío y esqueleto ---- */
+.pg-vacio { gap: 12px; }
+.pg-ejemplo-marco { margin: 0; padding: 14px; border-radius: var(--radio-sm); background: var(--tarjeta-2); display: flex; flex-direction: column; gap: 8px; }
+.pg-ejemplo-marco figcaption { display: flex; align-items: center; gap: 8px; }
+.pg-ejemplo { width: 100%; height: auto; display: block; }
+.pg-esqueleto { gap: 14px; }
+.pg-esqueleto-fila { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 12px; align-items: center; }
 
-/* El SVG de la línea ocupa exactamente el área de trazado */
-.grafica.pg-linea .area svg { width: 100%; height: 100%; }
+/* ---- Entrada de las gráficas: líneas que se dibujan, barras que crecen (solo transform/opacity
+   y el trazo del SVG). Ocurre una vez al abrir o al cambiar de periodo/ejercicio. ---- */
+@keyframes pg-dibujar {
+  from { stroke-dasharray: 1; stroke-dashoffset: 1; }
+  to { stroke-dasharray: 1; stroke-dashoffset: 0; }
+}
+@keyframes pg-crecer-y { from { transform: scaleY(0); } }
+@keyframes pg-crecer-x { from { transform: scaleX(0); } }
+@keyframes pg-fundido { from { opacity: 0; } }
 
-/* .contenido hace scroll: sin esto, la fila de chips (overflow-x) se encoge a 0 de alto */
-.pg-chips { flex: none; }
+.pg-trazo { animation: pg-dibujar calc(var(--dur-lenta) * 2) var(--ease-out) both; }
+.pg-trazo.s2 { animation-delay: 60ms; }
+.pg-columna {
+  transform-box: fill-box; transform-origin: 50% 100%;
+  animation: pg-crecer-y var(--dur-lenta) var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 16ms);
+}
+.pg-barra {
+  transform-origin: 0 50%;
+  animation: pg-crecer-x var(--dur-lenta) var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 30ms);
+}
+.pg-aparece { animation: pg-fundido var(--dur) var(--ease-out) both; animation-delay: var(--dur-lenta); }
+.pg-calor-rejilla .pg-celda { animation: pg-fundido var(--dur) var(--ease-out) both; animation-delay: calc(var(--i, 0) * 14ms); }
+
+@media (prefers-reduced-motion: reduce) {
+  .pg-trazo, .pg-columna, .pg-barra, .pg-aparece, .pg-calor-rejilla .pg-celda { animation: none; }
+}
+
+/* Colores forzados (Windows Alto contraste): las marcas siguen viéndose. */
+@media (forced-colors: active) {
+  .pg-barra, .pg-clave, .pg-celda.n1, .pg-celda.n2, .pg-celda.n3, .pg-celda.n4 { background: CanvasText; forced-color-adjust: none; }
+  .pg-trazo { stroke: CanvasText; }
+}

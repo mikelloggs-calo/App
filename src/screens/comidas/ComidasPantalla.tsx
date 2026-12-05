@@ -96,6 +96,12 @@ export default function ComidasPantalla({ estado, actualizar, precios, ir }: Pro
         </p>
       )}
 
+      {precios.error && !p && (
+        <p className="aviso cm-sin-margen">
+          No se han podido cargar los precios ({precios.error}). El plan funciona igual, pero sin costes.
+        </p>
+      )}
+
       <SelectorDias dia={dia} onDia={cambiarDia} lunes={lunes} letras={LETRAS} />
 
       <div key={dia} className="cm-dia" data-direccion={direccion}>
@@ -132,12 +138,6 @@ export default function ComidasPantalla({ estado, actualizar, precios, ir }: Pro
           ))
         )}
       </div>
-
-      {precios.error && !p && (
-        <p className="aviso cm-sin-margen">
-          No se han podido cargar los precios ({precios.error}). El plan funciona igual, pero sin costes.
-        </p>
-      )}
 
       <Semana
         costeSemana={costeSemana}

@@ -213,6 +213,7 @@ function Ejercicio({ historial, rango, hoy, durante }: { historial: Sesion[]; ra
         ...(nRecords ? [{ nombre: 'Récord', clase: 's1', forma: 'punto' as const }] : []),
       ]} />
       <GraficaLineas
+        key={id}
         series={series}
         fechas={puntos.map((x) => x.fecha)}
         records={puntos.map((x) => x.record)}
