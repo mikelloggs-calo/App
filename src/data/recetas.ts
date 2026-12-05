@@ -1,5 +1,5 @@
 // Recetas base. Las cantidades son para una ración "estándar"; el plan las escala
-// para cuadrar con tus calorías del día.
+// según el número de raciones.
 // Etiquetas: veg = vegetariana (sin carne ni pescado), med = encaja en dieta mediterránea.
 
 export type Momento = 'desayuno' | 'comida' | 'merienda' | 'cena';

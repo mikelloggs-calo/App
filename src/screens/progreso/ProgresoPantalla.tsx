@@ -257,7 +257,7 @@ function Records({ historial, hoy }: PropsSeccion) {
                 <p style={{ fontWeight: 600 }}>{r.nombre}</p>
                 <p className="suave pequeno num">
                   {r.corporal
-                    ? `Peso corporal × ${r.reps}`
+                    ? `Sin pesas × ${r.reps}`
                     : `${serieTexto(r.kg, r.reps)} · 1RM est. ${kgTexto(r.rm)}`}
                 </p>
               </div>

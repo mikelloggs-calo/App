@@ -32,14 +32,14 @@ describe('plan de comidas', () => {
   });
   it('el plan vegetariano no lleva carne ni pescado', () => {
     const plan = generarPlan('vegetariana', 4);
-    const objetivo = calcularObjetivos(PERFIL_INICIAL);
-    const necesidades = ingredientesSemana(calcularSemana(plan, momentosDelDia(4), objetivo));
+    const necesidades = ingredientesSemana(calcularSemana(plan, momentosDelDia(4), 1));
     for (const id of ['pollo', 'pavo', 'ternera', 'salmon', 'merluza', 'atun', 'jamon', 'pavo_fiambre']) expect(necesidades[id]).toBeUndefined();
   });
-  it('escala las raciones hacia las calorías objetivo', () => {
-    const objetivo = calcularObjetivos(PERFIL_INICIAL);
-    const dias = calcularSemana(generarPlan('omnivora', 4), momentosDelDia(4), objetivo);
-    for (const d of dias) expect(Math.abs(d.total.kcal - objetivo.kcal) / objetivo.kcal).toBeLessThan(0.12);
+  it('las cantidades crecen con las raciones', () => {
+    const plan = generarPlan('omnivora', 4);
+    const una = ingredientesSemana(calcularSemana(plan, momentosDelDia(4), 1));
+    const tres = ingredientesSemana(calcularSemana(plan, momentosDelDia(4), 3));
+    for (const id of Object.keys(una)) expect(tres[id]).toBeGreaterThan(una[id]);
   });
   it('cambiar receta rota dentro de las permitidas', () => {
     const sig = siguienteReceta('c-lentejas', 'comida', 'vegetariana');

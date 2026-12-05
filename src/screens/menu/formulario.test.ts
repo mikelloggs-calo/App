@@ -1,71 +1,46 @@
 import { describe, expect, it } from 'vitest';
-import { calcularObjetivos, PERFIL_INICIAL, progresoHaciaPeso, repartoPct } from '../../lib/nutricion.ts';
+import { PERFIL_INICIAL } from '../../lib/nutricion.ts';
 import { estadoInicial } from '../../lib/estado.ts';
 import { describirCopia, mensajeErrorImportar, nombreArchivoCopia } from './copia.ts';
-import { hayCambios, leerDecimal, perfilABorrador, validarBorrador } from './formulario.ts';
+import { alternarEvitar, borradorAPerfil, cambiaPlan, hayCambios, leerBorrador, limitarRaciones, momentosSinRecetas, perfilABorrador } from './formulario.ts';
 
-describe('formulario de perfil', () => {
-  it('lee decimales con coma o punto', () => {
-    expect(leerDecimal('72,5')).toBe(72.5);
-    expect(leerDecimal(' 72.5 ')).toBe(72.5);
-    expect(leerDecimal('80')).toBe(80);
-    expect(leerDecimal('')).toBeNull();
-    expect(leerDecimal('abc')).toBeNull();
-    expect(leerDecimal('1,2,3')).toBeNull();
-    expect(leerDecimal('-5')).toBeNull();
+describe('formulario de preferencias', () => {
+  it('el perfil inicial vuelve igual', () => {
+    expect(borradorAPerfil(perfilABorrador(PERFIL_INICIAL))).toEqual(PERFIL_INICIAL);
   });
 
-  it('el perfil inicial es válido y vuelve igual', () => {
-    const { perfil, errores } = validarBorrador(perfilABorrador(PERFIL_INICIAL));
-    expect(errores).toEqual({});
-    expect(perfil).toEqual(PERFIL_INICIAL);
+  it('guarda el nombre sin espacios y solo si hay', () => {
+    expect(borradorAPerfil({ ...perfilABorrador(PERFIL_INICIAL), nombre: '  Ana ' }).nombre).toBe('Ana');
+    expect(borradorAPerfil({ ...perfilABorrador(PERFIL_INICIAL), nombre: '   ' })).not.toHaveProperty('nombre');
   });
 
-  it('valida los rangos con mensajes claros', () => {
-    const b = { ...perfilABorrador(PERFIL_INICIAL), edad: '12', altura: '250', peso: '30', pesoObjetivo: 'x' };
-    const { perfil, errores } = validarBorrador(b);
-    expect(perfil).toBeNull();
-    expect(errores.edad).toMatch(/14 y 90/);
-    expect(errores.altura).toMatch(/120 y 230/);
-    expect(errores.peso).toMatch(/35 y 250/);
-    expect(errores.pesoObjetivo).toBeTruthy();
-    expect(validarBorrador({ ...b, edad: '', altura: '178', peso: '78', pesoObjetivo: '' }).errores.edad).toMatch(/edad/);
-    expect(validarBorrador({ ...b, edad: '30,5', altura: '178', peso: '78', pesoObjetivo: '' }).errores.edad).toMatch(/decimales/);
+  it('limita las raciones y alterna los alimentos a evitar', () => {
+    expect(limitarRaciones(0)).toBe(1);
+    expect(limitarRaciones(20)).toBe(6);
+    expect(alternarEvitar(['atun'], 'atun')).toEqual([]);
+    expect(alternarEvitar([], 'atun')).toEqual(['atun']);
   });
 
-  it('admite coma en el peso y guarda los opcionales', () => {
-    const b = { ...perfilABorrador(PERFIL_INICIAL), peso: '72,46', nombre: '  Ana ', pesoObjetivo: '68,5' };
-    const { perfil } = validarBorrador(b);
-    expect(perfil?.pesoKg).toBe(72.5);
-    expect(perfil?.nombre).toBe('Ana');
-    expect(perfil?.pesoObjetivoKg).toBe(68.5);
-  });
-
-  it('detecta cambios sin guardar', () => {
+  it('detecta cambios sin guardar y cuándo hay que rehacer el plan', () => {
     const b = perfilABorrador(PERFIL_INICIAL);
     expect(hayCambios(b, PERFIL_INICIAL)).toBe(false);
-    expect(hayCambios({ ...b, peso: '78,0' }, PERFIL_INICIAL)).toBe(false);
-    expect(hayCambios({ ...b, peso: '79' }, PERFIL_INICIAL)).toBe(true);
-    expect(hayCambios({ ...b, objetivo: 'volumen' }, PERFIL_INICIAL)).toBe(true);
+    expect(hayCambios({ ...b, raciones: 2 }, PERFIL_INICIAL)).toBe(true);
     expect(hayCambios({ ...b, nombre: 'Luis' }, PERFIL_INICIAL)).toBe(true);
+    expect(cambiaPlan(PERFIL_INICIAL, { ...PERFIL_INICIAL, raciones: 3 })).toBe(false);
+    expect(cambiaPlan(PERFIL_INICIAL, { ...PERFIL_INICIAL, evitar: ['huevos'] })).toBe(true);
+  });
+
+  it('lee borradores antiguos sin datos corporales', () => {
+    expect(leerBorrador({ pesoKg: 80 })).toBeNull();
+    const b = leerBorrador({ raciones: 2, evitar: [], pesoKg: 80 });
+    expect(b).not.toHaveProperty('pesoKg');
+    expect(b?.raciones).toBe(2);
+  });
+
+  it('avisa si un momento se queda sin recetas', () => {
+    expect(momentosSinRecetas('omnivora', 4, [])).toEqual([]);
   });
 });
-
-describe('resultados del perfil', () => {
-  it('el reparto en % suma unos 100', () => {
-    const r = repartoPct(calcularObjetivos(PERFIL_INICIAL));
-    expect(Math.abs(r.proteina + r.hidratos + r.grasa - 100)).toBeLessThanOrEqual(2);
-  });
-
-  it('estima el tiempo hasta el peso objetivo', () => {
-    expect(progresoHaciaPeso(80, undefined, -0.5)).toBeNull();
-    expect(progresoHaciaPeso(80, 80.2, -0.5)).toEqual({ tipo: 'alcanzado' });
-    expect(progresoHaciaPeso(80, 75, -0.5)).toEqual({ tipo: 'semanas', semanas: 10 });
-    expect(progresoHaciaPeso(80, 85, -0.5)).toEqual({ tipo: 'sentido_contrario' });
-    expect(progresoHaciaPeso(80, 85, 0)).toEqual({ tipo: 'sin_cambio' });
-  });
-});
-
 
 describe('copia de seguridad', () => {
   it('nombre de archivo con la fecha', () => {

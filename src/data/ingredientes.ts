@@ -166,4 +166,6 @@ export const INGREDIENTES_POR_ID: Record<string, Ingrediente> = Object.fromEntri
 
 /** Palabras que descartan un producto para cualquier ingrediente (comida de mascotas, droguería…). */
 export const EXCLUIR_SIEMPRE =
-  '\\b(perro|perros|gato|gatos|mascota|cachorro|felino|canino)\\b|champu|\\bgel\\b|jabon|desodorante|colonia|crema corporal|crema facial|mascarilla|ambientador|detergente|suavizante|limpiador|papilla|potito|infantil|bebe\\b|maquillaje|locion|exfoliante|balsamo|vela\\b';
+  // Reclamos de dieta o de "fitness" en el nombre: la app evita mostrarlos a propósito.
+  '(alto|rico|altos|ricos) en proteina|\\+ ?pro\\b|proteico|\\blight\\b|ligero|zero\\b|fitness|\\bfit\\b|quemagrasa|adelgaz|'
+  + '\\b(perro|perros|gato|gatos|mascota|cachorro|felino|canino)\\b|champu|\\bgel\\b|jabon|desodorante|colonia|crema corporal|crema facial|mascarilla|ambientador|detergente|suavizante|limpiador|papilla|potito|infantil|bebe\\b|maquillaje|locion|exfoliante|balsamo|vela\\b';
