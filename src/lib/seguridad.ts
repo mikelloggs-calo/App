@@ -332,8 +332,9 @@ export function politicaCSP({ cabecera = false } = {}): string {
     ['base-uri', "'none'"],
     ['form-action', "'none'"],
     // Ningún código de la app escribe HTML como texto (innerHTML…): el navegador lo bloquea.
+    // La única política, `sw`, la crea src/pwa.ts y solo admite la URL del service worker.
     ['require-trusted-types-for', "'script'"],
-    ['trusted-types', "'none'"],
+    ['trusted-types', 'sw'],
     ['upgrade-insecure-requests'],
   ];
   if (cabecera) directivas.push(['frame-ancestors', "'none'"]);

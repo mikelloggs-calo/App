@@ -1,6 +1,6 @@
 import { useMemo, useState, type CSSProperties } from 'react';
 import { Cabecera, Icono, Segmentos } from '../../components/comunes.tsx';
-import { euros, resumenPorCadena } from '../../lib/compra.ts';
+import { euros } from '../../lib/compra.ts';
 import type { Sesion } from '../../lib/entreno.ts';
 import { entero, type Estado, type EstadoPrecios } from '../../lib/estado.ts';
 import { necesidadesSemana } from '../compra/calculos.ts';
@@ -20,12 +20,17 @@ const kgTexto = (n: number) => `${decimal(n)} kg`;
 const serieTexto = (kg: number, reps: number) => `${decimal(kg)} kg × ${reps}`;
 const repsTexto = (n: number) => `${entero(n)} ${n === 1 ? 'repetición' : 'repeticiones'}`;
 const volumenTexto = (n: number) => (n >= 100_000 ? `${compacto(n)} kg` : `${entero(n)} kg`);
+/** Para las tarjetas del resumen: sin decimales a partir de 100 000 ("364 mil kg"). */
+const volumenCorto = (n: number) =>
+  n >= 100_000 ? `${n.toLocaleString('es-ES', { notation: 'compact', maximumFractionDigits: 0 })} kg` : `${entero(n)} kg`;
 const mayuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 export default function ProgresoPantalla({ estado, precios, ir, volver }: PropsPantalla) {
   const historial = estado.historial;
   const hoy = useMemo(() => new Date(), []);
   const [periodo, setPeriodo] = useState<Periodo>('3m');
+  // Ejercicio elegido: se mantiene al cambiar de periodo (si sigue habiendo datos de él).
+  const [ejercicio, setEjercicio] = useState<string | null>(null);
   const rangos = useMemo(() => rangoPeriodo(periodo, historial, hoy), [periodo, historial, hoy]);
   const info = PERIODOS.find((p) => p.id === periodo)!;
 
@@ -45,7 +50,7 @@ export default function ProgresoPantalla({ estado, precios, ir, volver }: PropsP
           {/* La clave vuelve a montar las gráficas al cambiar de periodo, para repetir su entrada. */}
           <div key={periodo} className="pg-secciones">
             <Resumen historial={historial} periodo={periodo} hoy={hoy} anterior={info.anterior} desde={rangos.actual.desde} />
-            <Ejercicio historial={historial} rango={rangos.actual} hoy={hoy} durante={info.durante} />
+            <Ejercicio historial={historial} rango={rangos.actual} hoy={hoy} durante={info.durante} elegido={ejercicio} onElegir={setEjercicio} />
             <Volumen historial={historial} rango={rangos.actual} hoy={hoy} />
             <Consistencia historial={historial} rango={rangos.actual} hoy={hoy} />
             <Musculos historial={historial} rango={rangos.actual} />
@@ -92,7 +97,7 @@ function Resumen({ historial, periodo, hoy, anterior, desde }: {
   const a = r.anterior;
   const tarjetas: { id: string; nombre: string; valor: string; v: ReturnType<typeof variacion>; formato?: (n: number) => string; nota?: string }[] = [
     { id: 'entrenos', nombre: 'Entrenos', valor: entero(r.actual.entrenos), v: variacion(r.actual.entrenos, a?.entrenos) },
-    { id: 'volumen', nombre: 'Volumen', valor: volumenTexto(r.actual.volumen), v: variacion(r.actual.volumen, a?.volumen), formato: (n) => `${conSigno(n)} kg` },
+    { id: 'volumen', nombre: 'Volumen', valor: volumenCorto(r.actual.volumen), v: variacion(r.actual.volumen, a?.volumen), formato: (n) => `${conSigno(n)} kg` },
     { id: 'series', nombre: 'Series', valor: entero(r.actual.series), v: variacion(r.actual.series, a?.series) },
     { id: 'tiempo', nombre: 'Tiempo entrenando', valor: horas(r.actual.tiempo), v: variacion(r.actual.tiempo, a?.tiempo),
       formato: (n) => `${n > 0 ? '+' : '−'}${horas(Math.abs(n))}` },
@@ -132,9 +137,10 @@ function Resumen({ historial, periodo, hoy, anterior, desde }: {
 
 // ---------------------------------------------------------------------------
 
-function Ejercicio({ historial, rango, hoy, durante }: { historial: Sesion[]; rango: Rango; hoy: Date; durante: string }) {
+function Ejercicio({ historial, rango, hoy, durante, elegido, onElegir }: {
+  historial: Sesion[]; rango: Rango; hoy: Date; durante: string; elegido: string | null; onElegir: (id: string) => void;
+}) {
   const lista = useMemo(() => ejerciciosPorFrecuencia(enRango(historial, rango)), [historial, rango]);
-  const [elegido, setElegido] = useState<string | null>(null);
   const [sel, setSel] = useState<number | null>(null);
   const id = elegido && lista.some((e) => e.id === elegido) ? elegido : lista[0]?.id;
   const serie = useMemo(() => (id ? serieEjercicio(historial, id, rango) : null), [historial, id, rango]);
@@ -163,14 +169,14 @@ function Ejercicio({ historial, rango, hoy, durante }: { historial: Sesion[]; ra
     const a = puntos[0].marca;
     const b = puntos[puntos.length - 1].marca;
     const cambio = a > 0 ? ` (${porcentaje((b - a) / a)})` : '';
-    resumen = `${conPeso ? '1RM estimado' : 'Máximo de repeticiones'}: de ${valorMarca(a)} a ${valorMarca(b)}${cambio} en ${puntos.length} sesiones`
+    resumen = `${conPeso ? '1RM estimado' : 'Máximo de repeticiones'}: de ${conPeso ? valorMarca(a) : entero(a)} a ${valorMarca(b)}${cambio} en ${puntos.length} sesiones`
       + `${nRecords ? `, con ${nRecords} ${nRecords === 1 ? 'récord' : 'récords'}` : ''}.`;
   }
 
   const selector = (
     <label className="pg-selector">
       <span className="suave pequeno">Ejercicio</span>
-      <select value={id} onChange={(e) => { setElegido(e.target.value); setSel(null); }}>
+      <select value={id} onChange={(e) => { onElegir(e.target.value); setSel(null); }}>
         {lista.map((e) => <option key={e.id} value={e.id}>{e.nombre}</option>)}
       </select>
     </label>
@@ -196,7 +202,12 @@ function Ejercicio({ historial, rango, hoy, durante }: { historial: Sesion[]; ra
             {conPeso ? <>{kgTexto(p.marca)} <span className="suave pequeno">1RM est.</span></> : repsTexto(p.marca)}
             {p.record && <span className="chip acento pg-chip-record">Récord</span>}
           </p>
-          {conPeso && <p className="suave pequeno">Mejor peso: {serieTexto(p.peso, p.repsPeso)} · 1RM con {serieTexto(p.kg, p.reps)}</p>}
+          {conPeso && (
+            <p className="suave pequeno">
+              Mejor peso: {serieTexto(p.peso, p.repsPeso)}
+              {(p.kg !== p.peso || p.reps !== p.repsPeso) && ` · 1RM con ${serieTexto(p.kg, p.reps)}`}
+            </p>
+          )}
         </div>
       }
       tabla={
@@ -264,7 +275,8 @@ function Volumen({ historial, rango, hoy }: { historial: Sesion[]; rango: Rango;
       titulo={titulo}
       subtitulo={`kg × repeticiones por ${unidad}; la línea es la media`}
       resumen={`Media de ${volumenTexto(v.media)} por ${unidad}${n > 1 ? ` ${semanal ? 'en las semanas cerradas' : 'en los meses cerrados'}` : ''}. `
-        + `${semanal ? 'La semana con más volumen fue' : 'El mes con más volumen fue'} ${nombreTramo(mayor).toLowerCase()}: ${volumenTexto(v.tramos[mayor].volumen)}.`}
+        + `${semanal ? `La semana con más volumen fue ${mayor === n - 1 ? 'esta' : mayor === n - 2 ? 'la pasada' : `la del ${fechaCorta(v.tramos[mayor].desde, hoy)}`}`
+          : `El mes con más volumen fue ${nombreTramo(mayor).toLowerCase()}`}: ${volumenTexto(v.tramos[mayor].volumen)}.`}
       cabecera={
         <div className="pg-lectura">
           <p className="suave pequeno">{nombreTramo(i)}{t.enCurso ? ' (en curso)' : ''}</p>
@@ -277,11 +289,14 @@ function Volumen({ historial, rango, hoy }: { historial: Sesion[]; rango: Rango;
           filas={v.tramos.map((x, k) => [nombreTramo(k), volumenTexto(x.volumen), v.media > 0 ? porcentaje((x.volumen - v.media) / v.media) : '—']).reverse()} />
       }
     >
+      <Leyenda items={[
+        { nombre: semanal ? 'Volumen de la semana' : 'Volumen del mes', clase: 's1', forma: 'barra' },
+        { nombre: `Media: ${volumenTexto(v.media)}`, clase: 'media', forma: 'linea' },
+      ]} />
       <GraficaColumnas
         valores={v.tramos.map((x) => x.volumen)}
         textos={v.tramos.map((_, k) => textoX(k))}
         media={v.media}
-        textoMedia={`Media ${compacto(v.media)}`}
         sel={i}
         onSel={setSel}
         formatoEje={compacto}
@@ -310,7 +325,7 @@ function Consistencia({ historial, rango, hoy }: { historial: Sesion[]; rango: R
   return (
     <TarjetaGrafica
       titulo="Consistencia"
-      subtitulo={`Días entrenados en las últimas ${semanas} semanas; más oscuro, más series`}
+      subtitulo={`Días entrenados en las últimas ${semanas} semanas; el color indica cuántas series hiciste`}
       resumen={resumen}
       tabla={
         <TablaDatos titulo="Días entrenados por semana" columnas={['Semana', 'Días', 'Series']} numericas={[1, 2]}
@@ -360,27 +375,30 @@ function Musculos({ historial, rango }: { historial: Sesion[]; rango: Rango }) {
 function Meses({ historial, hoy }: { historial: Sesion[]; hoy: Date }) {
   const c = useMemo(() => comparativaMeses(historial, hoy), [historial, hoy]);
   const fmt = (id: string, n: number) => (id === 'volumen' ? volumenTexto(n) : entero(n));
-  const actual = `${c.nombreActual} (hasta hoy)`;
+  const dias = c.diaHasta === 1 ? 'el día 1' : `del 1 al ${c.diaHasta}`;
+  const actual = `${c.nombreActual}`;
+  const anterior = `${c.nombreAnterior} (${dias.replace('el día ', '').replace('del ', '').replace(' al ', '–')})`;
   const e = c.metricas[0];
   const dif = e.actual - e.anterior;
-  const resumen = `En ${c.nombreActual.toLowerCase()} llevas ${e.actual} ${e.actual === 1 ? 'entreno' : 'entrenos'}`
-    + (dif === 0 ? `, los mismos que en todo ${c.nombreAnterior.toLowerCase()}.`
-      : `, ${Math.abs(dif)} ${dif > 0 ? 'más' : 'menos'} que en todo ${c.nombreAnterior.toLowerCase()}.`);
+  const resumen = `${mayuscula(dias)} de ${c.nombreActual.toLowerCase()} llevas ${e.actual} ${e.actual === 1 ? 'entreno' : 'entrenos'}`
+    + (dif === 0 ? ', los mismos que en esos días del mes pasado.'
+      : `, ${Math.abs(dif)} ${dif > 0 ? 'más' : 'menos'} que en esos días del mes pasado.`)
+    + ` En todo ${c.nombreAnterior.toLowerCase()} hiciste ${e.completo}.`;
   return (
     <TarjetaGrafica
       titulo="Este mes frente al anterior"
-      subtitulo={`${actual} frente a ${c.nombreAnterior.toLowerCase()} completo`}
+      subtitulo={`Los mismos días de cada mes (${dias})`}
       resumen={resumen}
       tabla={
-        <TablaDatos titulo="Este mes frente al anterior" columnas={['', c.nombreAnterior, actual]} numericas={[1, 2]}
-          filas={c.metricas.map((m) => [m.nombre, fmt(m.id, m.anterior), fmt(m.id, m.actual)])} />
+        <TablaDatos titulo="Este mes frente al anterior" columnas={['', anterior, actual, `${c.nombreAnterior} completo`]} numericas={[1, 2, 3]}
+          filas={c.metricas.map((m) => [m.nombre, fmt(m.id, m.anterior), fmt(m.id, m.actual), fmt(m.id, m.completo)])} />
       }
     >
       <Leyenda items={[
-        { nombre: c.nombreAnterior, clase: 'gris', forma: 'barra' },
+        { nombre: anterior, clase: 'gris', forma: 'barra' },
         { nombre: actual, clase: 's1', forma: 'barra' },
       ]} />
-      <ParesBarras nombreAnterior={c.nombreAnterior} nombreActual={actual}
+      <ParesBarras nombreAnterior={anterior} nombreActual={actual}
         filas={c.metricas.map((m) => ({
           id: m.id, nombre: m.nombre, anterior: m.anterior, actual: m.actual,
           textoAnterior: fmt(m.id, m.anterior), textoActual: fmt(m.id, m.actual),
@@ -465,8 +483,8 @@ function Records({ historial, hoy }: { historial: Sesion[]; hoy: Date }) {
 function Compra({ estado, precios: ep, ir }: { estado: Estado; precios: EstadoPrecios; ir: (d: Destino) => void }) {
   const { perfil, plan, cadenasActivas } = estado;
   const necesidades = useMemo(() => necesidadesSemana({ perfil, plan }), [perfil, plan]);
-  const filas = useMemo(
-    () => (ep.precios ? comparativaCompra(resumenPorCadena(ep.precios, necesidades), cadenasActivas) : []),
+  const comp = useMemo(
+    () => (ep.precios ? comparativaCompra(ep.precios, necesidades, cadenasActivas) : null),
     [ep.precios, necesidades, cadenasActivas],
   );
 
@@ -478,14 +496,14 @@ function Compra({ estado, precios: ep, ir }: { estado: Estado; precios: EstadoPr
         <div className="esqueleto" style={{ height: 14, width: '70%' }} />
         {[0.9, 0.75, 0.6].map((w, k) => (
           <div key={k} className="pg-esqueleto-fila">
-            <div className="esqueleto" style={{ height: 12, width: 90 }} />
+            <div className="esqueleto" style={{ height: 14, width: 90 }} />
             <div className="esqueleto" style={{ height: 12, width: `${w * 100}%` }} />
           </div>
         ))}
       </section>
     );
   }
-  if (!ep.precios) {
+  if (!comp) {
     return (
       <section className="tarjeta aparecer" aria-labelledby="pg-compra-t">
         <h2 className="h2" id="pg-compra-t">Coste de la compra</h2>
@@ -493,7 +511,7 @@ function Compra({ estado, precios: ep, ir }: { estado: Estado; precios: EstadoPr
       </section>
     );
   }
-  const productos = Object.values(necesidades).filter((g) => g > 0).length;
+  const { filas, productos, comun, modo } = comp;
   if (!productos || !filas.length) {
     return (
       <section className="tarjeta aparecer" aria-labelledby="pg-compra-t">
@@ -508,27 +526,37 @@ function Compra({ estado, precios: ep, ir }: { estado: Estado; precios: EstadoPr
     );
   }
   const barata = filas.find((f) => f.masBarata);
-  const completas = filas.filter((f) => f.completa);
-  const cara = completas.length > 1 ? completas[completas.length - 1] : null;
-  const resumen = barata
-    ? `${barata.nombre} es el más barato esta semana: ${euros(barata.total)}${cara ? `, ${euros(cara.total - barata.total)} menos que ${cara.nombre}` : ''}.`
-    : 'Ningún supermercado tiene precio para estos productos.';
+  const cara = filas.length > 1 ? filas.reduce((a, b) => (b.total > a.total ? b : a)) : null;
+  const unico = filas.length === 1;
+  const cesta = modo === 'comun'
+    ? (comun === productos ? `tu lista de esta semana (${productos} productos)` : `los ${comun} productos de tu lista que tienen todos`)
+    : 'lo que tiene cada uno de tu lista';
+  const resumen = unico
+    ? `${filas[0].nombre}: ${euros(filas[0].totalLista)} por ${filas[0].encontrados} de ${productos} productos de tu lista.`
+    : barata
+      ? `Con ${cesta}, ${barata.nombre} es el más barato: ${euros(barata.total)}`
+        + `${cara && cara.id !== barata.id ? `, ${euros(cara.total - barata.total)} menos que ${cara.nombre}` : ''}.`
+      : 'Ningún supermercado tiene precio para estos productos.';
   return (
     <TarjetaGrafica
       titulo="Coste de la compra"
-      subtitulo={`Lista de esta semana (${productos} productos) en tus supermercados`}
+      subtitulo={unico ? 'Lista de esta semana' : modo === 'comun' && comun < productos
+        ? `Misma cesta en todos: ${comun} de ${productos} productos`
+        : `Lista de esta semana: ${productos} productos`}
       resumen={resumen}
       tabla={
-        <TablaDatos titulo="Coste de la lista de la compra por supermercado" columnas={['Supermercado', 'Total', 'Productos']} numericas={[1, 2]}
-          filas={filas.map((f) => [`${f.nombre}${f.masBarata ? ' (más barato)' : ''}`, euros(f.total), `${f.encontrados} de ${f.productos}`])} />
+        <TablaDatos titulo="Coste de la compra por supermercado"
+          columnas={['Supermercado', modo === 'comun' ? 'Misma cesta' : 'Lo que tiene', 'Productos', 'Todo lo que tiene']} numericas={[1, 2, 3]}
+          filas={filas.map((f) => [`${f.nombre}${f.masBarata && !unico ? ' (más barato)' : ''}`, euros(f.total),
+            `${f.encontrados} de ${f.productos}`, euros(f.totalLista)])} />
       }
-      pie={filas.length < 2 ? (
+      pie={unico ? (
         <button type="button" className="enlace" onClick={() => ir('ajustes')}>Activa más supermercados para comparar</button>
-      ) : completas.length < filas.length ? (
-        <p className="suave pequeno pg-sin-margen">Los que no tienen todos los productos no se tienen en cuenta para el más barato.</p>
+      ) : modo === 'lista' ? (
+        <p className="suave pequeno pg-sin-margen">No hay productos que tengan todos: el más barato se elige entre los que tienen más.</p>
       ) : null}
     >
-      <BarrasHorizontales enfasis etiqueta="Coste por supermercado"
+      <BarrasHorizontales enfasis={!unico} etiqueta="Coste por supermercado"
         filas={filas.map((f) => ({
           id: f.id,
           destacada: f.masBarata,
@@ -537,10 +565,10 @@ function Compra({ estado, precios: ep, ir }: { estado: Estado; precios: EstadoPr
           nombre: (
             <>
               {f.nombre}
-              {f.masBarata && <span className="chip acento pg-chip-barato"><Icono nombre="check" tam={14} grosor={2.6} /> Más barato</span>}
+              {f.masBarata && !unico && <span className="chip acento pg-chip-barato"><Icono nombre="check" tam={14} grosor={2.6} /> Más barato</span>}
             </>
           ),
-          nota: `${f.encontrados} de ${f.productos} productos${f.faltan.length ? ` · faltan ${f.faltan.length}` : ''}`,
+          nota: `Tiene ${f.encontrados} de ${f.productos} productos${f.encontrados && modo === 'comun' && comun < productos ? ` · todo lo que tiene: ${euros(f.totalLista)}` : ''}`,
         }))} />
     </TarjetaGrafica>
   );

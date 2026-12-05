@@ -151,9 +151,9 @@ export function GraficaLineas({ series, fechas, records, sel, onSel, formatoEje,
 const ALTO_COLUMNAS = 168;
 
 /** Columnas que nacen en 0, con la media como línea de referencia y selección por toque. */
-export function GraficaColumnas({ valores, textos, media, sel, onSel, formatoEje, etiqueta, valorTexto, textoMedia }: {
+export function GraficaColumnas({ valores, textos, media, sel, onSel, formatoEje, etiqueta, valorTexto }: {
   valores: number[]; textos: string[]; media?: number; sel: number; onSel: (i: number) => void;
-  formatoEje: (v: number) => string; etiqueta: string; valorTexto: string; textoMedia?: string;
+  formatoEje: (v: number) => string; etiqueta: string; valorTexto: string;
 }) {
   const [ref, ancho] = useAncho<HTMLDivElement>();
   const der = 8;
@@ -188,10 +188,7 @@ export function GraficaColumnas({ valores, textos, media, sel, onSel, formatoEje
             );
           })}
           {media != null && media > 0 && (
-            <g className="pg-media pg-aparece">
-              <line x1={0} x2={w} y1={y(media)} y2={y(media)} />
-              <text x={w} y={y(media) - 5} textAnchor="end">{textoMedia ?? 'Media'}</text>
-            </g>
+            <line className="pg-media pg-aparece" x1={0} x2={w} y1={y(media)} y2={y(media)} />
           )}
         </g>
         <g transform={`translate(0 ${ALTO_COLUMNAS - 6})`}>
@@ -225,11 +222,11 @@ export function CalendarioCalor({ columnas, sel, onSel, textoDia, textoMes }: {
     onSel(sig);
     ref.current?.querySelector<HTMLElement>(`[data-i="${sig}"]`)?.focus();
   };
-  // Mes encima de la primera semana de cada mes (y de la primera columna).
-  const meses = columnas.map((c, i) => {
-    const m = new Date(c[0].fecha).getMonth();
-    return i === 0 || m !== new Date(columnas[i - 1][0].fecha).getMonth() ? textoMes(c[0].fecha) : '';
-  });
+  // Mes encima de la semana en que empieza (la primera columna solo si el siguiente no está pegado).
+  const mes = (i: number) => new Date(columnas[i][0].fecha).getMonth();
+  const inicios = columnas.map((_, i) => i > 0 && mes(i) !== mes(i - 1));
+  const meses = columnas.map((c, i) =>
+    inicios[i] || (i === 0 && !inicios.slice(1, 3).some(Boolean)) ? textoMes(c[0].fecha) : '');
   const estilo = { '--semanas': columnas.length } as CSSProperties;
   return (
     <div className="pg-calor" style={estilo}>

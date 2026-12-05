@@ -47,7 +47,7 @@
 
 /* ---- Filtro de periodo: una fila, encima de todo lo que filtra ---- */
 .pg-filtros .segmentos { width: 100%; }
-.pg-filtros .segmentos button { min-height: 44px; }
+.pg-filtros .segmentos button { min-height: 44px; padding: 0 4px; white-space: nowrap; font-size: 14px; }
 
 /* ---- Resumen: tarjetas de cifras ---- */
 .pg-resumen { display: flex; flex-direction: column; gap: 8px; }
@@ -56,7 +56,7 @@
 .pg-cifra p { margin: 0; }
 .pg-cifra-nombre { font-size: 13px; color: var(--suave); }
 /* Cifras sueltas grandes: números proporcionales (tabular solo en columnas). */
-.pg-cifra-valor { font-family: var(--sans); font-size: 24px; font-weight: 650; letter-spacing: -0.01em; line-height: 1.2; }
+.pg-cifra-valor { font-family: var(--sans); font-size: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 650; letter-spacing: -0.01em; line-height: 1.2; }
 .pg-delta { display: flex; align-items: center; gap: 3px; font-size: 13px; color: var(--suave); min-height: 18px; }
 .pg-delta svg { flex: none; }
 .pg-nota { padding: 0 4px; }
@@ -92,6 +92,7 @@
 .pg .s1:is(.pg-clave, .pg-barra) { background: var(--pg-s1); }
 .pg .s2:is(.pg-clave, .pg-barra) { background: var(--pg-s2); }
 .pg .gris:is(.pg-clave, .pg-barra) { background: var(--pg-gris); }
+.pg .pg-clave.media { background: var(--tinta); height: 1.5px; }
 
 /* ---- SVG común ---- */
 .pg-grafica { position: relative; width: 100%; min-width: 0; }
@@ -109,11 +110,7 @@
 .pg-columna.s1 { fill: var(--pg-s1); }
 .pg-cero { fill: var(--linea-fuerte); }
 .pg-realce { fill: var(--relleno); }
-.pg-media line { stroke: var(--tinta); stroke-width: 1; shape-rendering: crispEdges; }
-.pg-media text {
-  fill: var(--tinta); font-size: 11px; font-weight: 600;
-  paint-order: stroke; stroke: var(--tarjeta); stroke-width: 3px; stroke-linejoin: round;
-}
+.pg-media { stroke: var(--tinta); stroke-width: 1.5; }
 
 /* Capa táctil: el arrastre horizontal recorre los puntos; el vertical sigue haciendo scroll. */
 .pg-capa { position: absolute; touch-action: pan-y; border-radius: var(--radio-xs); cursor: crosshair; -webkit-user-select: none; user-select: none; }
@@ -147,14 +144,15 @@ button.pg-celda:focus-visible { outline: 3px solid var(--acento); outline-offset
 /* ---- Barras horizontales (nombre · cifra / barra / nota) ---- */
 .pg-barras { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
 .pg-barras li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 12px; }
-.pg-barras-nombre { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-weight: 600; font-size: 15px; min-width: 0; }
-.pg-barras-valor { font-size: 15px; text-align: right; }
-.pg-barras .pg-pista { grid-column: 1 / -1; }
-.pg-barras-nota { grid-column: 1 / -1; margin-top: -2px; }
+.pg-barras-nombre { grid-row: 1; grid-column: 1; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-weight: 600; font-size: 15px; min-width: 0; }
+.pg-barras-valor { grid-row: 1; grid-column: 2; font-size: 15px; text-align: right; }
+.pg-barras .pg-pista { grid-row: 2; grid-column: 1 / -1; }
+.pg-barras-nota { grid-row: 3; grid-column: 1 / -1; margin-top: -2px; }
 .pg-barras.compacta { gap: 10px; }
 .pg-barras.compacta li { grid-template-columns: 88px minmax(0, 1fr) 34px; }
 .pg-barras.compacta .pg-barras-nombre { font-weight: 400; font-size: 14px; }
-.pg-barras.compacta .pg-pista { grid-column: auto; }
+.pg-barras.compacta .pg-pista { grid-row: 1; grid-column: 2; }
+.pg-barras.compacta .pg-barras-valor { grid-column: 3; }
 .pg-pista { display: block; height: 12px; min-width: 0; }
 /* Extremo de datos redondeado (4 px), base recta pegada al eje. */
 .pg-barra { display: block; height: 100%; border-radius: 0 4px 4px 0; }
@@ -178,7 +176,7 @@ button.pg-celda:focus-visible { outline: 3px solid var(--acento); outline-offset
   position: sticky; top: 0; background: var(--tarjeta);
 }
 .pg-tabla tbody th { font-weight: 600; }
-.pg-tabla .n { text-align: right; }
+.pg-tabla .n { text-align: right; white-space: nowrap; }
 
 /* ---- Mejores marcas ---- */
 .pg-lista { list-style: none; margin: 0; padding: 0; }

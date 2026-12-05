@@ -222,6 +222,7 @@ describe('fotos y CSP', () => {
     expect(csp).toContain("form-action 'none'");
     expect(csp).not.toMatch(/unsafe-|\*|https:(?!\/\/)/);
     expect(csp).not.toContain('frame-ancestors');
+    expect(csp).toContain("require-trusted-types-for 'script'; trusted-types sw;");
     expect(politicaCSP({ cabecera: true })).toContain("frame-ancestors 'none'");
     for (const d of DOMINIOS_FOTOS) expect(csp).toContain(`https://${d}`);
   });

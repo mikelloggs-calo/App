@@ -4,7 +4,7 @@
 # Como cabecera, además de la <meta>, añade frame-ancestors (impide meter la app en un iframe).
 
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://prod-mercadona.imgix.net https://www.dia.es https://static.carrefour.es https://www.lidl.es https://s7g10.scene7.com https://prd.an-pcm.com; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types 'none'; upgrade-insecure-requests; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://prod-mercadona.imgix.net https://www.dia.es https://static.carrefour.es https://www.lidl.es https://s7g10.scene7.com https://prd.an-pcm.com; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types sw; upgrade-insecure-requests; frame-ancestors 'none'
   Referrer-Policy: no-referrer
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY

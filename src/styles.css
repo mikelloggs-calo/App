@@ -41,6 +41,7 @@
   /* Esqueletos */
   --esqueleto: rgb(20 22 27 / 0.07);
   --esqueleto-brillo: rgb(255 255 255 / 0.65);
+  --velo: rgb(15 18 28 / 0.42);
   /* Movimiento */
   --dur-rapida: 120ms;
   --dur: 200ms;
@@ -85,6 +86,7 @@
   --sombra-2: 0 0 0 1px rgb(255 255 255 / 0.09), 0 12px 32px -8px rgb(0 0 0 / 0.6);
   --esqueleto: rgb(255 255 255 / 0.07);
   --esqueleto-brillo: rgb(255 255 255 / 0.07);
+  --velo: rgb(0 0 0 / 0.6);
   color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
@@ -116,6 +118,7 @@
     --sombra-2: 0 0 0 1px rgb(255 255 255 / 0.09), 0 12px 32px -8px rgb(0 0 0 / 0.6);
     --esqueleto: rgb(255 255 255 / 0.07);
     --esqueleto-brillo: rgb(255 255 255 / 0.07);
+    --velo: rgb(0 0 0 / 0.6);
     color-scheme: dark;
   }
 }

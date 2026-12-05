@@ -37,6 +37,30 @@ function marcarEsperando(sw: ServiceWorker) {
   oyentes.forEach((o) => o());
 }
 
+const URL_SW = './sw.js';
+
+interface PoliticaTT {
+  createScriptURL(url: string): unknown;
+}
+
+/**
+ * La CSP exige Trusted Types (`require-trusted-types-for 'script'`), y register() es uno de los
+ * puntos que los piden. La única política permitida (`trusted-types sw`) solo deja pasar la
+ * URL del service worker. Sin Trusted Types en el navegador, se usa la URL tal cual.
+ */
+function urlServiceWorker(): string {
+  const tt = (globalThis as { trustedTypes?: { createPolicy(nombre: string, reglas: { createScriptURL(u: string): string }): PoliticaTT } }).trustedTypes;
+  if (!tt) return URL_SW;
+  const politica = tt.createPolicy('sw', {
+    createScriptURL(u) {
+      if (u !== URL_SW) throw new TypeError(`URL de script no permitida: ${u}`);
+      return u;
+    },
+  });
+  // TrustedScriptURL: register() la acepta igual que un texto.
+  return politica.createScriptURL(URL_SW) as string;
+}
+
 export function registrarPWA(): void {
   if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
   const sw = navigator.serviceWorker;
@@ -52,7 +76,8 @@ export function registrarPWA(): void {
   const iniciar = () => {
     // Ruta relativa: vale igual en / que en /App/ (GitHub Pages).
     // updateViaCache 'none': busca sw.js nuevo sin pasar por la caché HTTP.
-    sw.register('./sw.js', { scope: './', updateViaCache: 'none' })
+    Promise.resolve()
+      .then(() => sw.register(urlServiceWorker(), { scope: './', updateViaCache: 'none' }))
       .then((registro) => {
         if (!registro) return; // registro bloqueado (p. ej. por el navegador de pruebas)
         const vigilar = (nuevo: ServiceWorker | null) => {
