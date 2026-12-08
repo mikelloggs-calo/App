@@ -1,7 +1,7 @@
 // Genera los iconos PNG de la app (public/icons/) a partir de un SVG propio.
 // Uso: npm run iconos   (necesita Playwright con Chromium disponible)
 //
-// Diseño minimalista: una mancuerna en diagonal, en blanco sobre azul.
+// Diseño minimalista: una mancuerna de dos discos, en blanco sobre azul.
 
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
@@ -16,12 +16,12 @@ const BLANCO = '#FFFFFF';
 const raiz = join(dirname(fileURLToPath(import.meta.url)), '..');
 const carpeta = join(raiz, 'public', 'icons');
 
-// Dibujo en un lienzo de 512×512, centrado en (256, 256): una mancuerna en diagonal.
+// Dibujo en un lienzo de 512×512, centrado en (256, 256): una mancuerna de dos discos.
 const dibujo = `
-  <g transform="translate(256 256) scale(1.12) rotate(-45) translate(-256 -256)" fill="${BLANCO}">
-    <rect x="186" y="240" width="140" height="32" rx="16"/>
-    <rect x="122" y="176" width="60" height="160" rx="30"/>
-    <rect x="330" y="176" width="60" height="160" rx="30"/>
+  <g fill="${BLANCO}">
+    <circle cx="160" cy="256" r="64"/>
+    <circle cx="352" cy="256" r="64"/>
+    <rect x="200" y="238" width="112" height="36" rx="18"/>
   </g>
 `;
 
