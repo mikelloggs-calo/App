@@ -188,6 +188,9 @@ p { text-wrap: pretty; }
   gap: 14px;
   view-transition-name: contenido;
 }
+/* Nada se encoge dentro de la columna con scroll: en Safari, un hijo con overflow distinto de
+   visible (p. ej. clip) pierde su altura mínima y se recortaba (Comidas mostraba media tarjeta). */
+.contenido > * { flex-shrink: 0; }
 
 /* ---- Tipografía ----
    Escala: 13 · 15 · 17 · 19 · 30 · 34. Títulos con la óptica Display y tracking negativo. */
