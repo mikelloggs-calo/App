@@ -1,8 +1,9 @@
-import { useState, type CSSProperties } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
 import { Cabecera, Icono } from '../../components/comunes.tsx';
 import { EJERCICIOS_POR_ID, type Rutina } from '../../data/ejercicios.ts';
 import { duracionTexto, escribirNumero, estadisticas, nuevaSesion, unoRM, type Sesion } from '../../lib/entreno.ts';
 import { DIAS, entero, hoyIndice } from '../../lib/estado.ts';
+import { analizar, pesosParaEmpezar, visibles } from '../../lib/sugerencias.ts';
 import type { PropsPantalla } from '../tipos.ts';
 import { Historial } from './Historial.tsx';
 import { SesionActiva } from './SesionActiva.tsx';
@@ -21,9 +22,12 @@ const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno
 
 function Inicio({ estado, actualizar, ir }: PropsPantalla) {
   const dia = hoyIndice();
+  const { rutinas, semana, historial, sugerenciasOcultas } = estado;
+  const analisis = useMemo(() => analizar({ rutinas, semana, historial }), [rutinas, semana, historial]);
+  const sugerencias = visibles(analisis, sugerenciasOcultas);
   const deHoy = estado.rutinas.find((r) => r.id === estado.semana[dia]) ?? null;
   const empezar = (rutina: Rutina | null) =>
-    actualizar((e) => (e.sesion ? {} : { sesion: nuevaSesion(rutina, e.historial), descansoFin: null }));
+    actualizar((e) => (e.sesion ? {} : { sesion: nuevaSesion(rutina, e.historial, Date.now(), rutina ? pesosParaEmpezar(e) : {}), descansoFin: null }));
 
   return (
     <>
@@ -70,6 +74,25 @@ function Inicio({ estado, actualizar, ir }: PropsPantalla) {
           <small>Récords y volumen</small>
         </button>
       </div>
+
+      <button type="button" className="tarjeta resumen-sugerencias pulsable" onClick={() => ir('plan')}>
+        <span className={`acceso-icono${sugerencias.length ? ' con-aviso' : ''}`} aria-hidden="true"><Icono nombre="grafica" /></span>
+        <span className="resumen-sugerencias-texto">
+          <b>
+            {sugerencias.length
+              ? `${sugerencias.length} ${sugerencias.length === 1 ? 'sugerencia' : 'sugerencias'} para tus rutinas`
+              : 'Plan del próximo entreno'}
+          </b>
+          <small>
+            {sugerencias.length
+              ? sugerencias.slice(0, 2).map((s) => s.titulo).join(' · ')
+              : analisis.conDatos
+                ? 'Sin cambios por ahora: sigue con tus pesos'
+                : 'Con un par de entrenos de cada rutina te propondré pesos y cambios'}
+          </small>
+        </span>
+        <Icono nombre="adelante" tam={20} />
+      </button>
 
       <div className="fila titulo-seccion">
         <h2 className="etiqueta">Rutinas</h2>

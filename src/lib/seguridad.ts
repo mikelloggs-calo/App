@@ -33,6 +33,7 @@ export const LIMITES_DATOS = {
   evitar: 300,
   cadenas: 20,
   dias: 7,
+  sugerenciasOcultas: 500,
 } as const;
 
 /** Momentos del plan de comidas (src/data/recetas.ts). Copiados para no cargar las recetas aquí. */
@@ -247,6 +248,7 @@ export function sanearEstado(datos: unknown): Partial<Estado> {
     elecciones: diccionario(propia(o, 'elecciones'), (v) => numero(v, 0, 1000, true)),
     tema: tema(propia(o, 'tema')),
     cadenasActivas: lista(propia(o, 'cadenasActivas'), LIMITES_DATOS.cadenas, id),
+    sugerenciasOcultas: lista(propia(o, 'sugerenciasOcultas'), LIMITES_DATOS.sugerenciasOcultas, id),
   };
   return compactar<Estado>(e);
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Cabecera, Icono } from '../../components/comunes.tsx';
 import { EJERCICIOS_POR_ID } from '../../data/ejercicios.ts';
 import {
@@ -10,6 +10,9 @@ import type { PropsPantalla } from '../tipos.ts';
 import { CampoNumero } from './CampoNumero.tsx';
 import { useConfirmar } from './Confirmar.tsx';
 import { SelectorEjercicio } from './SelectorEjercicio.tsx';
+import { Sustitutos } from './Sustitutos.tsx';
+import { analizar, pesosObjetivo, visibles } from '../../lib/sugerencias.ts';
+import { sustituirEnRutina, sustituirEnSesion } from '../../lib/sustitutos.ts';
 import { prepararAudio, vibrar } from './sonido.ts';
 import './entreno.css';
 
@@ -26,7 +29,15 @@ export function SesionActiva({ estado, actualizar, onTerminada }: PropsPantalla 
   const [eligiendo, setEligiendo] = useState(false);
   const [recien, setRecien] = useState<Recien>(null);
   const [anadido, setAnadido] = useState<number | null>(null);
+  const [cambiando, setCambiando] = useState<number | null>(null);
   const st = estadisticas(sesion);
+  // Peso propuesto hoy por ejercicio (sugerencias de subir o bajar que no hayas descartado).
+  const { rutinas, semana, historial, sugerenciasOcultas } = estado;
+  const objetivos = useMemo(
+    () => pesosObjetivo(visibles(analizar({ rutinas, semana, historial }), sugerenciasOcultas)),
+    [rutinas, semana, historial, sugerenciasOcultas],
+  );
+  const rutinaSesion = rutinas.find((r) => r.id === sesion.rutinaId);
 
   // Récord en la serie que se acaba de marcar: aviso para lectores de pantalla y vibración doble.
   const serieRecien = recien ? sesion.ejercicios[recien.ei]?.series[recien.si] : undefined;
@@ -172,6 +183,8 @@ export function SesionActiva({ estado, actualizar, onTerminada }: PropsPantalla 
           onAlternar={(si) => alternar(ei, si)}
           onAnadirSerie={() => cambiar((s) => anadirSerie(s, ei))}
           onQuitarSerie={() => cambiar((s) => quitarSerie(s, ei))}
+          objetivo={objetivos[ej.id]}
+          onCambiar={() => setCambiando(ei)}
           onQuitar={() => quitar(ei, ej)} />
       ))}
 
@@ -194,6 +207,26 @@ export function SesionActiva({ estado, actualizar, onTerminada }: PropsPantalla 
             cambiar((s, h) => anadirEjercicio(s, id, h));
           }} />
       )}
+      {cambiando != null && sesion.ejercicios[cambiando] && (() => {
+        const actual = sesion.ejercicios[cambiando].id;
+        return (
+          <Sustitutos ejercicioId={actual} historial={estado.historial}
+            excluir={sesion.ejercicios.map((x) => x.id)}
+            rutina={rutinaSesion?.ejercicios.some((x) => x.id === actual) ? rutinaSesion.nombre : undefined}
+            onCerrar={() => setCambiando(null)}
+            onElegir={(nuevoId, tambienRutina) => {
+              const ei = cambiando;
+              setRecien(null);
+              setAnadido(sesion.ejercicios[ei].series.some((x) => x.hecha) ? ei + 1 : ei);
+              cambiar(
+                (s, h) => sustituirEnSesion(s, ei, nuevoId, h),
+                (e) => (tambienRutina && rutinaSesion
+                  ? { rutinas: e.rutinas.map((r) => (r.id === rutinaSesion.id ? sustituirEnRutina(r, actual, nuevoId) : r)) }
+                  : {}),
+              );
+            }} />
+        );
+      })()}
       {dialogo}
     </>
   );
@@ -213,7 +246,7 @@ function CheckDibujado() {
   );
 }
 
-function TarjetaEjercicio({ ej, ei, historial, nuevo, recien, onEditar, onAlternar, onAnadirSerie, onQuitarSerie, onQuitar }: {
+function TarjetaEjercicio({ ej, ei, historial, nuevo, recien, objetivo, onEditar, onAlternar, onAnadirSerie, onQuitarSerie, onCambiar, onQuitar }: {
   ej: EjercicioSesion;
   ei: number;
   historial: Sesion[];
@@ -225,6 +258,9 @@ function TarjetaEjercicio({ ej, ei, historial, nuevo, recien, onEditar, onAltern
   onAlternar: (si: number) => void;
   onAnadirSerie: () => void;
   onQuitarSerie: () => void;
+  /** Peso propuesto hoy (sugerencia de subir o bajar). */
+  objetivo?: number;
+  onCambiar: () => void;
   onQuitar: () => void;
 }) {
   const info = EJERCICIOS_POR_ID[ej.id];
@@ -233,6 +269,8 @@ function TarjetaEjercicio({ ej, ei, historial, nuevo, recien, onEditar, onAltern
   const idTitulo = `ejercicio-${ei}`;
   const hechas = ej.series.filter((s) => s.hecha).length;
   const completo = hechas === ej.series.length && hechas > 0;
+  const ultimoPeso = previas.reduce((a, s) => Math.max(a, s.kg ?? 0), 0);
+  const diferencia = objetivo != null && ultimoPeso > 0 ? objetivo - ultimoPeso : 0;
   return (
     <section className={`tarjeta ejercicio-sesion${nuevo ? ' aparecer' : ''}${completo ? ' completo' : ''}`} aria-labelledby={idTitulo}>
       <div className="ejercicio-cabecera">
@@ -241,10 +279,19 @@ function TarjetaEjercicio({ ej, ei, historial, nuevo, recien, onEditar, onAltern
           <p className="ejercicio-meta">
             {info?.musculo}{info ? ` · Descanso ${reloj(info.descanso)}` : ''}{info?.corporal ? ' · kg = lastre' : ''}
           </p>
+          {objetivo != null && diferencia !== 0 && (
+            <p className={`ejercicio-objetivo ${diferencia > 0 ? 'sube' : 'baja'}`}>
+              <Icono nombre={diferencia > 0 ? 'sube' : 'baja'} tam={14} grosor={2.5} />
+              Hoy: {escribirNumero(objetivo)} kg ({diferencia > 0 ? '+' : '−'}{escribirNumero(Math.abs(diferencia))} kg)
+            </p>
+          )}
         </div>
         <span className="ejercicio-cuenta num" aria-label={`${hechas} de ${ej.series.length} series hechas`}>
           {hechas}/{ej.series.length}
         </span>
+        <button type="button" className="icono-boton suave" aria-label={`Cambiar ${nombre} por otro ejercicio`} onClick={onCambiar}>
+          <Icono nombre="cambiar" tam={20} />
+        </button>
         <button type="button" className="icono-boton suave" aria-label={`Quitar ${nombre}`} onClick={onQuitar}>
           <Icono nombre="papelera" tam={20} />
         </button>

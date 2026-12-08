@@ -48,7 +48,11 @@ export function mejorMarca(historial: Sesion[], ejercicioId: string): number {
   return mejor;
 }
 
-export function nuevaSesion(rutina: Rutina | null, historial: Sesion[], ahora = Date.now()): Sesion {
+/**
+ * Sesión nueva de una rutina (o libre), con los kilos de la última vez. `pesos`: peso de partida
+ * propuesto por ejercicio (sugerencias de subir o bajar), que sustituye al de la última vez.
+ */
+export function nuevaSesion(rutina: Rutina | null, historial: Sesion[], ahora = Date.now(), pesos: Record<string, number> = {}): Sesion {
   return {
     id: String(ahora),
     nombre: rutina?.nombre ?? 'Entreno libre',
@@ -56,11 +60,12 @@ export function nuevaSesion(rutina: Rutina | null, historial: Sesion[], ahora = 
     inicio: ahora,
     ejercicios: (rutina?.ejercicios ?? []).map((r) => {
       const prev = seriesAnteriores(historial, r.id);
+      const objetivo = pesos[r.id];
       return {
         id: r.id,
         series: Array.from({ length: r.series }, (_, i) => ({
-          kg: prev[i]?.kg ?? prev[prev.length - 1]?.kg ?? (EJERCICIOS_POR_ID[r.id]?.corporal ? 0 : null),
-          reps: prev[i]?.reps ?? r.reps,
+          kg: objetivo ?? prev[i]?.kg ?? prev[prev.length - 1]?.kg ?? (EJERCICIOS_POR_ID[r.id]?.corporal ? 0 : null),
+          reps: objetivo != null ? r.reps : prev[i]?.reps ?? r.reps,
           hecha: false,
         })),
       };

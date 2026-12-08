@@ -2,6 +2,7 @@ import { useMemo, type CSSProperties, type ReactNode } from 'react';
 import { Barra, Cabecera, Esqueleto, Icono } from '../../components/comunes.tsx';
 import { euros } from '../../lib/compra.ts';
 import { estadisticas, nuevaSesion, type Sesion } from '../../lib/entreno.ts';
+import { pesosParaEmpezar } from '../../lib/sugerencias.ts';
 import { entero, hoyIndice, reloj, useReloj, type Estado } from '../../lib/estado.ts';
 import { MOMENTOS } from '../../data/recetas.ts';
 import { EJERCICIOS_POR_ID, type Rutina } from '../../data/ejercicios.ts';
@@ -105,7 +106,7 @@ function EntrenoHoy({ estado, hoy, actualizar, ir, estilo }: {
   const rutina = rutinaDelDia(estado, hoy);
   const empezar = (r: Rutina | null) => {
     // Si ya hay una sesión (otra pestaña, doble toque), no la pisamos.
-    actualizar((e) => (e.sesion ? {} : { sesion: nuevaSesion(r, e.historial), descansoFin: null }));
+    actualizar((e) => (e.sesion ? {} : { sesion: nuevaSesion(r, e.historial, Date.now(), pesosParaEmpezar(e)), descansoFin: null }));
     ir('entreno');
   };
 

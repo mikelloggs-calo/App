@@ -45,6 +45,8 @@ export interface Estado {
   tema: Tema;
   /** Supermercados activados en Ajustes: solo se descargan sus precios. `cadena` siempre es uno de ellos. */
   cadenasActivas: string[];
+  /** Sugerencias de entreno descartadas con «Ahora no» (ids de src/lib/sugerencias.ts). */
+  sugerenciasOcultas: string[];
 }
 
 const CLAVE = 'app-entreno-compra-v1';
@@ -67,6 +69,7 @@ export function estadoInicial(): Estado {
     elecciones: {},
     tema: 'sistema',
     cadenasActivas: CADENAS_DISPONIBLES.map((c) => c.id),
+    sugerenciasOcultas: [],
   };
 }
 

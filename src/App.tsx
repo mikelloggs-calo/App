@@ -18,6 +18,7 @@ const IMPORTS: Record<Destino, () => Promise<Modulo>> = {
   progreso: () => import('./screens/progreso/ProgresoPantalla.tsx'),
   copia: () => import('./screens/menu/CopiaPantalla.tsx'),
   ajustes: () => import('./screens/ajustes/AjustesPantalla.tsx'),
+  plan: () => import('./screens/entreno/PlanPantalla.tsx'),
 };
 
 /**
@@ -60,7 +61,7 @@ const PESTANAS: { id: Pestana; nombre: string; icono: string }[] = [
   { id: 'compra', nombre: 'Compra', icono: 'compra' },
   { id: 'menu', nombre: 'Menú', icono: 'menu' },
 ];
-const PAGINAS: Pagina[] = ['perfil', 'rutinas', 'progreso', 'copia', 'ajustes'];
+const PAGINAS: Pagina[] = ['perfil', 'rutinas', 'progreso', 'copia', 'ajustes', 'plan'];
 
 const reducirMovimiento = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 

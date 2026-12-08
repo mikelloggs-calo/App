@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { Cabecera, Icono } from '../../components/comunes.tsx';
 import { EJERCICIOS_POR_ID, type Rutina } from '../../data/ejercicios.ts';
-import { ajustarObjetivo, borrarRutina, LIMITES, moverEjercicio, nuevaRutina } from '../../lib/entreno.ts';
+import { ajustarObjetivo, borrarRutina, LIMITES, moverEjercicio, nuevaRutina, type Sesion } from '../../lib/entreno.ts';
 import { DIAS } from '../../lib/estado.ts';
 import type { PropsPantalla } from '../tipos.ts';
 import { useConfirmar } from './Confirmar.tsx';
 import { useFlip } from './movimiento.ts';
 import { SelectorEjercicio } from './SelectorEjercicio.tsx';
+import { Sustitutos } from './Sustitutos.tsx';
+import { sustituirEnRutina } from '../../lib/sustitutos.ts';
 import './entreno.css';
 
 export default function RutinasPantalla({ estado, actualizar, volver }: PropsPantalla) {
@@ -78,7 +80,7 @@ export default function RutinasPantalla({ estado, actualizar, volver }: PropsPan
       </div>
       {estado.rutinas.length === 0 && <p className="vacio-sesion tarjeta">No tienes rutinas. Crea la primera con «Nueva rutina».</p>}
       {estado.rutinas.map((r) => (
-        <EditorRutina key={r.id} rutina={r} abierta={abierta === r.id} enfocarNombre={recienCreada === r.id}
+        <EditorRutina key={r.id} rutina={r} historial={estado.historial} abierta={abierta === r.id} enfocarNombre={recienCreada === r.id}
           onAbrir={() => { setAbierta(abierta === r.id ? null : r.id); setRecienCreada(null); }}
           onCambiar={(f) => cambiarRutina(r.id, f)} onBorrar={() => borrar(r)} />
       ))}
@@ -87,8 +89,9 @@ export default function RutinasPantalla({ estado, actualizar, volver }: PropsPan
   );
 }
 
-function EditorRutina({ rutina, abierta, enfocarNombre, onAbrir, onCambiar, onBorrar }: {
+function EditorRutina({ rutina, historial, abierta, enfocarNombre, onAbrir, onCambiar, onBorrar }: {
   rutina: Rutina;
+  historial: Sesion[];
   abierta: boolean;
   enfocarNombre: boolean;
   onAbrir: () => void;
@@ -96,6 +99,7 @@ function EditorRutina({ rutina, abierta, enfocarNombre, onAbrir, onCambiar, onBo
   onBorrar: () => void;
 }) {
   const [eligiendo, setEligiendo] = useState(false);
+  const [cambiando, setCambiando] = useState<string | null>(null);
   const nombreRef = useRef<HTMLInputElement>(null);
   const listaRef = useRef<HTMLOListElement>(null);
   useFlip(listaRef);
@@ -162,6 +166,10 @@ function EditorRutina({ rutina, abierta, enfocarNombre, onAbrir, onCambiar, onBo
                         disabled={i === rutina.ejercicios.length - 1} onClick={() => mover(i, 1)}>
                         <Icono nombre="abajo" tam={20} />
                       </button>
+                      <button type="button" className="icono-boton" aria-label={`Cambiar ${nombre} por otro ejercicio`}
+                        onClick={() => setCambiando(x.id)}>
+                        <Icono nombre="cambiar" tam={20} />
+                      </button>
                       <button type="button" className="icono-boton peligro-icono" aria-label={`Quitar ${nombre}`}
                         onClick={() => onCambiar((r) => ({ ...r, ejercicios: r.ejercicios.filter((_, k) => k !== i) }))}>
                         <Icono nombre="papelera" tam={20} />
@@ -188,6 +196,11 @@ function EditorRutina({ rutina, abierta, enfocarNombre, onAbrir, onCambiar, onBo
         </div>
       )}
 
+      {cambiando && (
+        <Sustitutos ejercicioId={cambiando} historial={historial} excluir={rutina.ejercicios.map((x) => x.id)}
+          onCerrar={() => setCambiando(null)}
+          onElegir={(nuevoId) => onCambiar((r) => sustituirEnRutina(r, cambiando, nuevoId))} />
+      )}
       {eligiendo && (
         <SelectorEjercicio titulo={`Añadir a ${rutina.nombre}`} yaAnadidos={rutina.ejercicios.map((x) => x.id)}
           onCerrar={() => setEligiendo(false)}

@@ -6,6 +6,8 @@ App web personal, instalable en el iPhone, que junta en un solo sitio el **entre
 
 - **Hoy**: resumen del día; el entreno que toca, las comidas previstas y la compra pendiente.
 - **Entreno**: rutinas y registro de series, repeticiones y pesos.
+- **Plan y sugerencias** (Entreno → tarjeta de sugerencias): con al menos 2 sesiones de cada ejercicio propone el peso de la próxima vez (progresión doble: sube cuando completas todas las series con las repeticiones objetivo dos veces seguidas; baja un poco si te quedas corto), ajusta repeticiones, propone cambiar un ejercicio estancado por otro del mismo movimiento y añadir ejercicios a los músculos con pocas series en tu semana. El salto de peso sale de los pesos que ya usas (encaja con tu máquina). Nada cambia en tus rutinas hasta que pulsas el botón; los pesos se rellenan solos al empezar la rutina y puedes decir «Mantener». Lógica en `src/lib/sugerencias.ts`.
+- **Cambiar ejercicio** (botón ⇄ en el entreno y en el editor de rutinas): alternativas que trabajan lo mismo, primero el mismo patrón de movimiento con otro material, luego movimientos parecidos y el mismo músculo (`src/data/movimientos.ts`, `src/lib/sustitutos.ts`). En pleno entreno, las series ya hechas se quedan con el ejercicio original.
 - **Panel**: gráficas de tu entreno (evolución de cada ejercicio, volumen semanal, consistencia, series por músculo, este mes frente al anterior, récords) y qué supermercado sale más barato para tu compra.
 - **Comidas**: plan de comidas semanal variado según tu estilo de alimentación, las raciones y los alimentos que prefieres evitar.
 - **Compra**: lista de la compra generada a partir del plan, con el precio de cada producto en Mercadona, Dia, Carrefour, Lidl y Aldi para elegir dónde sale más barato.
