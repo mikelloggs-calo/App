@@ -369,27 +369,76 @@ def aplicar(ob, tipo, **props):
     bpy.data.meshes.remove(vieja)
 
 
-def esferas(bm, lista, u=14, v=9):
-    for c, ejes, r, *_ in lista:
-        g = bmesh.ops.create_uvsphere(bm, u_segments=u, v_segments=v, radius=1.0)
-        R = Matrix([list(ejes[0] * r[0]), list(ejes[1] * r[1]), list(ejes[2] * r[2])]).transposed()
-        for vv in g['verts']:
-            vv.co = Vector(c) + R @ vv.co
+# Cuerpo: un campo de distancias en una rejilla (unión suave de los elipsoides, como arcilla;
+# las cuencas de los ojos y el ombligo se restan) → superficie por marching cubes → suavizado
+# → menos triángulos. Cada pieza solo se evalúa en su caja, así que es rápido.
+PASO = float(os.environ.get('VOXEL', 0.0025))
+FUNDIDO = 0.004  # radio de la unión suave entre piezas (más pequeño = surcos más marcados)
 
 
-# Cuerpo: piezas → vóxeles (una sola piel) → cuencas talladas → suavizado → menos triángulos.
+def d_elipsoide(q, ejes, r):
+    l = q @ np.asarray(ejes, dtype=np.float32).T
+    k0 = np.linalg.norm(l / r, axis=-1)
+    k1 = np.linalg.norm(l / (r * r), axis=-1)
+    return k0 * (k0 - 1) / np.maximum(k1, 1e-9)
+
+
+def smin(a, b, k):
+    h = np.clip(0.5 + 0.5 * (b - a) / k, 0, 1)
+    return b + (a - b) * h - k * h * (1 - h)
+
+
+def campo():
+    alcance = np.array([max(e[2]) for e in ELIP])
+    lo = (EC - alcance[:, None]).min(0) - 0.02
+    hi = (EC + alcance[:, None]).max(0) + 0.02
+    n = np.ceil((hi - lo) / PASO).astype(int) + 1
+    F = np.full(n, 0.05, dtype=np.float32)
+
+    def caja(c, rmax):
+        i0 = np.maximum(np.floor((c - rmax - lo) / PASO).astype(int), 0)
+        i1 = np.minimum(np.ceil((c + rmax - lo) / PASO).astype(int) + 1, n)
+        ejes = [lo[d] + PASO * np.arange(i0[d], i1[d], dtype=np.float32) - c[d] for d in range(3)]
+        q = np.stack(np.meshgrid(*ejes, indexing='ij'), axis=-1)
+        return tuple(slice(i0[d], i1[d]) for d in range(3)), q
+
+    for c, ejes, r, *_ in ELIP:
+        c, r = np.array(c), np.array(r, dtype=np.float32)
+        sl, q = caja(c, r.max() + FUNDIDO + 2 * PASO)
+        F[sl] = smin(F[sl], d_elipsoide(q, ejes, r), FUNDIDO)
+    for c, r in HUECOS:
+        c, r = np.array(c), np.array(r, dtype=np.float32)
+        sl, q = caja(c, r.max() + 0.004)
+        hueco = d_elipsoide(q, np.eye(3), r)
+        F[sl] = -smin(-F[sl], hueco, 0.003)  # resta suave
+    return F, lo
+
+
 paso('piezas:', len(ELIP))
+F, origen = campo()
+paso('campo:', F.shape)
+from skimage.measure import marching_cubes  # noqa: E402
+
+vs, caras_mc, _, _ = marching_cubes(F, 0.0, spacing=(PASO,) * 3, step_size=1)
+del F
+vs += origen
+me = bpy.data.meshes.new('Mancu')
+me.vertices.add(len(vs))
+me.vertices.foreach_set('co', np.stack([vs[:, 0], -vs[:, 2], vs[:, 1]], 1).astype(np.float32).ravel())
+me.loops.add(caras_mc.size)
+me.loops.foreach_set('vertex_index', caras_mc.astype(np.int32).ravel())
+me.polygons.add(len(caras_mc))
+me.polygons.foreach_set('loop_start', np.arange(0, caras_mc.size, 3, dtype=np.int32))
+me.update(calc_edges=True)
+me.validate()
+cuerpo = bpy.data.objects.new('Mancu', me)
+escena.collection.objects.link(cuerpo)
 bm = bmesh.new()
-esferas(bm, ELIP)
-cuerpo = objeto('Mancu', bm)
-aplicar(cuerpo, 'REMESH', mode='VOXEL', voxel_size=float(os.environ.get('VOXEL', 0.0028)), use_smooth_shade=True)
-paso('vóxeles:', len(cuerpo.data.polygons))
-bm = bmesh.new()
-esferas(bm, [(c, [V(1, 0, 0), V(0, 1, 0), V(0, 0, 1)], Vector(r)) for c, r in HUECOS], 24, 14)
-huecos = objeto('Huecos', bm)
-aplicar(cuerpo, 'BOOLEAN', operation='DIFFERENCE', solver='MANIFOLD', object=huecos)
-bpy.data.objects.remove(huecos)
-paso('cuencas talladas')
+bm.from_mesh(me)
+bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+bm.to_mesh(me)
+bm.free()
+paso('superficie:', len(cuerpo.data.polygons))
 aplicar(cuerpo, 'SMOOTH', factor=0.6, iterations=5)
 aplicar(cuerpo, 'DECIMATE', ratio=min(1.0, 160000 / len(cuerpo.data.polygons)))
 
@@ -405,7 +454,10 @@ bm = bmesh.new()
 bm.from_mesh(alta)
 bm.verts.ensure_lookup_table()
 co = np.array([list(de_blender(v.co)) for v in bm.verts])
-dueno = EH[np.argmin(distancias(co), axis=1)]
+A = np.array([list(h[1]) for h in HUESOS])
+B = np.array([list(h[2]) for h in HUESOS])
+t = np.clip(np.einsum('nmj,mj->nm', co[:, None] - A[None], B - A) / ((B - A) ** 2).sum(1), 0, 1)
+dueno = np.argmin(np.linalg.norm(co[:, None] - (A + t[..., None] * (B - A)), axis=2), axis=1)  # hueso más cercano
 quedan = {INDICE['tronco'], INDICE['musloD'], INDICE['musloI']}
 bmesh.ops.delete(bm, geom=[v for v, d, c in zip(bm.verts, dueno, co) if d not in quedan or c[1] > CINTURA + 0.02], context='VERTS')
 cortes = [(V(0, CINTURA, 0), ARRIBA)]
@@ -417,6 +469,7 @@ for c, n in cortes:
     bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=a_blender(c), plane_no=a_blender(n), clear_outer=True)
 bm.to_mesh(alta)
 bm.free()
+paso('pantalón: cortes')
 aplicar(pantalon, 'SOLIDIFY', thickness=0.0035, offset=1.0, use_rim=True, use_even_offset=True)
 for v in pantalon.data.vertices:
     v.co += v.normal * 0.002
@@ -498,6 +551,7 @@ def bvh_de(obs):
     return BVHTree.FromPolygons(verts, polys)
 
 
+paso('ojos')
 bvh = bvh_de([cuerpo, pantalon])
 rng = np.random.default_rng(7)
 DIRS = [Vector(d / np.linalg.norm(d)) for d in rng.normal(size=(48, 3))]
@@ -560,6 +614,7 @@ for ob, mat in ((cuerpo, 'piel'), (pantalon, 'pantalon'), (ojos, 'ojo')):
             grupos[HUESOS[hi][0]].add([v.index], peso, 'REPLACE')
         datos.append((p, n, w, MATERIAL[mat], m, f, ao))
     caras += [[base + i for i in poly.vertices] for poly in ob.data.polygons]
+    paso('pesos y oclusión:', ob.name)
     capa = ob.data.color_attributes.new('Color', 'BYTE_COLOR', 'POINT')
     for i in range(len(ob.data.vertices)):
         ao = datos[base + i][6]
