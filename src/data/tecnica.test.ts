@@ -38,7 +38,7 @@ describe('animaciones', () => {
     for (const [nombre, v] of Object.entries(TODAS)) {
       for (const u of [0, 0.13, 0.25, 0.5, 0.77, 0.99]) {
         for (const f of formas(v, fase(u))) {
-          const nums = f.t === 'linea' ? [...f.a, ...f.b, f.w] : f.t === 'circulo' ? [...f.p, f.r] : [f.x, f.y, f.w, f.h];
+          const nums = f.t === 'linea' ? [...f.a, ...f.b, f.w] : f.t === 'circulo' ? [...f.p, f.r] : f.t === 'poli' ? f.p.flat() : [f.x, f.y, f.w, f.h];
           for (const x of nums) expect(Number.isFinite(x), nombre).toBe(true);
         }
       }

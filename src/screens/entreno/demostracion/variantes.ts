@@ -409,3 +409,49 @@ export function varianteDe(id: string): Variante | null {
 
 /** Para las pruebas: todas las animaciones con nombre. */
 export const TODAS: Record<string, Variante> = { ...V, ...POR_EJERCICIO };
+
+/** Estiramientos dinámicos del calentamiento (src/data/calentamiento.ts). */
+export const ESTIRAMIENTOS: Record<string, Variante> = {
+  'brazos-cruzados': frente({
+    a: { c: [100, 113], mano: [80, 98], pie: [110, S] },
+    b: { c: [100, 113], mano: [160, 92], pie: [110, S] },
+    codo: -1, ritmo: 1.6,
+  }),
+  'pasar-palo': frente({
+    a: { c: [100, 113], mano: [146, 150], pie: [110, S] },
+    b: { c: [100, 113], mano: [144, 38], pie: [110, S] },
+    codo: -1, ritmo: 2.6, objeto: { tipo: 'barra' },
+  }),
+  'gato-camello': lado({
+    a: { c: [72, 140], t: 82, h: 34, mano: [118, S + 1], pie: [36, S - 2], pa: 180 },
+    b: { c: [72, 138], t: 98, h: -28, mano: [118, S + 1], pie: [36, S - 2], pa: 180 },
+    codo: 1, rodilla: 1, ritmo: 3.4,
+  }),
+  'balanceo-pierna': lado({
+    a: { ...dePie(), mano: [104, 158], pie: [148, 146], pieL: [98, S], pa: 60 },
+    b: { ...dePie(), mano: [104, 158], pie: [54, 166], pieL: [98, S], pa: 120 },
+    codo: 1, rodilla: 1, ritmo: 1.6, aparato: [linea([150, 40], [150, SUELO], 5)],
+  }),
+  'balanceo-lateral': frente({
+    a: { c: [100, 113], mano: [118, 118], pie: [150, 168], pieI: [90, S] },
+    b: { c: [100, 113], mano: [118, 118], pie: [88, 176], pieI: [90, S] },
+    codo: 1, ritmo: 1.6,
+  }),
+  'sentadilla-sin-peso': lado({
+    a: { c: [96, 113], t: 180, mano: [138, 98], pie: [100, S] },
+    b: { c: [80, 146], t: 150, mano: [138, 108], pie: [100, S] },
+    codo: 1, rodilla: -1, ritmo: 2.6,
+  }),
+  'bisagra-sin-peso': lado({
+    a: { c: [92, 113], t: 180, mano: [104, 80], pie: [96, S] },
+    b: { c: [78, 110], t: 102, mano: [122, 112], pie: [96, S] },
+    rodilla: -1, codo: 1, ritmo: 2.6,
+  }),
+  'rodilla-pared': lado({
+    a: { c: [100, 122], t: 172, mano: [156, 88], pie: [126, S], pieL: [62, S - 2], paL: 60 },
+    b: { c: [112, 130], t: 168, mano: [156, 88], pie: [126, S], pieL: [62, S - 2], paL: 60 },
+    rodilla: -1, codo: 1, ritmo: 2, aparato: [linea([164, 30], [164, SUELO], 6)],
+  }),
+  'puente-sin-peso': V['empuje-cadera:corporal'],
+  'bicho-muerto': POR_EJERCICIO['bicho-muerto'],
+};

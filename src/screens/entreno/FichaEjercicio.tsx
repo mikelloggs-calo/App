@@ -3,7 +3,10 @@ import { Icono } from '../../components/comunes.tsx';
 import { EJERCICIOS_POR_ID } from '../../data/ejercicios.ts';
 import { MOVIMIENTOS, type Equipo } from '../../data/movimientos.ts';
 import { enlaceVideos, tecnicaDe } from '../../data/tecnica.ts';
+import { Calentamiento } from './Calentamiento.tsx';
 import { Demostracion } from './demostracion/Demostracion.tsx';
+import type { MusculoFigura } from './demostracion/figura.ts';
+import type { Musculo } from '../../data/ejercicios.ts';
 import { varianteDe } from './demostracion/variantes.ts';
 import { useDialogoAnimado } from './movimiento.ts';
 import './entreno.css';
@@ -14,6 +17,12 @@ const MATERIAL: Record<Equipo, string> = {
   maquina: 'Máquina',
   polea: 'Polea',
   corporal: 'Sin material',
+};
+
+/** Músculo principal de cada ejercicio → pieza de Mancu que se ilumina. */
+const ZONA: Record<Musculo, MusculoFigura> = {
+  Pecho: 'pecho', Espalda: 'espalda', Hombro: 'hombro', Bíceps: 'biceps', Tríceps: 'triceps', Cuádriceps: 'cuadriceps',
+  Femoral: 'femoral', Glúteo: 'gluteo', Aductores: 'aductores', Gemelo: 'gemelo', Core: 'core',
 };
 
 /** Hoja con cómo se hace un ejercicio: animación, pasos, errores frecuentes y enlace a vídeos. */
@@ -40,7 +49,7 @@ export default function FichaEjercicio({ ejercicioId, onCerrar }: { ejercicioId:
         )}
       </div>
       <div className="hoja-cuerpo">
-        {variante && <Demostracion variante={variante} nombre={nombre} />}
+        {variante && <Demostracion variante={variante} nombre={nombre} activos={info ? [ZONA[info.musculo]] : undefined} />}
         {tecnica ? (
           <>
             <section aria-labelledby={`${idTitulo}-pasos`}>
@@ -54,6 +63,12 @@ export default function FichaEjercicio({ ejercicioId, onCerrar }: { ejercicioId:
               <ul className="ficha-errores">
                 {tecnica.errores.map((p) => <li key={p}>{p}</li>)}
               </ul>
+            </section>
+            <section aria-labelledby={`${idTitulo}-antes`}>
+              <h3 id={`${idTitulo}-antes`} className="grupo-titulo ficha-subtitulo">Antes de empezar</h3>
+              <div className="ficha-calentamiento">
+                <Calentamiento ejercicioIds={[ejercicioId]} aproximacion={{ ejercicioId, kg: null, salto: 2.5 }} nivel={4} />
+              </div>
             </section>
           </>
         ) : (

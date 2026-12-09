@@ -11,7 +11,8 @@ import { CampoNumero } from './CampoNumero.tsx';
 import { useConfirmar } from './Confirmar.tsx';
 import { SelectorEjercicio } from './SelectorEjercicio.tsx';
 import { Sustitutos } from './Sustitutos.tsx';
-import { VerFicha } from './VerFicha.tsx';
+import { VerCalentamiento, VerFicha } from './VerFicha.tsx';
+import { estiramientosDe, tiempoCalentamiento as tiempo } from '../../data/calentamiento.ts';
 import { analizar, pesosObjetivo, visibles } from '../../lib/sugerencias.ts';
 import { sustituirEnRutina, sustituirEnSesion } from '../../lib/sustitutos.ts';
 import { prepararAudio, vibrar } from './sonido.ts';
@@ -32,6 +33,8 @@ export function SesionActiva({ estado, actualizar, onTerminada }: PropsPantalla 
   const [anadido, setAnadido] = useState<number | null>(null);
   const [cambiando, setCambiando] = useState<number | null>(null);
   const [viendo, setViendo] = useState<string | null>(null);
+  /** Calentamiento abierto: de todo el entreno (null) o de un ejercicio (su índice). */
+  const [calentando, setCalentando] = useState<{ ei: number | null } | null>(null);
   const st = estadisticas(sesion);
   // Peso propuesto hoy por ejercicio (sugerencias de subir o bajar que no hayas descartado).
   const { rutinas, semana, historial, sugerenciasOcultas } = estado;
@@ -170,6 +173,20 @@ export function SesionActiva({ estado, actualizar, onTerminada }: PropsPantalla 
       </section>
       <p className="solo-lector" aria-live="polite">{aviso}</p>
 
+      {st.hechas === 0 && sesion.ejercicios.length > 0 && (() => {
+        const n = estiramientosDe(sesion.ejercicios.map((x) => x.id)).length;
+        return n > 0 && (
+          <button type="button" className="tarjeta acceso pulsable calentamiento-acceso" onClick={() => setCalentando({ ei: null })}>
+            <span className="calentamiento-icono" aria-hidden="true"><Icono nombre="calentar" tam={22} /></span>
+            <span className="calentamiento-acceso-texto">
+              <b>Calentamiento</b>
+              <small>{n === 1 ? '1 estiramiento dinámico' : `${n} estiramientos dinámicos`} · {tiempo(n)}</small>
+            </span>
+            <Icono nombre="adelante" tam={18} />
+          </button>
+        );
+      })()}
+
       {sesion.ejercicios.length === 0 && (
         <div className="vacio-sesion">
           <span className="vacio-icono" aria-hidden="true"><Icono nombre="entreno" tam={28} /></span>
@@ -188,6 +205,7 @@ export function SesionActiva({ estado, actualizar, onTerminada }: PropsPantalla 
           objetivo={objetivos[ej.id]}
           onCambiar={() => setCambiando(ei)}
           onVer={() => setViendo(ej.id)}
+          onCalentar={() => setCalentando({ ei })}
           onQuitar={() => quitar(ei, ej)} />
       ))}
 
@@ -231,6 +249,14 @@ export function SesionActiva({ estado, actualizar, onTerminada }: PropsPantalla 
         );
       })()}
       {viendo && <VerFicha ejercicioId={viendo} onCerrar={() => setViendo(null)} />}
+      {calentando && (() => {
+        const ej = calentando.ei != null ? sesion.ejercicios[calentando.ei] : null;
+        const kg = ej ? Math.max(0, ...ej.series.map((x) => x.kg ?? 0)) : 0;
+        return (
+          <VerCalentamiento ejercicioIds={ej ? [ej.id] : sesion.ejercicios.map((x) => x.id)} kg={kg > 0 ? kg : null}
+            historial={estado.historial} onCerrar={() => setCalentando(null)} />
+        );
+      })()}
       {dialogo}
     </>
   );
@@ -250,7 +276,7 @@ function CheckDibujado() {
   );
 }
 
-function TarjetaEjercicio({ ej, ei, historial, nuevo, recien, objetivo, onEditar, onAlternar, onAnadirSerie, onQuitarSerie, onCambiar, onQuitar, onVer }: {
+function TarjetaEjercicio({ ej, ei, historial, nuevo, recien, objetivo, onEditar, onAlternar, onAnadirSerie, onQuitarSerie, onCambiar, onQuitar, onVer, onCalentar }: {
   ej: EjercicioSesion;
   ei: number;
   historial: Sesion[];
@@ -268,6 +294,8 @@ function TarjetaEjercicio({ ej, ei, historial, nuevo, recien, objetivo, onEditar
   onQuitar: () => void;
   /** Abre la ficha de cómo se hace. */
   onVer: () => void;
+  /** Abre su calentamiento (estiramientos y series de aproximación). */
+  onCalentar: () => void;
 }) {
   const info = EJERCICIOS_POR_ID[ej.id];
   const nombre = info?.nombre ?? ej.id;
@@ -290,6 +318,11 @@ function TarjetaEjercicio({ ej, ei, historial, nuevo, recien, objetivo, onEditar
           <p className="ejercicio-meta">
             {info?.musculo}{info ? ` · Descanso ${reloj(info.descanso)}` : ''}{info?.corporal ? ' · kg = lastre' : ''}
           </p>
+          {hechas === 0 && (
+            <button type="button" className="enlace calentar-enlace" onClick={onCalentar}>
+              <Icono nombre="calentar" tam={14} /> Calentar<span className="solo-lector"> antes de {nombre}</span>
+            </button>
+          )}
           {objetivo != null && diferencia !== 0 && (
             <p className={`ejercicio-objetivo ${diferencia > 0 ? 'sube' : 'baja'}`}>
               <Icono nombre={diferencia > 0 ? 'sube' : 'baja'} tam={14} grosor={2.5} />

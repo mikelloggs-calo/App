@@ -550,3 +550,53 @@ span.serie-anterior { display: flex; align-items: center; }
 .ficha-errores li::marker { color: var(--suave); }
 .ficha-videos { display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; }
 .ficha-nota { margin: 0 4px; font-size: 13px; line-height: 1.45; }
+
+/* Mancu: colores de la figura (silueta, músculos, músculo activo, ojos de mancuerna). */
+.demo {
+  --mancu-cuerpo: #1b2f8f; --mancu-musculo: #4664ee; --mancu-activo: #f2672a; --mancu-lejos: #aab6ec;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-tema='claro']) .demo { --mancu-cuerpo: #2a3d9c; --mancu-musculo: #7d95ff; --mancu-activo: #ff8a52; --mancu-lejos: #36406b; }
+}
+:root[data-tema='oscuro'] .demo { --mancu-cuerpo: #2a3d9c; --mancu-musculo: #7d95ff; --mancu-activo: #ff8a52; --mancu-lejos: #36406b; }
+.d-cuerpo { color: var(--mancu-cuerpo); }
+.d-musculo { color: var(--mancu-musculo); }
+.d-activo { color: var(--mancu-activo); }
+.d-ojo { color: #fff; }
+.d-lejos { color: var(--mancu-lejos); opacity: 1; }
+
+/* Calentamiento */
+.ficha-subtitulo { margin-top: 4px; font-size: 15px; color: var(--tinta); }
+.ficha-calentamiento { display: flex; flex-direction: column; gap: 14px; }
+.calentamiento-lista { display: grid; gap: 10px; }
+.calentamiento-item {
+  display: flex; gap: 12px; align-items: center; padding: 10px;
+  background: var(--tarjeta); border-radius: var(--radio-sm); box-shadow: var(--sombra-1);
+}
+.demo.demo-mini { flex: none; width: 112px; padding: 4px; box-shadow: none; background: var(--tarjeta-2); }
+.demo-mini .demo-lienzo { max-width: 104px; }
+.demo-mini .demo-pausa { right: 0; bottom: 0; min-width: 36px; min-height: 36px; }
+.demo-quieta.demo-mini { width: 160px; }
+.demo-quieta.demo-mini figcaption { font-size: 11px; }
+.calentamiento-texto { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.calentamiento-texto b { font-size: 15px; font-weight: 650; }
+.calentamiento-texto p { margin: 0; font-size: 14px; line-height: 1.35; color: var(--suave); }
+.calentamiento-cantidad {
+  align-self: flex-start; font-size: 12px; font-weight: 650; padding: 2px 8px; border-radius: 999px;
+  background: var(--acento-tinte); color: var(--acento);
+}
+.calentamiento-series {
+  padding: 12px 16px; background: var(--tarjeta); border-radius: var(--radio-sm); box-shadow: var(--sombra-1);
+}
+.calentamiento-series ol { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.calentamiento-series li { padding: 6px 12px; border-radius: 999px; background: var(--relleno); font-size: 15px; }
+.calentamiento-series p { margin: 0; font-size: 13px; line-height: 1.4; }
+.tarjeta.acceso.calentamiento-acceso { min-height: 0; flex-direction: row; align-items: center; gap: 12px; padding: 14px 16px; color: var(--tinta); }
+.calentamiento-acceso > svg { flex: none; color: var(--suave); }
+.calentamiento-icono {
+  flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center;
+  background: var(--acento-tinte); color: var(--acento);
+}
+.calentamiento-acceso-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.calentamiento-acceso-texto small { color: var(--suave); font-size: 13px; }
+.calentar-enlace { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; font-size: 14px; min-height: 32px; }

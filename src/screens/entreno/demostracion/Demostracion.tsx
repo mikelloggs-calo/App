@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { Icono } from '../../../components/comunes.tsx';
-import { fase, formas, type Forma, type Variante } from './figura.ts';
+import { fase, formas, type Forma, type MusculoFigura, type Variante } from './figura.ts';
 
 /** Segundos de una repetición si la variante no dice otra cosa. */
 const RITMO = 2.6;
@@ -8,7 +8,7 @@ const RITMO = 2.6;
 const n = (x: number) => String(Math.round(x * 10) / 10);
 
 const SVG = 'http://www.w3.org/2000/svg';
-const ETIQUETA = { linea: 'line', circulo: 'circle', rect: 'rect' } as const;
+const ETIQUETA = { linea: 'line', circulo: 'circle', rect: 'rect', poli: 'polygon' } as const;
 
 /** Atributos de cada forma (solo números y nombres de capa fijos). */
 function atributos(f: Forma): Record<string, string> {
@@ -16,6 +16,7 @@ function atributos(f: Forma): Record<string, string> {
     return { x1: n(f.a[0]), y1: n(f.a[1]), x2: n(f.b[0]), y2: n(f.b[1]), 'stroke-width': String(f.w) };
   }
   if (f.t === 'circulo') return { cx: n(f.p[0]), cy: n(f.p[1]), r: String(f.r) };
+  if (f.t === 'poli') return { points: f.p.map((q) => `${n(q[0])},${n(q[1])}`).join(' ') };
   return { x: n(f.x), y: n(f.y), width: n(f.w), height: n(f.h), rx: String(f.r ?? 0) };
 }
 
@@ -58,17 +59,20 @@ function useMenosMovimiento(): boolean {
   return reducir;
 }
 
-function Lienzo({ variante, s, etiqueta, grupo }: {
+const NINGUNO: MusculoFigura[] = [];
+
+function Lienzo({ variante, s, activos, etiqueta, grupo }: {
   variante: Variante;
   s: number;
+  activos: MusculoFigura[];
   etiqueta?: string;
   grupo?: RefObject<SVGGElement | null>;
 }) {
   const propio = useRef<SVGGElement>(null);
   const ref = grupo ?? propio;
   useLayoutEffect(() => {
-    if (ref.current) pintar(ref.current, formas(variante, s));
-  }, [ref, variante, s]);
+    if (ref.current) pintar(ref.current, formas(variante, s, activos));
+  }, [ref, variante, s, activos]);
   return (
     <svg viewBox="0 0 200 200" className="demo-lienzo" role={etiqueta ? 'img' : undefined} aria-label={etiqueta}
       aria-hidden={etiqueta ? undefined : true}>
@@ -81,7 +85,14 @@ function Lienzo({ variante, s, etiqueta, grupo }: {
  * Figura animada que repite el movimiento del ejercicio (ida y vuelta). Con «reducir movimiento»
  * muestra la postura inicial y la final quietas, una al lado de la otra.
  */
-export function Demostracion({ variante, nombre }: { variante: Variante; nombre: string }) {
+export function Demostracion({ variante, nombre, activos = NINGUNO, mini = false }: {
+  variante: Variante;
+  nombre: string;
+  /** Músculos que se iluminan (los que trabaja el ejercicio o moviliza el estiramiento). */
+  activos?: MusculoFigura[];
+  /** Versión pequeña para listas (calentamiento). */
+  mini?: boolean;
+}) {
   const reducir = useMenosMovimiento();
   const [pausa, setPausa] = useState(false);
   const grupo = useRef<SVGGElement>(null);
@@ -95,22 +106,22 @@ export function Demostracion({ variante, nombre }: { variante: Variante; nombre:
     let id = 0;
     const paso = (t: number) => {
       u.current = ((t - inicio) % duracion) / duracion;
-      if (grupo.current) pintar(grupo.current, formas(variante, fase(u.current)));
+      if (grupo.current) pintar(grupo.current, formas(variante, fase(u.current), activos));
       id = requestAnimationFrame(paso);
     };
     id = requestAnimationFrame(paso);
     return () => cancelAnimationFrame(id);
-  }, [variante, reducir, pausa]);
+  }, [variante, reducir, pausa, activos]);
 
   if (reducir) {
     return (
-      <div className="demo demo-quieta">
+      <div className={`demo demo-quieta${mini ? ' demo-mini' : ''}`}>
         <figure>
-          <Lienzo variante={variante} s={0} etiqueta={`${nombre}: postura inicial`} />
+          <Lienzo variante={variante} activos={activos} s={0} etiqueta={`${nombre}: postura inicial`} />
           <figcaption>Inicio</figcaption>
         </figure>
         <figure>
-          <Lienzo variante={variante} s={1} etiqueta={`${nombre}: postura final`} />
+          <Lienzo variante={variante} activos={activos} s={1} etiqueta={`${nombre}: postura final`} />
           <figcaption>Final</figcaption>
         </figure>
       </div>
@@ -118,8 +129,8 @@ export function Demostracion({ variante, nombre }: { variante: Variante; nombre:
   }
 
   return (
-    <div className="demo">
-      <Lienzo variante={variante} s={fase(u.current)} etiqueta={`Animación de ${nombre}`} grupo={grupo} />
+    <div className={`demo${mini ? ' demo-mini' : ''}`}>
+      <Lienzo variante={variante} activos={activos} s={fase(u.current)} etiqueta={`Animación de ${nombre}`} grupo={grupo} />
       <button type="button" className="icono-boton demo-pausa" aria-pressed={pausa}
         aria-label={pausa ? 'Reanudar animación' : 'Pausar animación'} onClick={() => setPausa((p) => !p)}>
         <Icono nombre={pausa ? 'play' : 'pausa'} tam={18} />
