@@ -8,7 +8,7 @@ Mancu (por la mancuerna de sus ojos) es la mascota y el nombre de esta app web p
 - **Entreno**: rutinas y registro de series, repeticiones y pesos.
 - **Plan y sugerencias** (Entreno → tarjeta de sugerencias): con al menos 2 sesiones de cada ejercicio propone el peso de la próxima vez (progresión doble: sube cuando completas todas las series con las repeticiones objetivo dos veces seguidas; baja un poco si te quedas corto), ajusta repeticiones, propone cambiar un ejercicio estancado por otro del mismo movimiento y añadir ejercicios a los músculos con pocas series en tu semana. El salto de peso sale de los pesos que ya usas (encaja con tu máquina). Nada cambia en tus rutinas hasta que pulsas el botón; los pesos se rellenan solos al empezar la rutina y puedes decir «Mantener». Lógica en `src/lib/sugerencias.ts`.
 - **Cambiar ejercicio** (botón ⇄ en el entreno y en el editor de rutinas): alternativas que trabajan lo mismo, primero el mismo patrón de movimiento con otro material, luego movimientos parecidos y el mismo músculo (`src/data/movimientos.ts`, `src/lib/sustitutos.ts`). En pleno entreno, las series ya hechas se quedan con el ejercicio original.
-- **Cómo se hace cada ejercicio** (toca el nombre del ejercicio, o el botón ⓘ en las listas): lo enseña Mancu, la mascota, **en 3D** (humanoide azul mate con cada músculo marcado, pantalón corto y los ojos de mancuerna; el músculo que trabaja el ejercicio se ilumina en naranja). Se gira deslizando el dedo (o con las flechas). Animación propia con su máquina, barra o mancuernas (funciona sin conexión; con «reducir movimiento» empieza en pausa, en la postura final), pasos, errores frecuentes y un botón «Ver vídeos en YouTube» que abre la búsqueda del ejercicio. Animaciones en `src/screens/entreno/demostracion/`: cada ejercicio tiene una postura inicial y otra final (esqueleto 2D con cinemática inversa, `figura.ts` y `variantes.ts`); `mancu3d.ts` las pasa a un esqueleto en 3D con su material, y `mancu.glsl.ts` pinta el cuerpo como una función de distancia con trazado de rayos en WebGL2 (sin mallas ni librerías, un solo contexto compartido en `motor3d.ts`). Sin WebGL2 se ve la animación 2D. Textos en `src/data/tecnica.ts`.
+- **Cómo se hace cada ejercicio** (toca el nombre del ejercicio, o el botón ⓘ en las listas): lo enseña Mancu, la mascota, **en 3D** (humanoide azul mate con cada músculo marcado, pantalón corto y los ojos de mancuerna; el músculo que trabaja el ejercicio se ilumina en naranja). Se gira deslizando el dedo (o con las flechas). Animación propia con su máquina, barra o mancuernas (funciona sin conexión; con «reducir movimiento» empieza en pausa, en la postura final), pasos, errores frecuentes y un botón «Ver vídeos en YouTube» que abre la búsqueda del ejercicio. Animaciones en `src/screens/entreno/demostracion/`: cada ejercicio tiene una postura inicial y otra final (esqueleto 2D con cinemática inversa, `figura.ts` y `variantes.ts`); `mancu3d.ts` las pasa a un esqueleto en 3D, que mueve la malla de Mancu (`mancu.bin`, modelada en Blender: ver «El modelo 3D de Mancu») con *skinning* en WebGL2 y sombras (sin librerías, un solo contexto compartido en `motor3d.ts`; shaders en `mancu.glsl.ts`). Sin WebGL2 se ve la animación 2D. Textos en `src/data/tecnica.ts`.
 - **Calentamiento** (en el entreno, antes de la primera serie): estiramientos dinámicos para todo el entreno sin repetir, y en cada ejercicio «Calentar» con sus estiramientos y las series de aproximación calculadas con el peso de hoy (50 % × 8, 75 % × 3…, redondeadas a tu salto de peso; no se apuntan). Son dinámicos porque mantener estiramientos estáticos largos justo antes de levantar puede restar fuerza; esos quedan para el final. Datos en `src/data/calentamiento.ts`.
 - **Panel**: gráficas de tu entreno (evolución de cada ejercicio, volumen semanal, consistencia, series por músculo, este mes frente al anterior, récords) y qué supermercado sale más barato para tu compra.
 - **Comidas**: plan de comidas semanal variado según tu estilo de alimentación, las raciones y los alimentos que prefieres evitar.
@@ -88,6 +88,18 @@ npm run iconos     # regenera los iconos de public/icons/ (necesita Playwright)
 ```
 
 El service worker está en `public/sw.js`. Cada build le escribe la lista de archivos y su huella, así que se actualiza solo cuando cambia el código. Sube la constante `VERSION` solo si quieres forzar que todos los dispositivos borren su caché entera.
+
+### El modelo 3D de Mancu
+
+`modelo/mancu.py` modela a Mancu con Blender usado como módulo de Python (`pip install bpy`, Python 3.13). Parte de la malla base de [MakeHuman](https://github.com/makehumancommunity/makehuman) (CC0), que se descarga sola la primera vez en `modelo/.makehuman/`: proporciones de persona, musculado y fibroso, piel lisa sin boca, ojos de mancuerna, pantalón corto, zonas de cada músculo y pesos para los 12 huesos de la app. Su forma es fija.
+
+```sh
+python modelo/mancu.py salida/ --render     # mancu.blend, mancu.glb, mancu.bin y renders de comprobación
+cp salida/mancu.bin src/screens/entreno/demostracion/
+npm test                                    # comprueba que el esqueleto de la malla encaja con mancu3d.ts
+```
+
+Si cambias largos o posiciones de articulaciones en el modelo, ajusta `LARGO`, `HOMBRO`, `CADERA` y `MANO` en `mancu3d.ts`: las pruebas avisan si no coinciden.
 
 ## Despliegue en GitHub Pages
 

@@ -13,16 +13,20 @@ export type V3 = [number, number, number];
 
 /** Metros por unidad del dibujo 2D (el tronco de 46 unidades mide ~0,52 m). */
 const K = 0.0112;
-/** El tobillo apoyado (y = SUELO - 4 en 2D) queda a 8,5 cm del suelo. */
-const Y0 = 0.04;
+/** El tobillo apoyado (y = SUELO - 4 en 2D) queda a 6,6 cm del suelo, como en la malla. */
+const Y0 = 0.021;
 
-/** Longitudes en 3D: brazo, antebrazo (hasta el centro de la mano), muslo y tibia. */
-export const LARGO = { brazo: 0.29, antebrazo: 0.27, muslo: L.muslo * K, tibia: L.tibia * K, tronco: L.tronco * K };
+/**
+ * Longitudes en 3D: brazo, antebrazo (hasta el centro de la mano), muslo y tibia. Brazo y
+ * antebrazo suman el alcance del dibujo (0,56 m) a partes iguales, como una persona (la malla de
+ * Mancu, modelo/mancu.py, se estira a estas medidas); hombros, caderas y tobillos van donde los tiene la malla.
+ */
+export const LARGO = { brazo: 0.28, antebrazo: 0.28, muslo: L.muslo * K, tibia: L.tibia * K, tronco: L.tronco * K };
 /** Del cuello (arriba del tronco) a los hombros y de la pelvis a las caderas. */
-const HOMBRO = { bajo: 0.055, ancho: 0.19 };
-const CADERA = { bajo: 0.02, ancho: 0.095 };
+export const HOMBRO = { bajo: 0.095, ancho: 0.2 };
+export const CADERA = { bajo: 0.018, ancho: 0.098 };
 /** De la muñeca al centro de la mano. */
-export const MANO = 0.05;
+export const MANO = 0.065;
 
 export interface Pose3D {
   pelvis: V3;
@@ -121,7 +125,7 @@ export function pose3D(v: Variante, s: number): Pose3D {
     const adelante = dirLado(dir(p.t - 90));
     const derecha = cruz(arriba, adelante);
     const codo = v.codo ?? 1;
-    const rodilla = v.rodilla ?? 1;
+    const rodilla = v.rodilla ?? -1;
     const hombros = [1, -1].map((k) => suma(resta(cuello, por(arriba, HOMBRO.bajo)), por(derecha, k * HOMBRO.ancho))) as [V3, V3];
     const caderas = [1, -1].map((k) => suma(resta(pelvis, por(arriba, CADERA.bajo)), por(derecha, k * CADERA.ancho))) as [V3, V3];
     // Se mira desde la izquierda de Mancu: la mano y el pie «cercanos» del dibujo son los izquierdos.
@@ -140,8 +144,11 @@ export function pose3D(v: Variante, s: number): Pose3D {
       const [c3, m3] = ik3(hombros[i], mano, LARGO.brazo, LARGO.antebrazo, polo);
       codos.push(c3); manos.push(m3);
       const tob = deLado(pies2[i], k * 0.12);
-      const [r2] = ik(p.c, pies2[i], L.muslo, L.tibia, rodilla);
-      const [r3, t3] = ik3(caderas[i], tob, LARGO.muslo, LARGO.tibia, deLado(r2, k * 0.15));
+      // Polo: hacia el lado al que se dobla la rodilla en el dibujo, aunque allí vaya casi recta.
+      const d2: P = [pies2[i][0] - p.c[0], pies2[i][1] - p.c[1]];
+      const n2 = Math.hypot(d2[0], d2[1]) || 1;
+      const polo2: P = [p.c[0] + d2[0] / 2 - (rodilla * d2[1] * 30) / n2, p.c[1] + d2[1] / 2 + (rodilla * d2[0] * 30) / n2];
+      const [r3, t3] = ik3(caderas[i], tob, LARGO.muslo, LARGO.tibia, deLado(polo2, k * 0.15));
       rodillas.push(r3); tobillos.push(t3);
     });
     return {

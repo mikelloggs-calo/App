@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { ESTIRAMIENTOS, TODAS } from '../screens/entreno/demostracion/variantes.ts';
+import { readFileSync } from 'node:fs';
 import {
-  GRUPOS, LARGO, MAX, bits, camara, encuadre, equipo3D, huesos, ik3, largo, pose3D, resta, type V3,
+  CADERA, GRUPOS, HOMBRO, LARGO, MANO, MAX, bits, camara, encuadre, equipo3D, huesos, ik3, largo, pose3D, resta, type V3,
 } from '../screens/entreno/demostracion/mancu3d.ts';
-import { FRAGMENTOS } from '../screens/entreno/demostracion/mancu.glsl.ts';
+import { VERTICES_PIEL } from '../screens/entreno/demostracion/mancu.glsl.ts';
+import {
+  BYTES_VERTICE, HUESOS, leerMalla, matricesHuesos, posicion, poseReposo,
+} from '../screens/entreno/demostracion/malla3d.ts';
 
 const todas = { ...TODAS, ...ESTIRAMIENTOS };
 const FASES = [0, 0.2, 0.5, 0.8, 1];
@@ -104,9 +108,79 @@ describe('Mancu en 3D', () => {
     expect(GRUPOS).toHaveLength(13);
     expect(bits(['pecho'])).toBe(1);
     expect(bits(['tibial', 'pecho'])).toBe((1 << 12) | 1);
-    expect(FRAGMENTOS).toContain('float gd[15]');
-    expect(FRAGMENTOS).toContain(`uniform vec4 uCapA[${MAX.capsulas}]`);
-    expect(FRAGMENTOS).toContain(`uniform vec3 uCajaC[${MAX.cajas}]`);
-    expect(FRAGMENTOS).toContain(`uniform vec4 uDiscoC[${MAX.discos}]`);
+    expect(VERTICES_PIEL).toContain(`uniform mat4 uHuesos[${HUESOS.length}]`);
+    expect(VERTICES_PIEL).toContain(`musculo < ${GRUPOS.length}`);
+  });
+});
+
+describe('La malla de Mancu (modelo/mancu.py)', () => {
+  const archivo = readFileSync(new URL('../screens/entreno/demostracion/mancu.bin', import.meta.url));
+  const malla = leerMalla(archivo.buffer.slice(archivo.byteOffset, archivo.byteOffset + archivo.byteLength));
+  const { cabecera: cab } = malla;
+  const aplicar = (M: Float32Array, n: number, p: V3): V3 => {
+    const o = n * 16;
+    return [0, 1, 2].map((f) => M[o + f] * p[0] + M[o + 4 + f] * p[1] + M[o + 8 + f] * p[2] + M[o + 12 + f]) as V3;
+  };
+
+  it('se lee entera y cada vértice es coherente', () => {
+    expect(cab.vertices).toBeLessThan(65536);
+    expect(malla.vertices.byteLength).toBe(cab.vertices * BYTES_VERTICE);
+    expect(Math.max(...malla.triangulos)).toBeLessThan(cab.vertices);
+    const musculos = new Set<number>();
+    for (let i = 0; i < cab.vertices; i++) {
+      const v = malla.vertices.subarray(i * BYTES_VERTICE, (i + 1) * BYTES_VERTICE);
+      expect(v[12] < 12 && v[13] < 12 && v[14] < 12 && v[15] < 12).toBe(true);
+      expect(v[16] + v[17] + v[18] + v[19]).toBe(255);
+      expect([0, 1, 2]).toContain(v[20]);
+      if (v[21] !== 255) musculos.add(v[21]);
+    }
+    // Cada músculo de la app tiene su zona en la piel.
+    expect([...musculos].sort((a, b) => a - b)).toEqual(GRUPOS.map((_, i) => i));
+    const pies = posicion(malla, 0);
+    expect(finitos(pies)).toBe(true);
+  });
+
+  it('en su postura de reposo los huesos no mueven nada', () => {
+    const M = matricesHuesos(poseReposo(cab), cab);
+    for (let n = 0; n < HUESOS.length; n++) {
+      for (let k = 0; k < 16; k++) expect(M[n * 16 + k], `${HUESOS[n]} ${k}`).toBeCloseTo(k % 5 === 0 ? 1 : 0, 3);
+    }
+  });
+
+  it('el esqueleto de la app es el de la malla (sin estirarla casi)', () => {
+    const j = cab.juntas;
+    const arriba = resta(j.cuello, j.pelvis);
+    expect(Math.abs(j.cuello[1] - j.hombroD[1] - HOMBRO.bajo)).toBeLessThan(0.015);
+    expect(Math.abs(j.hombroD[0] - HOMBRO.ancho)).toBeLessThan(0.015);
+    expect(Math.abs(j.pelvis[1] - j.caderaD[1] - CADERA.bajo)).toBeLessThan(0.01);
+    expect(Math.abs(j.caderaD[0] - CADERA.ancho)).toBeLessThan(0.01);
+    const proporcion = (app: number, malla: number) => expect(Math.abs(app / malla - 1)).toBeLessThan(0.08);
+    proporcion(LARGO.tronco, largo(arriba));
+    proporcion(LARGO.brazo, dist(j.hombroD, j.codoD));
+    proporcion(LARGO.antebrazo - MANO, dist(j.codoD, j.munecaD));
+    proporcion(LARGO.muslo, dist(j.caderaD, j.rodillaD));
+    proporcion(LARGO.tibia, dist(j.rodillaD, j.tobilloD));
+    // De pie, el tobillo queda a la altura del de la malla: los pies pisan el suelo.
+    const p = pose3D(todas['sentadilla'], 0);
+    for (const t of p.tobillo) expect(Math.abs(t[1] - j.tobilloD[1])).toBeLessThan(0.01);
+  });
+
+  it('cada hueso lleva sus articulaciones a las de la postura', () => {
+    for (const nombre of ['sentadilla', 'empuje-horizontal', 'tiron-vertical', 'zancadas', 'curl-biceps:mancuerna', 'elevacion-lateral', 'core-estabilidad']) {
+      const p = pose3D(todas[nombre], 0.5);
+      const M = matricesHuesos(p, cab);
+      const j = cab.juntas;
+      const cerca = (a: V3, b: V3, que: string) => expect(dist(a, b), `${nombre}: ${que}`).toBeLessThan(0.002);
+      cerca(aplicar(M, 0, j.pelvis), p.pelvis, 'pelvis');
+      cerca(aplicar(M, 0, j.cuello), p.cuello, 'cuello');
+      cerca(aplicar(M, 2, j.hombroD), p.hombro[0], 'hombro');
+      cerca(aplicar(M, 2, j.codoD), p.codo[0], 'codo (brazo)');
+      cerca(aplicar(M, 3, j.codoD), p.codo[0], 'codo (antebrazo)');
+      cerca(aplicar(M, 6, j.caderaD), p.cadera[0], 'cadera');
+      cerca(aplicar(M, 7, j.rodillaD), p.rodilla[0], 'rodilla');
+      cerca(aplicar(M, 7, j.tobilloD), p.tobillo[0], 'tobillo (tibia)');
+      cerca(aplicar(M, 8, j.tobilloD), p.tobillo[0], 'tobillo (pie)');
+      cerca(aplicar(M, 10, j.tobilloI), p.tobillo[1], 'tobillo izquierdo');
+    }
   });
 });

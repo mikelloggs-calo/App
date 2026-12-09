@@ -63,7 +63,7 @@ export type MusculoFigura =
   | 'gluteo' | 'cuadriceps' | 'femoral' | 'aductores' | 'gemelo' | 'tibial';
 
 interface Comun {
-  /** Signo de la flexión de codos y rodillas (cambia hacia dónde se doblan). */
+  /** Signo de la flexión de codos y rodillas (cambia hacia dónde se doblan; rodillas: -1 por defecto, hacia delante). */
   codo?: 1 | -1;
   rodilla?: 1 | -1;
   /** Partes fijas: banco, asiento, barra de dominadas… */
@@ -203,8 +203,9 @@ export function formas(v: Variante, s: number, activos: readonly MusculoFigura[]
   if (!v.sinSuelo) r.push({ t: 'linea', a: [8, SUELO + 3], b: [192, SUELO + 3], w: 2, c: 'aparato' });
   r.push(...(v.aparato ?? []));
   const codo = v.codo ?? 1;
-  // De frente, por defecto las rodillas se abren hacia fuera.
-  const rodilla = v.rodilla ?? (v.vista === 'frente' ? -1 : 1);
+  // Por defecto, de lado las rodillas se doblan hacia delante (hacia la punta del pie) y de
+  // frente se abren hacia fuera.
+  const rodilla = v.rodilla ?? -1;
   let manos: P[];
   let hombro: P;
   let cadera: P;

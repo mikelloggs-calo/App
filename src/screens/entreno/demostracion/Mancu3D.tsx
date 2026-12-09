@@ -86,6 +86,9 @@ function Vista3D({ variante, nombre, activos = NINGUNO, mini = false, alFallar }
     };
     const pedirFotograma = () => { if (!id) id = requestAnimationFrame(paso); };
     pedir.current = pedirFotograma;
+    // La malla llega una vez (del service worker, casi siempre); si no llega, queda el 2D.
+    let vivo = true;
+    motor.listo.then(() => { if (vivo) pedirFotograma(); }, () => { if (vivo) alFallar(); });
     // Solo se pinta lo que se ve.
     const io = new IntersectionObserver(([e]) => {
       visible = e.isIntersecting;
@@ -98,6 +101,7 @@ function Vista3D({ variante, nombre, activos = NINGUNO, mini = false, alFallar }
     document.addEventListener('visibilitychange', alVolver);
     pedirFotograma();
     return () => {
+      vivo = false;
       cancelAnimationFrame(id);
       io.disconnect();
       ro.disconnect();

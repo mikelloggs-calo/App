@@ -101,7 +101,7 @@ for nombre, peso in (('torso/torso-muscle-pectoral-incr', 0.5), ('torso/torso-mu
     objetivo(nombre + '.target', peso)
 for lado in 'lr':
     for nombre, peso in (('upperarm-muscle-incr', 0.6), ('upperarm-shoulder-muscle-incr', 0.7), ('lowerarm-muscle-incr', 0.5),
-                         ('upperleg-muscle-incr', 0.5), ('lowerleg-muscle-incr', 0.5), ('upperarm-scale-vert-incr', 0.6)):
+                         ('upperleg-muscle-incr', 0.5), ('lowerleg-muscle-incr', 0.5)):
         objetivo(f'armslegs/{lado}-{nombre}.target', peso)
 paso('forma aplicada')
 
@@ -132,6 +132,14 @@ J['pelvis'] = (J['caderaD'] + J['caderaI']) / 2 + [0, 0.02, 0]
 J['cuello'] = a_app(hueso_mh('neck01'))
 J['cabeza'] = a_app(hueso_mh('head', 'tail'))
 
+# Escala: las piernas, del largo de las de la app (figura.ts: L.muslo + L.tibia, a 0,0112 m por
+# unidad), para que las posturas encajen sin estirar casi nada.
+PIERNA_APP = (36 + 35) * 0.0112
+pierna = np.linalg.norm(J['rodillaD'] - J['caderaD']) + np.linalg.norm(J['tobilloD'] - J['rodillaD'])
+ESCALA = PIERNA_APP / pierna
+VA *= ESCALA
+J = {k: v * ESCALA for k, v in J.items()}
+
 # Huesos (orden = el de la app): nombre, origen, final, padre.
 HUESOS = [('tronco', 'pelvis', 'cuello', None), ('cabeza', 'cuello', 'cabeza', 'tronco')]
 for lado in 'DI':
@@ -145,12 +153,57 @@ INDICE = {h[0]: i for i, h in enumerate(HUESOS)}
 paso('largos:', {n: round(float(np.linalg.norm(J[b] - J[a])), 3) for n, a, b, _ in HUESOS if not n.endswith('I')})
 paso('hombro', (J['hombroD'] - J['cuello']).round(3), 'cadera', (J['caderaD'] - J['pelvis']).round(3), 'alto', VA[:, 1].max().round(3))
 
+# ---------------------------------------------------------------- pesos: de MakeHuman a 12 huesos
+W = np.zeros((len(VB), len(HUESOS)))
+for nombre, lista in PESOS_MH.items():
+    lado = 'D' if nombre.endswith('.L') else 'I' if nombre.endswith('.R') else ''
+    base = nombre.split('.')[0]
+    if base.startswith('upperarm'):
+        reparto = {'brazo' + lado: 1}
+    elif base == 'shoulder01':
+        reparto = {'brazo' + lado: 0.5, 'tronco': 0.5}
+    elif base.startswith(('lowerarm', 'wrist', 'metacarpal', 'finger')):
+        reparto = {'antebrazo' + lado: 1}
+    elif base.startswith('upperleg'):
+        reparto = {'muslo' + lado: 1}
+    elif base.startswith('lowerleg'):
+        reparto = {'tibia' + lado: 1}
+    elif base.startswith(('foot', 'toe')):
+        reparto = {'pie' + lado: 1}
+    elif base in ('root', 'pelvis', 'clavicle', 'breast', 'neck01') or base.startswith('spine'):
+        reparto = {'tronco': 1}
+    elif base == 'neck02':
+        reparto = {'tronco': 0.5, 'cabeza': 0.5}
+    else:  # neck03, head y la cara
+        reparto = {'cabeza': 1}
+    idx = np.array([x[0] for x in lista])
+    pw = np.array([x[1] for x in lista])
+    for hueso, f in reparto.items():
+        W[idx, INDICE[hueso]] += f * pw
+
+# ---------------------------------------------------------------- brazos
+unidad = lambda v: np.asarray(v) / np.linalg.norm(v)  # noqa: E731
+# La malla base tiene el brazo corto y el antebrazo largo; una persona (y el dibujo de la app)
+# tiene el brazo claramente más largo. Se estiran a lo largo de cada hueso, repartido con los
+# pesos de la piel: el hombro no se mueve, el codo y la mano se desplazan.
+BRAZO, ANTEBRAZO = 0.28, 0.215  # del hombro al codo y del codo a la muñeca (mancu3d.ts: LARGO, MANO)
+for lado in 'DI':
+    h, c, m = J['hombro' + lado], J['codo' + lado], J['muneca' + lado]
+    u1, l1 = unidad(c - h), np.linalg.norm(c - h)
+    u2, l2 = unidad(m - c), np.linalg.norm(m - c)
+    d1, d2 = u1 * (BRAZO - l1), u2 * (ANTEBRAZO - l2)
+    t1 = np.clip((VA - h) @ u1 / l1, 0, 1)[:, None]
+    t2 = np.clip((VA - c) @ u2 / l2, 0, 1)[:, None]
+    wb = W[:, INDICE['brazo' + lado], None]
+    wa = W[:, INDICE['antebrazo' + lado], None]
+    VA += wb * t1 * d1 + wa * (d1 + t2 * d2)
+    J['codo' + lado] = c + d1
+    J['muneca' + lado] = m + d1 + d2
+paso('brazos:', {n: round(float(np.linalg.norm(J[b] - J[a])), 3) for n, a, b, _ in HUESOS[2:4]})
+
 # Marcos de reposo, con las mismas reglas que marco() y huesos() en mancu3d.ts: columnas
 # (lado, eje, flexión); la flexión hacia `hacia` (o `defecto` si el hueso está recto) y el
 # lado hacia fuera del cuerpo.
-unidad = lambda v: np.asarray(v) / np.linalg.norm(v)  # noqa: E731
-
-
 def marco(a, b, hacia, defecto, fuera):
     u = unidad(b - a)
     v = hacia - a
@@ -183,34 +236,6 @@ for i, lado in enumerate('DI'):
     w = MARCOS['tibia' + lado][:, 0]
     w = unidad(w - u * w.dot(u))
     MARCOS['pie' + lado] = np.stack([w, u, np.cross(w, u)], 1)
-
-# ---------------------------------------------------------------- pesos: de MakeHuman a 12 huesos
-W = np.zeros((len(VB), len(HUESOS)))
-for nombre, lista in PESOS_MH.items():
-    lado = 'D' if nombre.endswith('.L') else 'I' if nombre.endswith('.R') else ''
-    base = nombre.split('.')[0]
-    if base.startswith('upperarm'):
-        reparto = {'brazo' + lado: 1}
-    elif base == 'shoulder01':
-        reparto = {'brazo' + lado: 0.5, 'tronco': 0.5}
-    elif base.startswith(('lowerarm', 'wrist', 'metacarpal', 'finger')):
-        reparto = {'antebrazo' + lado: 1}
-    elif base.startswith('upperleg'):
-        reparto = {'muslo' + lado: 1}
-    elif base.startswith('lowerleg'):
-        reparto = {'tibia' + lado: 1}
-    elif base.startswith(('foot', 'toe')):
-        reparto = {'pie' + lado: 1}
-    elif base in ('root', 'pelvis', 'clavicle', 'breast', 'neck01') or base.startswith('spine'):
-        reparto = {'tronco': 1}
-    elif base == 'neck02':
-        reparto = {'tronco': 0.5, 'cabeza': 0.5}
-    else:  # neck03, head y la cara
-        reparto = {'cabeza': 1}
-    idx = np.array([x[0] for x in lista])
-    pw = np.array([x[1] for x in lista])
-    for hueso, f in reparto.items():
-        W[idx, INDICE[hueso]] += f * pw
 
 # ---------------------------------------------------------------- cara sin boca
 # La malla base tiene boca: se quita su interior, cada borde que queda se cierra con un abanico
