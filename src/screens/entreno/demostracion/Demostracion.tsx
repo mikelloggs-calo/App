@@ -47,7 +47,7 @@ function pintar(g: SVGGElement, fs: Forma[]) {
 
 const CONSULTA = '(prefers-reduced-motion: reduce)';
 
-function useMenosMovimiento(): boolean {
+export function useMenosMovimiento(): boolean {
   const [reducir, setReducir] = useState(() => typeof matchMedia === 'function' && matchMedia(CONSULTA).matches);
   useEffect(() => {
     if (typeof matchMedia !== 'function') return;

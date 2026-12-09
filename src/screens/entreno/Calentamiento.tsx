@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import { escribirNumero } from '../../lib/entreno.ts';
 import { estiramientosDe, tiempoCalentamiento as tiempo, seriesAproximacion } from '../../data/calentamiento.ts';
-import { Demostracion } from './demostracion/Demostracion.tsx';
+import { Mancu3D } from './demostracion/Mancu3D.tsx';
 import { ESTIRAMIENTOS as ANIMACIONES } from './demostracion/variantes.ts';
 
 /**
@@ -28,7 +28,7 @@ export function Calentamiento({ ejercicioIds, aproximacion, nivel = 3 }: {
           <ul className="lista-limpia calentamiento-lista">
             {lista.map((e) => (
               <li key={e.id} className="calentamiento-item">
-                {ANIMACIONES[e.id] && <Demostracion variante={ANIMACIONES[e.id]} nombre={e.nombre} activos={e.zona} mini />}
+                {ANIMACIONES[e.id] && <Mancu3D variante={ANIMACIONES[e.id]} nombre={e.nombre} activos={e.zona} mini />}
                 <div className="calentamiento-texto">
                   <b>{e.nombre}</b>
                   <span className="calentamiento-cantidad">{e.cantidad}</span>

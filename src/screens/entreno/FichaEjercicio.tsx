@@ -4,7 +4,7 @@ import { EJERCICIOS_POR_ID } from '../../data/ejercicios.ts';
 import { MOVIMIENTOS, type Equipo } from '../../data/movimientos.ts';
 import { enlaceVideos, tecnicaDe } from '../../data/tecnica.ts';
 import { Calentamiento } from './Calentamiento.tsx';
-import { Demostracion } from './demostracion/Demostracion.tsx';
+import { Mancu3D } from './demostracion/Mancu3D.tsx';
 import type { MusculoFigura } from './demostracion/figura.ts';
 import type { Musculo } from '../../data/ejercicios.ts';
 import { varianteDe } from './demostracion/variantes.ts';
@@ -49,7 +49,7 @@ export default function FichaEjercicio({ ejercicioId, onCerrar }: { ejercicioId:
         )}
       </div>
       <div className="hoja-cuerpo">
-        {variante && <Demostracion variante={variante} nombre={nombre} activos={info ? [ZONA[info.musculo]] : undefined} />}
+        {variante && <Mancu3D variante={variante} nombre={nombre} activos={info ? [ZONA[info.musculo]] : undefined} />}
         {tecnica ? (
           <>
             <section aria-labelledby={`${idTitulo}-pasos`}>

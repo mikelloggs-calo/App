@@ -10,7 +10,7 @@ export type P = [number, number];
 /** Lienzo de 200 × 200; el suelo está en y = SUELO. */
 export const SUELO = 186;
 /** Longitudes de los segmentos. */
-const L = { tronco: 46, cuello: 4, cabeza: 10.5, brazo: 27, antebrazo: 25, muslo: 36, tibia: 35, pie: 11, hombros: 15, caderas: 8 };
+export const L = { tronco: 46, cuello: 4, cabeza: 10.5, brazo: 27, antebrazo: 25, muslo: 36, tibia: 35, pie: 11, hombros: 15, caderas: 8 };
 
 /** Postura vista de lado (mira hacia la derecha). Ángulos en grados: 0 abajo, 90 adelante, 180 arriba. */
 export interface PoseLado {
@@ -83,8 +83,8 @@ export type Variante =
   | (Comun & { vista: 'frente'; a: PoseFrente; b: PoseFrente });
 
 const R = Math.PI / 180;
-const dir = (a: number): P => [Math.sin(a * R), Math.cos(a * R)];
-const mas = (a: P, b: P, k = 1): P => [a[0] + b[0] * k, a[1] + b[1] * k];
+export const dir = (a: number): P => [Math.sin(a * R), Math.cos(a * R)];
+export const mas = (a: P, b: P, k = 1): P => [a[0] + b[0] * k, a[1] + b[1] * k];
 const mezcla = (a: number, b: number, s: number) => a + (b - a) * s;
 const mezclaP = (a: P, b: P, s: number): P => [mezcla(a[0], b[0], s), mezcla(a[1], b[1], s)];
 
@@ -113,7 +113,7 @@ export function fase(u: number): number {
   return y * y * (3 - 2 * y);
 }
 
-function mezclaLado(a: PoseLado, b: PoseLado, s: number): Required<PoseLado> {
+export function mezclaLado(a: PoseLado, b: PoseLado, s: number): Required<PoseLado> {
   return {
     c: mezclaP(a.c, b.c, s),
     t: mezcla(a.t, b.t, s),
@@ -129,7 +129,7 @@ function mezclaLado(a: PoseLado, b: PoseLado, s: number): Required<PoseLado> {
 
 const espejo = (c: P, p: P): P => [2 * c[0] - p[0], p[1]];
 
-function mezclaFrente(a: PoseFrente, b: PoseFrente, s: number): Required<PoseFrente> {
+export function mezclaFrente(a: PoseFrente, b: PoseFrente, s: number): Required<PoseFrente> {
   return {
     c: mezclaP(a.c, b.c, s),
     mano: mezclaP(a.mano, b.mano, s),
