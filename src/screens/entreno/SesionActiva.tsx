@@ -11,6 +11,7 @@ import { CampoNumero } from './CampoNumero.tsx';
 import { useConfirmar } from './Confirmar.tsx';
 import { SelectorEjercicio } from './SelectorEjercicio.tsx';
 import { Sustitutos } from './Sustitutos.tsx';
+import { VerFicha } from './VerFicha.tsx';
 import { analizar, pesosObjetivo, visibles } from '../../lib/sugerencias.ts';
 import { sustituirEnRutina, sustituirEnSesion } from '../../lib/sustitutos.ts';
 import { prepararAudio, vibrar } from './sonido.ts';
@@ -30,6 +31,7 @@ export function SesionActiva({ estado, actualizar, onTerminada }: PropsPantalla 
   const [recien, setRecien] = useState<Recien>(null);
   const [anadido, setAnadido] = useState<number | null>(null);
   const [cambiando, setCambiando] = useState<number | null>(null);
+  const [viendo, setViendo] = useState<string | null>(null);
   const st = estadisticas(sesion);
   // Peso propuesto hoy por ejercicio (sugerencias de subir o bajar que no hayas descartado).
   const { rutinas, semana, historial, sugerenciasOcultas } = estado;
@@ -185,6 +187,7 @@ export function SesionActiva({ estado, actualizar, onTerminada }: PropsPantalla 
           onQuitarSerie={() => cambiar((s) => quitarSerie(s, ei))}
           objetivo={objetivos[ej.id]}
           onCambiar={() => setCambiando(ei)}
+          onVer={() => setViendo(ej.id)}
           onQuitar={() => quitar(ei, ej)} />
       ))}
 
@@ -227,6 +230,7 @@ export function SesionActiva({ estado, actualizar, onTerminada }: PropsPantalla 
             }} />
         );
       })()}
+      {viendo && <VerFicha ejercicioId={viendo} onCerrar={() => setViendo(null)} />}
       {dialogo}
     </>
   );
@@ -246,7 +250,7 @@ function CheckDibujado() {
   );
 }
 
-function TarjetaEjercicio({ ej, ei, historial, nuevo, recien, objetivo, onEditar, onAlternar, onAnadirSerie, onQuitarSerie, onCambiar, onQuitar }: {
+function TarjetaEjercicio({ ej, ei, historial, nuevo, recien, objetivo, onEditar, onAlternar, onAnadirSerie, onQuitarSerie, onCambiar, onQuitar, onVer }: {
   ej: EjercicioSesion;
   ei: number;
   historial: Sesion[];
@@ -262,6 +266,8 @@ function TarjetaEjercicio({ ej, ei, historial, nuevo, recien, objetivo, onEditar
   objetivo?: number;
   onCambiar: () => void;
   onQuitar: () => void;
+  /** Abre la ficha de cómo se hace. */
+  onVer: () => void;
 }) {
   const info = EJERCICIOS_POR_ID[ej.id];
   const nombre = info?.nombre ?? ej.id;
@@ -275,7 +281,12 @@ function TarjetaEjercicio({ ej, ei, historial, nuevo, recien, objetivo, onEditar
     <section className={`tarjeta ejercicio-sesion${nuevo ? ' aparecer' : ''}${completo ? ' completo' : ''}`} aria-labelledby={idTitulo}>
       <div className="ejercicio-cabecera">
         <div className="ejercicio-titulos">
-          <h2 id={idTitulo} className="ejercicio-nombre">{nombre}</h2>
+          <h2 id={idTitulo} className="ejercicio-nombre">
+            <button type="button" className="nombre-boton" onClick={onVer}>
+              {nombre}<span className="solo-lector">: cómo se hace</span>
+              <span className="nombre-info" aria-hidden="true"><Icono nombre="info" tam={15} /></span>
+            </button>
+          </h2>
           <p className="ejercicio-meta">
             {info?.musculo}{info ? ` · Descanso ${reloj(info.descanso)}` : ''}{info?.corporal ? ' · kg = lastre' : ''}
           </p>

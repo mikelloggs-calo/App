@@ -8,6 +8,7 @@ import { useConfirmar } from './Confirmar.tsx';
 import { useFlip } from './movimiento.ts';
 import { SelectorEjercicio } from './SelectorEjercicio.tsx';
 import { Sustitutos } from './Sustitutos.tsx';
+import { VerFicha } from './VerFicha.tsx';
 import { sustituirEnRutina } from '../../lib/sustitutos.ts';
 import './entreno.css';
 
@@ -100,6 +101,7 @@ function EditorRutina({ rutina, historial, abierta, enfocarNombre, onAbrir, onCa
 }) {
   const [eligiendo, setEligiendo] = useState(false);
   const [cambiando, setCambiando] = useState<string | null>(null);
+  const [viendo, setViendo] = useState<string | null>(null);
   const nombreRef = useRef<HTMLInputElement>(null);
   const listaRef = useRef<HTMLOListElement>(null);
   useFlip(listaRef);
@@ -154,7 +156,10 @@ function EditorRutina({ rutina, historial, abierta, enfocarNombre, onAbrir, onCa
                 <li key={x.id} data-flip={x.id} className="ejercicio-rutina">
                   <div className="fila">
                     <div style={{ minWidth: 0 }}>
-                      <b className="nombre-ejercicio">{nombre}</b>
+                      <button type="button" className="nombre-boton nombre-ejercicio" onClick={() => setViendo(x.id)}>
+                        {nombre}<span className="solo-lector">: cómo se hace</span>
+                        <span className="nombre-info" aria-hidden="true"><Icono nombre="info" tam={14} /></span>
+                      </button>
                       <small>{info?.musculo}</small>
                     </div>
                     <div className="fila-inicio acciones-ejercicio">
@@ -196,6 +201,7 @@ function EditorRutina({ rutina, historial, abierta, enfocarNombre, onAbrir, onCa
         </div>
       )}
 
+      {viendo && <VerFicha ejercicioId={viendo} onCerrar={() => setViendo(null)} />}
       {cambiando && (
         <Sustitutos ejercicioId={cambiando} historial={historial} excluir={rutina.ejercicios.map((x) => x.id)}
           onCerrar={() => setCambiando(null)}

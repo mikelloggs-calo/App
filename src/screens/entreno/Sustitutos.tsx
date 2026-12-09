@@ -4,6 +4,7 @@ import { EJERCICIOS_POR_ID } from '../../data/ejercicios.ts';
 import type { Sesion } from '../../lib/entreno.ts';
 import { sustitutos, type Parecido } from '../../lib/sustitutos.ts';
 import { useDialogoAnimado } from './movimiento.ts';
+import { VerFicha } from './VerFicha.tsx';
 import './entreno.css';
 
 const GRUPOS: { id: Parecido; titulo: string }[] = [
@@ -28,6 +29,7 @@ export function Sustitutos({ ejercicioId, historial, excluir, rutina, onElegir, 
 }) {
   const { props, cerrar } = useDialogoAnimado(onCerrar);
   const [tambien, setTambien] = useState(false);
+  const [viendo, setViendo] = useState<string | null>(null);
   const idTitulo = useId();
   const lista = useMemo(() => sustitutos(ejercicioId, historial, excluir, 10), [ejercicioId, historial, excluir]);
   const original = EJERCICIOS_POR_ID[ejercicioId];
@@ -59,13 +61,17 @@ export function Sustitutos({ ejercicioId, historial, excluir, rutina, onElegir, 
               <h3 id={`${idTitulo}-${g.id}`} className="grupo-titulo">{g.titulo}</h3>
               <ul className="lista-limpia">
                 {deGrupo.map((s) => (
-                  <li key={s.ejercicio.id}>
+                  <li key={s.ejercicio.id} className="opcion-con-info">
                     <button type="button" className="ejercicio-opcion" onClick={() => cerrar(() => onElegir(s.ejercicio.id, tambien))}>
                       <span className="ejercicio-opcion-texto">
                         <b>{s.ejercicio.nombre}</b>
                         <small>{s.motivo}{s.conocido ? ' · ya lo has hecho' : ''}</small>
                       </span>
                       <span className="opcion-mas" aria-hidden="true"><Icono nombre="cambiar" tam={18} /></span>
+                    </button>
+                    <button type="button" className="icono-boton opcion-info" aria-label={`Cómo se hace ${s.ejercicio.nombre}`}
+                      onClick={() => setViendo(s.ejercicio.id)}>
+                      <Icono nombre="info" tam={20} />
                     </button>
                   </li>
                 ))}
@@ -74,6 +80,7 @@ export function Sustitutos({ ejercicioId, historial, excluir, rutina, onElegir, 
           );
         })}
       </div>
+      {viendo && <VerFicha ejercicioId={viendo} onCerrar={() => setViendo(null)} />}
     </dialog>
   );
 }

@@ -8,6 +8,7 @@ App web personal, instalable en el iPhone, que junta en un solo sitio el **entre
 - **Entreno**: rutinas y registro de series, repeticiones y pesos.
 - **Plan y sugerencias** (Entreno → tarjeta de sugerencias): con al menos 2 sesiones de cada ejercicio propone el peso de la próxima vez (progresión doble: sube cuando completas todas las series con las repeticiones objetivo dos veces seguidas; baja un poco si te quedas corto), ajusta repeticiones, propone cambiar un ejercicio estancado por otro del mismo movimiento y añadir ejercicios a los músculos con pocas series en tu semana. El salto de peso sale de los pesos que ya usas (encaja con tu máquina). Nada cambia en tus rutinas hasta que pulsas el botón; los pesos se rellenan solos al empezar la rutina y puedes decir «Mantener». Lógica en `src/lib/sugerencias.ts`.
 - **Cambiar ejercicio** (botón ⇄ en el entreno y en el editor de rutinas): alternativas que trabajan lo mismo, primero el mismo patrón de movimiento con otro material, luego movimientos parecidos y el mismo músculo (`src/data/movimientos.ts`, `src/lib/sustitutos.ts`). En pleno entreno, las series ya hechas se quedan con el ejercicio original.
+- **Cómo se hace cada ejercicio** (toca el nombre del ejercicio, o el botón ⓘ en las listas): animación propia de la figura con su máquina, barra o mancuernas (funciona sin conexión; con «reducir movimiento» muestra la postura inicial y la final quietas), pasos, errores frecuentes y un botón «Ver vídeos en YouTube» que abre la búsqueda del ejercicio. Animaciones en `src/screens/entreno/demostracion/` (esqueleto 2D con cinemática inversa; una postura inicial y otra final por patrón de movimiento, material o ejercicio), textos en `src/data/tecnica.ts`.
 - **Panel**: gráficas de tu entreno (evolución de cada ejercicio, volumen semanal, consistencia, series por músculo, este mes frente al anterior, récords) y qué supermercado sale más barato para tu compra.
 - **Comidas**: plan de comidas semanal variado según tu estilo de alimentación, las raciones y los alimentos que prefieres evitar.
 - **Compra**: lista de la compra generada a partir del plan, con el precio de cada producto en Mercadona, Dia, Carrefour, Lidl y Aldi para elegir dónde sale más barato.
@@ -50,7 +51,7 @@ Si la relación con la comida te preocupa, habla con tu médico o con un profesi
 - Al abrir la app **no se hace ninguna petición a terceros**: las fuentes son las del sistema y todo (código, iconos, precios) se sirve desde el mismo sitio.
 - Solo se descargan los precios de los **supermercados activados en Ajustes** (`data/precios/index.json` y `data/precios/<cadena>.json`).
 - Las **fotos de productos** se cargan desde los servidores de cada tienda solo al ver la lista de la compra, y sin enviar desde qué página se piden (`Referrer-Policy: no-referrer`).
-- Los enlaces a las tiendas se abren en otra pestaña con `rel="noopener noreferrer"`.
+- Los enlaces a las tiendas y a YouTube (vídeos de un ejercicio, solo si pulsas el botón) se abren en otra pestaña con `rel="noopener noreferrer"`.
 
 ### Protecciones del navegador
 

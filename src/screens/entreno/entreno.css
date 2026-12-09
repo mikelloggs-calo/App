@@ -512,3 +512,41 @@ span.serie-anterior { display: flex; align-items: center; }
 .peso-sube { color: var(--exito); font-weight: 700; }
 .peso-baja { color: var(--tinta); font-weight: 700; }
 .peso-fila .boton { min-height: 36px; padding: 0 14px; font-size: 14px; flex: none; }
+
+/* Ficha de técnica: nombre que abre la ficha, botón (i) en las listas, animación y textos. */
+.nombre-boton {
+  border: 0; background: none; padding: 0; margin: 0; color: inherit; font: inherit; letter-spacing: inherit;
+  text-align: left; cursor: pointer; display: inline; line-height: inherit;
+}
+.nombre-info { display: inline-flex; vertical-align: -2px; margin-left: 5px; color: var(--suave); }
+.nombre-boton:focus-visible { outline-offset: 2px; border-radius: 6px; }
+@media (hover: hover) { .nombre-boton:hover .nombre-info { color: var(--acento); } }
+.ejercicio-rutina .nombre-boton { display: block; font-size: 15px; font-weight: 650; }
+
+.opcion-con-info { display: flex; align-items: center; gap: 4px; }
+.opcion-con-info .ejercicio-opcion { flex: 1; min-width: 0; }
+.opcion-info { flex: none; color: var(--suave); margin-right: -8px; }
+
+.ficha .hoja-cuerpo { display: flex; flex-direction: column; gap: 18px; padding-top: 16px; }
+.ficha .hoja-cuerpo > * { flex-shrink: 0; }
+.demo {
+  position: relative; display: flex; justify-content: center; gap: 8px; padding: 10px;
+  background: var(--tarjeta); border-radius: var(--radio-sm); box-shadow: var(--sombra-1);
+}
+.demo-lienzo { display: block; width: 100%; max-width: 280px; height: auto; aspect-ratio: 1; }
+.demo-quieta figure { margin: 0; flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; }
+.demo-quieta figcaption { font-size: 13px; color: var(--suave); }
+.demo-pausa { position: absolute; right: 6px; bottom: 6px; color: var(--suave); }
+.d-cuerpo { color: var(--acento); }
+.d-lejos { color: var(--acento); opacity: 0.42; }
+.d-objeto { color: var(--tinta); }
+.d-aparato { color: var(--linea-fuerte); }
+.d-cable { color: var(--suave); }
+.ficha-pasos, .ficha-errores {
+  margin: 0; padding: 14px 16px 14px 34px; display: grid; gap: 10px; font-size: 16px; line-height: 1.4;
+  background: var(--tarjeta); border-radius: var(--radio-sm); box-shadow: var(--sombra-1);
+}
+.ficha-pasos li::marker { font-weight: 650; color: var(--acento); }
+.ficha-errores li::marker { color: var(--suave); }
+.ficha-videos { display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; }
+.ficha-nota { margin: 0 4px; font-size: 13px; line-height: 1.45; }

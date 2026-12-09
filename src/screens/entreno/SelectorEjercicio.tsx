@@ -3,6 +3,7 @@ import { Icono } from '../../components/comunes.tsx';
 import type { Musculo } from '../../data/ejercicios.ts';
 import { buscarEjercicios } from '../../lib/entreno.ts';
 import { reloj } from '../../lib/estado.ts';
+import { VerFicha } from './VerFicha.tsx';
 import { useDialogoAnimado } from './movimiento.ts';
 import './entreno.css';
 
@@ -20,6 +21,7 @@ export function SelectorEjercicio({ titulo = 'Añadir ejercicio', yaAnadidos = [
   const { props, cerrar } = useDialogoAnimado(onCerrar);
   const [busqueda, setBusqueda] = useState('');
   const [musculo, setMusculo] = useState<Musculo | null>(null);
+  const [viendo, setViendo] = useState<string | null>(null);
   const idTitulo = useId();
   const idBuscar = useId();
   const texto = useDeferredValue(busqueda);
@@ -58,7 +60,7 @@ export function SelectorEjercicio({ titulo = 'Añadir ejercicio', yaAnadidos = [
               {g.ejercicios.map((x) => {
                 const anadido = ya.has(x.id);
                 return (
-                  <li key={x.id}>
+                  <li key={x.id} className="opcion-con-info">
                     <button type="button" className="ejercicio-opcion" disabled={anadido}
                       onClick={() => cerrar(() => onElegir(x.id))}>
                       <span className="ejercicio-opcion-texto">
@@ -69,6 +71,10 @@ export function SelectorEjercicio({ titulo = 'Añadir ejercicio', yaAnadidos = [
                         ? <span className="opcion-anadida"><Icono nombre="check" tam={16} grosor={2.5} /> Añadido</span>
                         : <span className="opcion-mas" aria-hidden="true"><Icono nombre="mas" tam={18} /></span>}
                     </button>
+                    <button type="button" className="icono-boton opcion-info" aria-label={`Cómo se hace ${x.nombre}`}
+                      onClick={() => setViendo(x.id)}>
+                      <Icono nombre="info" tam={20} />
+                    </button>
                   </li>
                 );
               })}
@@ -76,6 +82,7 @@ export function SelectorEjercicio({ titulo = 'Añadir ejercicio', yaAnadidos = [
           </section>
         ))}
       </div>
+      {viendo && <VerFicha ejercicioId={viendo} onCerrar={() => setViendo(null)} />}
     </dialog>
   );
 }

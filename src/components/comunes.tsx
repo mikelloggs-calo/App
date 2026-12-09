@@ -37,6 +37,13 @@ const RUTAS: Record<string, ReactNode> = {
   arriba: <path d="m6 15 6-6 6 6" />,
   abajo: <path d="m6 9 6 6 6-6" />,
   menos: <path d="M5 12h14" />,
+  pausa: <path d="M8 5v14M16 5v14" />,
+  info: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v5M12 7.5v.5" />
+    </>
+  ),
   sube: <path d="m3 17 6-6 4 4 8-8M15 7h6v6" />,
   baja: <path d="m3 7 6 6 4-4 8 8M15 17h6v-6" />,
   ajustes: (

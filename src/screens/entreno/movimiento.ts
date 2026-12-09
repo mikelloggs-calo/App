@@ -66,12 +66,17 @@ export function useDialogoAnimado(onCerrado: () => void) {
   const props = {
     ref,
     'data-saliendo': saliendo || undefined,
+    // React pasa cancel/close por el árbol de componentes: un diálogo abierto dentro de otro
+    // (la ficha de un ejercicio desde el selector) no debe cerrar también al de fuera.
     onCancel: (e: SyntheticEvent<HTMLDialogElement>) => {
+      if (e.target !== e.currentTarget) return;
       e.preventDefault();
       cerrar();
     },
     // Si el navegador lo cierra por su cuenta (p. ej. Escape dos veces), sincronizamos el estado.
-    onClose: () => terminar(),
+    onClose: (e: SyntheticEvent<HTMLDialogElement>) => {
+      if (e.target === e.currentTarget) terminar();
+    },
     onAnimationEnd: (e: AnimationEvent<HTMLDialogElement>) => {
       if (saliendo && e.target === e.currentTarget) terminar();
     },
