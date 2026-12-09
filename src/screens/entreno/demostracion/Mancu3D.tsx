@@ -62,7 +62,7 @@ function Vista3D({ variante, nombre, activos = NINGUNO, mini = false, alFallar }
       if (!lado) return;
       const px = Math.max(48, Math.round(lado * escala));
       if (cv.width !== px) { cv.width = px; cv.height = px; }
-      const s = fase(u.current);
+      const s = fase(u.current, variante);
       const pose = pose3D(variante, s);
       const e = { ...marco, giro: marco.giro + giro.current };
       motor.pintar({

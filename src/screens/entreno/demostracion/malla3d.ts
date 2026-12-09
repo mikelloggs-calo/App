@@ -20,29 +20,36 @@ export interface Cabecera {
   max: V3;
   huesos: Hueso[];
   juntas: Record<string, V3>;
+  /** Metros por unidad de lo que se mueve al cerrar la mano. */
+  agarre: number;
+  /** Manos en reposo: hacia los nudillos y hacia donde mira la palma. */
+  manos: Record<'D' | 'I', { eje: V3; palma: V3 }>;
 }
 
 export interface Malla {
   cabecera: Cabecera;
   /**
-   * 24 bytes por vértice: posición (4 × int16 cuantizado a la caja), normal (4 × int8),
-   * huesos (4 × uint8), pesos (4 × uint8, suman 255) y material, músculo, fuerza y oclusión.
+   * 36 bytes por vértice: posición (3 × int16 cuantizado a la caja, y cuánto sigue el giro del
+   * antebrazo: ±32767 en la muñeca, + derecha), normal (3 × int8, y cuánto es mano × 127),
+   * huesos (4 × uint8), pesos (4 × uint8, suman 255), material, músculo, fuerza y oclusión,
+   * lo que se mueve al cerrar la mano (3 × int16 × `agarre` m, y su lado: 1 derecha,
+   * 2 izquierda) y la normal con la mano cerrada (4 × int8).
    */
   vertices: Uint8Array;
   triangulos: Uint16Array;
 }
 
-export const BYTES_VERTICE = 24;
+export const BYTES_VERTICE = 36;
 /** Orden de los huesos en la malla y en el shader. */
 export const HUESOS = ['tronco', 'cabeza', 'brazoD', 'antebrazoD', 'brazoI', 'antebrazoI',
   'musloD', 'tibiaD', 'pieD', 'musloI', 'tibiaI', 'pieI'] as const;
 export const MATERIAL = { piel: 0, pantalon: 1, ojo: 2 } as const;
 
-/** Lee mancu.bin: 'MNC1', largo de la cabecera JSON, cabecera, vértices y triángulos. */
+/** Lee mancu.bin: 'MNC2', largo de la cabecera JSON, cabecera, vértices y triángulos. */
 export function leerMalla(datos: ArrayBuffer): Malla {
   const vista = new DataView(datos);
   const firma = String.fromCharCode(...new Uint8Array(datos, 0, 4));
-  if (firma !== 'MNC1') throw new Error('mancu.bin: formato desconocido');
+  if (firma !== 'MNC2') throw new Error('mancu.bin: formato desconocido');
   const n = vista.getUint32(4, true);
   const cabecera = JSON.parse(new TextDecoder().decode(new Uint8Array(datos, 8, n))) as Cabecera;
   if (cabecera.huesos.map((h) => h.nombre).join() !== HUESOS.join()) throw new Error('mancu.bin: huesos distintos');
@@ -131,4 +138,63 @@ export function poseReposo(cab: Cabecera): Pose3D {
     cadera: [j.caderaD, j.caderaI], rodilla: [j.rodillaD, j.rodillaI], tobillo: [j.tobilloD, j.tobilloI],
     pie: [unidad(resta(j.puntaD, j.tobilloD)), unidad(resta(j.puntaI, j.tobilloI))],
   };
+}
+
+const girar = (v: V3, k: V3, a: number): V3 =>
+  suma(suma(por(v, Math.cos(a)), por(cruz(k, v), Math.sin(a))), por(k, punto(k, v) * (1 - Math.cos(a))));
+
+/** Eje de la muñeca en reposo (doblar la mano hacia la palma es girar en positivo). */
+export function ejeMuneca(cab: Cabecera, lado: 'D' | 'I'): V3 {
+  const { eje, palma } = cab.manos[lado];
+  return unidad(cruz(eje, palma));
+}
+
+/**
+ * Giro del antebrazo y doblez de la muñeca de cada mano (radianes; [giroD, giroI, doblaD, doblaI])
+ * para que una mano apoyada (Pose3D.plana) quede con la palma abajo y los dedos hacia donde
+ * se pide. El sombreador los aplica en reposo, antes de los huesos: primero la muñeca, después
+ * el giro del antebrazo, mayor cuanto más cerca de la muñeca.
+ */
+export function munecas(p: Pose3D, cab: Cabecera, salida = new Float32Array(4)): Float32Array {
+  salida.fill(0);
+  if (!p.plana) return salida;
+  const H = huesos(p);
+  (['D', 'I'] as const).forEach((lado, i) => {
+    const u = p.plana?.[i];
+    if (!u) return;
+    const F = H.M.slice((i * 2 + 1) * 9, (i * 2 + 2) * 9);
+    const Fr = cab.huesos[3 + i * 2].marco;
+    // De la postura al reposo del antebrazo: Rᵀ·y = Σ Fʀ_k (F_k · y).
+    const aReposo = (y: V3): V3 => [0, 1, 2].reduce<V3>((acc, k) => suma(acc, por(
+      [Fr[k * 3], Fr[k * 3 + 1], Fr[k * 3 + 2]], punto([F[k * 3], F[k * 3 + 1], F[k * 3 + 2]], y))), [0, 0, 0]);
+    const dedos = aReposo(u);
+    const abajo = aReposo([0, -1, 0]);
+    const { eje, palma } = cab.manos[lado];
+    const flexion = ejeMuneca(cab, lado);
+    const brazo: V3 = unidad(resta(cab.juntas['muneca' + lado], cab.juntas['codo' + lado]));
+    const error = (g: number, d: number) => {
+      const e = girar(girar(eje, flexion, d), brazo, g);
+      const n = girar(girar(palma, flexion, d), brazo, g);
+      return -punto(e, dedos) - 1.2 * punto(n, abajo);
+    };
+    // Búsqueda en rejilla y dos refinados: giro en ±170°, muñeca en ±100°.
+    let mejor = [0, 0, Infinity];
+    const buscar = (g0: number, d0: number, paso: number, n: number) => {
+      for (let a = -n; a <= n; a++) {
+        for (let b = -n; b <= n; b++) {
+          const g = g0 + a * paso;
+          const d = d0 + b * paso;
+          if (Math.abs(g) > 3 || Math.abs(d) > 1.75) continue;
+          const e = error(g, d);
+          if (e < mejor[2]) mejor = [g, d, e];
+        }
+      }
+    };
+    buscar(0, 0, 0.17, 17);
+    buscar(mejor[0], mejor[1], 0.035, 5);
+    buscar(mejor[0], mejor[1], 0.008, 5);
+    salida[i] = mejor[0];
+    salida[2 + i] = mejor[1];
+  });
+  return salida;
 }

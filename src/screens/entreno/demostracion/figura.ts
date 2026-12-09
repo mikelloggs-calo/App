@@ -28,6 +28,9 @@ export interface PoseLado {
   /** Dirección del pie (90 = plano hacia delante). */
   pa?: number;
   paL?: number;
+  /** Solo en 3D: distancia de cada mano al centro del cuerpo, en metros (si no, según lo que sujeta). */
+  ancho?: number;  /** Solo en 3D: espalda redondeada (negativo, crunch) o arqueada (positivo), en metros en su punto medio. */
+  curva?: number;
 }
 
 /** Postura vista de frente: el lado derecho de la imagen; el izquierdo es su espejo salvo que se indique. */
@@ -39,13 +42,17 @@ export interface PoseFrente {
   pieI?: P;
   /** Escorzo del muslo (sentado de frente el muslo se ve corto). */
   fm?: number;
+  /** Solo en 3D: cuánto adelantan las manos el pecho, en metros (si no, pegadas al cuerpo). */
+  fondo?: number;  /** Solo en 3D: espalda redondeada (negativo) o arqueada (positivo), en metros en su punto medio. */
+  curva?: number;
 }
 
 export type Objeto = 'disco' | 'mancuerna' | 'agarre' | 'barra' | 'rueda' | 'plataforma' | 'almohadilla';
 type Anclaje = 'manos' | 'cadera' | 'hombro' | 'pies';
 
 export type Forma =
-  | { t: 'linea'; a: P; b: P; w: number; c: Capa }
+  /** En 3D, `z` separa la línea del centro (de lado, hacia el costado; de frente, hacia delante) y `doble` la repite al otro costado. */
+  | { t: 'linea'; a: P; b: P; w: number; c: Capa; z?: number; doble?: boolean }
   | { t: 'circulo'; p: P; r: number; c: Capa }
   | { t: 'rect'; x: number; y: number; w: number; h: number; r?: number; c: Capa }
   | { t: 'poli'; p: P[]; c: Capa };
@@ -73,10 +80,24 @@ interface Comun {
   /** Punto fijo del que sale un cable hasta las manos (o los pies). */
   cable?: P;
   cableA?: 'manos' | 'pies';
+  /** Solo en 3D: hasta dónde se abren los codos hacia fuera, en metros desde el centro (presses, flexiones). */
+  abre?: number;
+  /** Solo en 3D y de frente: el cuerpo se tumba de lado sobre la mano derecha de la imagen (plancha lateral). */
+  deCostado?: boolean;
+  /** Manos en línea recta de una postura a otra (si no, giran por hombro y codo). */
+  recto?: boolean;
+  /**
+   * Qué tramo es el esfuerzo (más rápido): «ida» (de a a b) o «vuelta»; «quieto» para aguantar
+   * (planchas: solo respira) y «fluido» para la movilidad (ida y vuelta iguales, sin parar). Si no
+   * se indica, se deduce: el tramo que sube el peso, aleja el cable o levanta el cuerpo.
+   */
+  esfuerzo?: 'ida' | 'vuelta' | 'quieto' | 'fluido';
   /** Segundos de una repetición completa (ida y vuelta). */
   ritmo?: number;
   /** Sin suelo (colgado). */
   sinSuelo?: boolean;
+  /** Solo en 3D: cuánto cierra cada mano [derecha, izquierda] (0 abierta, 1 agarra). Si no, se deduce. */
+  agarra?: [number, number];
 }
 export type Variante =
   | (Comun & { vista: 'lado'; a: PoseLado; b: PoseLado })
@@ -106,22 +127,125 @@ export function ik(base: P, objetivo: P, l1: number, l2: number, signo: 1 | -1):
   return [medio, [medio[0] + (mx / n) * l2, medio[1] + (my / n) * l2]];
 }
 
-/** Avance suave de ida y vuelta, con una breve pausa en cada extremo. `u` en [0, 1). */
-export function fase(u: number): number {
+/**
+ * Fase de la animación (0 postura a, 1 postura b) en el instante `u` de la repetición, en [0, 1).
+ * Con la variante, a ritmo de persona: el esfuerzo (subir el peso) va en algo menos de un tercio
+ * de la repetición, la bajada controlada en casi la mitad, con una pausa corta arriba y otra abajo;
+ * las planchas respiran y la movilidad va y vuelve sin parar. En u = 0,5 siempre está en b.
+ */
+export function fase(u: number, v?: Variante): number {
+  const suave = (x: number) => { const y = Math.min(1, Math.max(0, x)); return Math.min(1, y * y * y * (y * (y * 6 - 15) + 10)); };
+  const tramo = (x: number, desde: number, hasta: number) => suave((x - desde) / (hasta - desde));
+  const e = v ? esfuerzoDe(v) : null;
+  if (e === 'quieto' || e === 'fluido') return 0.5 - 0.5 * Math.cos(2 * Math.PI * u);
+  if (e === 'ida') return u < 0.5 ? tramo(u, 0.08, 0.4) : 1 - tramo(u, 0.5, 0.94);
+  if (e === 'vuelta') return u < 0.5 ? tramo(u, 0.06, 0.5) : 1 - tramo(u, 0.58, 0.9);
   const x = u < 0.5 ? u * 2 : 2 - u * 2;
   const y = Math.min(1, Math.max(0, (x - 0.08) / 0.84));
   return y * y * (3 - 2 * y);
 }
 
-export function mezclaLado(a: PoseLado, b: PoseLado, s: number): Required<PoseLado> {
+/** Qué tramo de la variante es el esfuerzo (ver Comun.esfuerzo). */
+export function esfuerzoDe(v: Variante): 'ida' | 'vuelta' | 'quieto' | 'fluido' {
+  if (v.esfuerzo) return v.esfuerzo;
+  const alto = (p: P) => -p[1];
+  const d = (p: P, q: P) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+  const sube = (a: number, b: number): 'ida' | 'vuelta' | null => (Math.abs(b - a) < 1 ? null : b > a ? 'ida' : 'vuelta');
+  const o = v.objeto;
+  if (v.cable) {
+    const fin = (q: PoseLado | PoseFrente) => (v.cableA === 'pies' ? q.pie : q.mano);
+    return (d(fin(v.b), v.cable) > d(fin(v.a), v.cable) ? 'ida' : 'vuelta');
+  }
+  if (o && (o.en === 'pies' || o.tipo === 'agarre' || (o.tipo === 'almohadilla' && (o.en ?? 'manos') === 'manos'))) return 'ida';
+  if (o && o.en === 'hombro') return sube(alto(v.a.c), alto(v.b.c)) ?? 'ida';
+  if (o && (o.en ?? 'manos') === 'manos') return sube(alto(v.a.mano), alto(v.b.mano)) ?? 'ida';
+  return sube(alto(v.a.c), alto(v.b.c)) ?? sube(alto(v.a.pie), alto(v.b.pie)) ?? sube(alto(v.a.mano), alto(v.b.mano)) ?? 'quieto';
+}
+
+/** Cómo se doblan codos y rodillas y si las manos van en línea recta (si no, giran por las articulaciones). */
+export interface Doblez {
+  codo?: 1 | -1;
+  rodilla?: 1 | -1;
+  recto?: boolean;
+}
+
+const angulo = (p: P) => Math.atan2(p[1], p[0]);
+const mezclaAngulo = (a: number, b: number, s: number) => {
+  let d = b - a;
+  while (d > Math.PI) d -= 2 * Math.PI;
+  while (d < -Math.PI) d += 2 * Math.PI;
+  return a + d * s;
+};
+
+/**
+ * Extremo de un miembro (mano o pie) entre dos posturas. Si no se mueve, se queda donde está
+ * (agarrado o apoyado). Si se mueve, cada segmento gira de su ángulo inicial al final, como una
+ * articulación: el curl describe un arco alrededor del codo y la pierna que se balancea, alrededor
+ * de la cadera, en vez de cortar en línea recta.
+ */
+function mezclaMiembro(baseA: P, finA: P, baseB: P, finB: P, base: P, l1: number, l2: number, signo: 1 | -1, s: number): P {
+  if (Math.hypot(finA[0] - finB[0], finA[1] - finB[1]) < 0.5) return finA;
+  const [ca, ma] = ik(baseA, finA, l1, l2, signo);
+  const [cb, mb] = ik(baseB, finB, l1, l2, signo);
+  const t1 = mezclaAngulo(angulo(resta(ca, baseA)), angulo(resta(cb, baseB)), s);
+  const t2 = mezclaAngulo(angulo(resta(ma, ca)), angulo(resta(mb, cb)), s);
+  return [base[0] + l1 * Math.cos(t1) + l2 * Math.cos(t2), base[1] + l1 * Math.sin(t1) + l2 * Math.sin(t2)];
+}
+
+const fijo = (a: P, b: P) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.5;
+
+/**
+ * Raíz de una cadena (la cadera desde el pie apoyado, o el hombro desde la mano agarrada): en vez
+ * de ir en línea recta, sale de girar tobillo y rodilla (o muñeca y codo) de su ángulo inicial al
+ * final. Así la cadera de la sentadilla va atrás y abajo en curva, y el cuerpo de la flexión gira
+ * sobre las puntas de los pies. Las dos posturas extremas quedan exactamente donde se dibujaron.
+ */
+function mezclaRaiz(raizA: P, raizB: P, fin: P, l1: number, l2: number, signo: 1 | -1, s: number, l1b = l1, l1s = l1): P {
+  const segs = (raiz: P, largo1: number) => {
+    const [m] = ik(raiz, fin, largo1, l2, signo);
+    return [angulo(resta(m, fin)), angulo(resta(raiz, m))];
+  };
+  const [a1, a2] = segs(raizA, l1);
+  const [b1, b2] = segs(raizB, l1b);
+  const fk = (t1: number, t2: number, largo1: number): P =>
+    [fin[0] + l2 * Math.cos(t1) + largo1 * Math.cos(t2), fin[1] + l2 * Math.sin(t1) + largo1 * Math.sin(t2)];
+  const ra = fk(a1, a2, l1);
+  const rb = fk(b1, b2, l1b);
+  const r = fk(mezclaAngulo(a1, b1, s), mezclaAngulo(a2, b2, s), l1s);
+  // Corrección para que los extremos coincidan con lo dibujado aunque el miembro no llegue justo.
+  return [
+    r[0] + (raizA[0] - ra[0]) * (1 - s) + (raizB[0] - rb[0]) * s,
+    r[1] + (raizA[1] - ra[1]) * (1 - s) + (raizB[1] - rb[1]) * s,
+  ];
+}
+
+export function mezclaLado(a: PoseLado, b: PoseLado, s: number, d: Doblez = {}): Required<Omit<PoseLado, 'ancho' | 'curva'>> {
+  const codo = d.codo ?? 1;
+  const rodilla = d.rodilla ?? -1;
+  const t = mezcla(a.t, b.t, s);
+  let c = mezclaP(a.c, b.c, s);
+  if (!fijo(a.c, b.c)) {
+    // El cuerpo se mueve desde lo que está fijo: un pie apoyado o, si cuelga, las manos.
+    const pieFijo = fijo(a.pie, b.pie) ? a.pie : fijo(a.pieL ?? a.pie, b.pieL ?? b.pie) ? (a.pieL ?? a.pie) : null;
+    if (pieFijo) {
+      c = mezclaRaiz(a.c, b.c, pieFijo, L.muslo, L.tibia, rodilla, s);
+    } else if (fijo(a.mano, b.mano)) {
+      const hombro = mezclaRaiz(mas(a.c, dir(a.t), L.tronco), mas(b.c, dir(b.t), L.tronco), a.mano, L.brazo, L.antebrazo, codo, s);
+      c = mas(hombro, dir(t), -L.tronco);
+    }
+  }
+  const hombros = [mas(a.c, dir(a.t), L.tronco), mas(b.c, dir(b.t), L.tronco), mas(c, dir(t), L.tronco)];
+  const mano = (fa: P, fb: P): P => d.recto
+    ? mezclaP(fa, fb, s)
+    : mezclaMiembro(hombros[0], fa, hombros[1], fb, hombros[2], L.brazo, L.antebrazo, codo, s);
+  const pie = (fa: P, fb: P): P => mezclaMiembro(a.c, fa, b.c, fb, c, L.muslo, L.tibia, rodilla, s);
   return {
-    c: mezclaP(a.c, b.c, s),
-    t: mezcla(a.t, b.t, s),
+    c, t,
     h: mezcla(a.h ?? 0, b.h ?? 0, s),
-    mano: mezclaP(a.mano, b.mano, s),
-    manoL: mezclaP(a.manoL ?? a.mano, b.manoL ?? b.mano, s),
-    pie: mezclaP(a.pie, b.pie, s),
-    pieL: mezclaP(a.pieL ?? a.pie, b.pieL ?? b.pie, s),
+    mano: mano(a.mano, b.mano),
+    manoL: mano(a.manoL ?? a.mano, b.manoL ?? b.mano),
+    pie: pie(a.pie, b.pie),
+    pieL: pie(a.pieL ?? a.pie, b.pieL ?? b.pie),
     pa: mezcla(a.pa ?? 90, b.pa ?? 90, s),
     paL: mezcla(a.paL ?? a.pa ?? 90, b.paL ?? b.pa ?? 90, s),
   };
@@ -129,14 +253,36 @@ export function mezclaLado(a: PoseLado, b: PoseLado, s: number): Required<PoseLa
 
 const espejo = (c: P, p: P): P => [2 * c[0] - p[0], p[1]];
 
-export function mezclaFrente(a: PoseFrente, b: PoseFrente, s: number): Required<PoseFrente> {
+export function mezclaFrente(a: PoseFrente, b: PoseFrente, s: number, d: Doblez = {}): Required<Omit<PoseFrente, 'fondo' | 'curva'>> {
+  const codo = d.codo ?? 1;
+  const rodilla = d.rodilla ?? -1;
+  const fm = mezcla(a.fm ?? 1, b.fm ?? 1, s);
+  // Hombros y caderas del dibujo de frente (como en formas()); k = 1 lado derecho de la imagen.
+  const hombro = (q: P, k: number): P => [q[0] + k * L.hombros, q[1] - L.tronco];
+  const cadera = (q: P, k: number): P => [q[0] + k * L.caderas, q[1]];
+  let c = mezclaP(a.c, b.c, s);
+  if (!fijo(a.c, b.c)) {
+    // Como de lado: desde el pie apoyado o, si cuelga, desde la mano agarrada.
+    if (fijo(a.pie, b.pie)) {
+      const cd = mezclaRaiz(cadera(a.c, 1), cadera(b.c, 1), a.pie, L.muslo * (a.fm ?? 1), L.tibia, rodilla, s, L.muslo * (b.fm ?? 1), L.muslo * fm);
+      c = [cd[0] - L.caderas, cd[1]];
+    } else if (fijo(a.mano, b.mano)) {
+      const hd = mezclaRaiz(hombro(a.c, 1), hombro(b.c, 1), a.mano, L.brazo, L.antebrazo, codo, s);
+      c = [hd[0] - L.hombros, hd[1] + L.tronco];
+    }
+  }
+  const mano = (fa: P, fb: P, k: 1 | -1): P => d.recto
+    ? mezclaP(fa, fb, s)
+    : mezclaMiembro(hombro(a.c, k), fa, hombro(b.c, k), fb, hombro(c, k), L.brazo, L.antebrazo, (k * codo) as 1 | -1, s);
+  const pie = (fa: P, fb: P, k: 1 | -1): P =>
+    mezclaMiembro(cadera(a.c, k), fa, cadera(b.c, k), fb, cadera(c, k), L.muslo * fm, L.tibia, (k * rodilla) as 1 | -1, s);
   return {
-    c: mezclaP(a.c, b.c, s),
-    mano: mezclaP(a.mano, b.mano, s),
-    manoI: mezclaP(a.manoI ?? espejo(a.c, a.mano), b.manoI ?? espejo(b.c, b.mano), s),
-    pie: mezclaP(a.pie, b.pie, s),
-    pieI: mezclaP(a.pieI ?? espejo(a.c, a.pie), b.pieI ?? espejo(b.c, b.pie), s),
-    fm: mezcla(a.fm ?? 1, b.fm ?? 1, s),
+    c,
+    mano: mano(a.mano, b.mano, 1),
+    manoI: mano(a.manoI ?? espejo(a.c, a.mano), b.manoI ?? espejo(b.c, b.mano), -1),
+    pie: pie(a.pie, b.pie, 1),
+    pieI: pie(a.pieI ?? espejo(a.c, a.pie), b.pieI ?? espejo(b.c, b.pie), -1),
+    fm,
   };
 }
 
@@ -212,7 +358,7 @@ export function formas(v: Variante, s: number, activos: readonly MusculoFigura[]
   let pies: P[];
 
   if (v.vista === 'lado') {
-    const p = mezclaLado(v.a, v.b, s);
+    const p = mezclaLado(v.a, v.b, s, v);
     cadera = p.c;
     hombro = mas(p.c, dir(p.t), L.tronco);
     const cabeza = mas(hombro, dir(p.t + p.h), L.cuello + L.cabeza);
@@ -270,7 +416,7 @@ export function formas(v: Variante, s: number, activos: readonly MusculoFigura[]
     manos = [mn, ml];
     pies = [tc, tl];
   } else {
-    const p = mezclaFrente(v.a, v.b, s);
+    const p = mezclaFrente(v.a, v.b, s, v);
     cadera = p.c;
     hombro = [p.c[0], p.c[1] - L.tronco];
     const [x, hy] = hombro;

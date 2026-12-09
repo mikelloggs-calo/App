@@ -46,6 +46,15 @@ export interface Pose3D {
   tobillo: [V3, V3];
   /** Dirección del pie (de talón a punta). */
   pie: [V3, V3];
+  /** Cuánto se cierra cada mano (0 abierta, 1 agarra); sin él, abiertas. */
+  agarre?: [number, number];
+  /**
+   * Mano apoyada en el suelo: hacia dónde apuntan los dedos (la palma, plana hacia abajo; la
+   * muñeca se dobla y el antebrazo gira). Sin él, la mano sigue al antebrazo.
+   */
+  plana?: [V3 | null, V3 | null];
+  /** Espalda redondeada (negativo) o arqueada (positivo): metros que se mueve su punto medio. */
+  curva?: number;
 }
 
 /** Material: cápsulas (barras, cables, postes), cajas (bancos, asientos) y discos (cilindros). */
@@ -91,6 +100,24 @@ const dirLado = (d: P): V3 => [0, -d[1], d[0]];
 /** De frente: x del dibujo → x; `z` es la profundidad. */
 const deFrente = (p: P, z: number): V3 => [(p[0] - 100) * K, ALTO(p[1]), z];
 
+/**
+ * El hombro acompaña al brazo, como la escápula: sube y se mete un poco al levantar el brazo por
+ * encima de la horizontal, se adelanta al empujar o estirarse hacia delante y se echa atrás al
+ * tirar con la mano por detrás del pecho.
+ */
+function escapula(hombro: V3, mano: V3, arriba: V3, adelante: V3, derecha: V3, k: number): V3 {
+  const d = resta(mano, hombro);
+  const u = unidad(d);
+  const alcance = Math.min(1, largo(d) / (LARGO.brazo + LARGO.antebrazo));
+  const sube = Math.max(0, Math.min(1, (punto(u, arriba) + 0.2) / 1.2)) * alcance;
+  const f = punto(u, adelante);
+  const avance = f > 0 ? 0.03 * f * alcance : 0.03 * Math.max(-1, f * 2);
+  return suma(hombro, suma(suma(por(arriba, 0.045 * sube), por(adelante, avance)), por(derecha, -k * 0.015 * sube)));
+}
+
+/** La mano (o el pie) cambia de sitio entre las dos posturas. */
+const libre = (a: P, b: P) => Math.hypot(a[0] - b[0], a[1] - b[1]) >= 0.5;
+
 /** Distancia aproximada al cuerpo (tronco y muslos), para que las manos no lo atraviesen. */
 function dentroCuerpo(q: V3, pelvis: V3, cuello: V3, caderas: V3[], rodillas: V3[]): number {
   const cap = (a: V3, b: V3, r: number) => {
@@ -116,12 +143,117 @@ function anchoManos(v: Variante): number {
 
 /** Esqueleto en 3D de la variante en la fase `s` (0 inicio, 1 final). */
 export function pose3D(v: Variante, s: number): Pose3D {
+  const agarre = agarreDe(v);
+  const [ca, cb] = [v.a.curva ?? 0, v.b.curva ?? 0];
+  const curva = ca + (cb - ca) * Math.min(1, Math.max(0, s));
+  return apoyarManos({ ...pose3DSinManos(v, s), agarre, ...(curva ? { curva } : {}) }, agarre);
+}
+
+/**
+ * Las manos abiertas que llegan al suelo se apoyan planas: la palma abajo, los dedos hacia la
+ * cabeza (boca abajo) o hacia los pies (boca arriba) y la muñeca
+ * unos centímetros por encima del talón de la mano; el codo se recoloca para llegar a ella.
+ */
+/** Muñeca de una mano apoyada: algo más alta que la palma y detrás de ella. */
+const munecaPlana = (palma: V3, dedos: V3): V3 => suma(suma(palma, [0, 0.015, 0]), por(dedos, -0.05));
+
+function apoyarManos(p: Pose3D, agarre: [number, number]): Pose3D {
+  const horizontal = (a: V3): V3 => [a[0], 0, a[2]];
+  let cambia = false;
+  const mano = [...p.mano] as [V3, V3];
+  const codo = [...p.codo] as [V3, V3];
+  const plana: [V3 | null, V3 | null] = [null, null];
+  for (const i of [0, 1]) {
+    if (agarre[i] > 0 || p.mano[i][1] > 0.075) continue;
+    // Tumbado boca abajo, los dedos hacia la cabeza; boca arriba (puente), hacia los pies; de pie
+    // o sentado, hacia donde queda la mano.
+    const tronco = horizontal(resta(p.cuello, p.pelvis));
+    let u = largo(tronco) > 0.1 ? por(tronco, p.adelante[1] < 0 ? 1 : -1) : horizontal(resta(p.mano[i], p.hombro[i]));
+    if (largo(u) < 0.03) u = horizontal(p.adelante);
+    if (largo(u) < 1e-3) continue;
+    u = unidad(u);
+    const palma: V3 = [p.mano[i][0], 0.015, p.mano[i][2]];
+    const [c] = ik3(p.hombro[i], munecaPlana(palma, u), LARGO.brazo, LARGO.antebrazo - MANO, p.codo[i]);
+    codo[i] = c;
+    mano[i] = palma;
+    plana[i] = u;
+    cambia = true;
+  }
+  return cambia ? { ...p, codo, mano, plana } : p;
+}
+
+/** La mano relajada se cierra un poco, como la de una persona. */
+const RELAJADA = 0.3;
+
+/**
+ * Cuánto cierra cada mano [derecha, izquierda]: agarra las pesas, las barras, las poleas y los
+ * aparatos; apoyada en el suelo (flexiones, planchas) queda abierta; si no, relajada.
+ */
+export function agarreDe(v: Variante): [number, number] {
+  if (v.agarra) return v.agarra;
+  const o = v.objeto;
+  // La barra a la espalda (sentadilla) o en la cadera (puente) también se sujeta con las manos.
+  const enManos = o && o.tipo !== 'almohadilla' && o.tipo !== 'plataforma' && ['manos', 'hombro', 'cadera'].includes(o.en ?? 'manos');
+  const conPeso = enManos || (v.cable && v.cableA !== 'pies');
+  const manos = v.vista === 'lado' ? [v.a.mano, v.a.mano, v.b.mano, v.b.mano]
+    : [v.a.mano, v.a.manoI ?? v.a.mano, v.b.mano, v.b.manoI ?? v.b.mano];
+  const lado = (i: number) => {
+    if (conPeso) return 1;
+    const [a, b] = [manos[i], manos[i + 2]];
+    if (Math.max(a[1], b[1]) > SUELO - 8) return 0;
+    if (v.aparato && !v.sinSuelo && largo(resta([a[0], a[1], 0], [b[0], b[1], 0])) < 1) return 1;
+    if (v.sinSuelo) return 1;
+    return RELAJADA;
+  };
+  return [lado(0), lado(1)];
+}
+
+function pose3DSinManos(v: Variante, s: number): Pose3D {
+  // Si las manos cambian de ancho (de lado) o de fondo (de frente), el dibujo 2D no ve todo el
+  // recorrido: cada mano gira alrededor de su hombro, en 3D, de la postura inicial a la final
+  // (aperturas, pájaros, cruzar los brazos…), en vez de cortar en línea recta.
+  const cambia = v.vista === 'lado'
+    ? (v.a.ancho ?? -1) !== (v.b.ancho ?? -1)
+    : (v.a.fondo ?? -1) !== (v.b.fondo ?? -1);
+  if (!cambia || s <= 0 || s >= 1) return esqueleto(v, s);
+  const [A, B, C] = [esqueleto(v, 0), esqueleto(v, 1), esqueleto(v, s)];
+  const local = (q: Esqueleto, i: number): V3 => {
+    const d = resta(q.objetivos[i], q.hombro[i]);
+    return [punto(d, q.marco[0]), punto(d, q.marco[1]), punto(d, q.marco[2])];
+  };
+  const objetivos = [0, 1].map((i) => {
+    if (!C.libres[i]) return C.objetivos[i];
+    const [va, vb] = [local(A, i), local(B, i)];
+    const [la, lb] = [largo(va), largo(vb)];
+    const [ua, ub] = [unidad(va), unidad(vb)];
+    const ang = Math.acos(Math.max(-1, Math.min(1, punto(ua, ub))));
+    const w = ang < 1e-3 ? [1 - s, s] : [Math.sin((1 - s) * ang) / Math.sin(ang), Math.sin(s * ang) / Math.sin(ang)];
+    const u = suma(por(ua, w[0]), por(ub, w[1]));
+    const l = la + (lb - la) * s;
+    const [x, y, z] = por(u, l);
+    return suma(C.hombro[i], suma(suma(por(C.marco[0], x), por(C.marco[1], y)), por(C.marco[2], z)));
+  }) as [V3, V3];
+  return esqueleto(v, s, objetivos);
+}
+
+interface Esqueleto extends Pose3D {
+  /** Adonde va cada mano (antes de la cinemática inversa). */
+  objetivos: [V3, V3];
+  /** Manos que se mueven (las otras están agarradas a algo fijo). */
+  libres: [boolean, boolean];
+  /** Marco del tronco: derecha, arriba, adelante. */
+  marco: [V3, V3, V3];
+}
+
+function esqueleto(v: Variante, s: number, objetivos?: [V3, V3]): Esqueleto {
   if (v.vista === 'lado') {
-    const p = mezclaLado(v.a, v.b, s);
+    const p = mezclaLado(v.a, v.b, s, v);
     const hombro2 = mas(p.c, dir(p.t), L.tronco);
-    const pelvis = deLado(p.c, 0);
+    // Las caderas del dibujo son las articulaciones (la pelvis queda un poco más arriba): así la
+    // pierna mide lo mismo que en el dibujo y la rodilla estirada no se dobla.
     const cuello = deLado(hombro2, 0);
-    const arriba = unidad(resta(cuello, pelvis));
+    const arriba = unidad(resta(cuello, deLado(p.c, 0)));
+    const pelvis = suma(deLado(p.c, 0), por(arriba, CADERA.bajo));
     const adelante = dirLado(dir(p.t - 90));
     const derecha = cruz(arriba, adelante);
     const codo = v.codo ?? 1;
@@ -132,15 +264,27 @@ export function pose3D(v: Variante, s: number): Pose3D {
     const manos2: [P, P] = [p.manoL, p.mano];
     const pies2: [P, P] = [p.pieL, p.pie];
     const pa: [number, number] = [p.paL, p.pa];
-    const am = anchoManos(v);
+    const am = (v.a.ancho ?? anchoManos(v)) * (1 - s) + (v.b.ancho ?? anchoManos(v)) * s;
     const codos: V3[] = [];
     const manos: V3[] = [];
     const rodillas: V3[] = [];
     const tobillos: V3[] = [];
+    // Manos libres (las que se mueven): el dibujo las pone respecto a su hombro, que está arriba
+    // del tronco; el hombro de verdad está HOMBRO.bajo más abajo y la mano baja con él. Las que no
+    // se mueven están agarradas a algo fijo (barra, suelo) y se quedan donde están.
+    const libres: [boolean, boolean] = [
+      libre(v.a.manoL ?? v.a.mano, v.b.manoL ?? v.b.mano) || v.a.ancho !== v.b.ancho,
+      libre(v.a.mano, v.b.mano) || v.a.ancho !== v.b.ancho,
+    ];
+    const metas: V3[] = [];
     [1, -1].forEach((k, i) => {
-      const mano = deLado(manos2[i], k * am);
+      let mano = deLado(manos2[i], k * am);
+      if (libres[i]) mano = resta(mano, por(arriba, HOMBRO.bajo));
+      if (objetivos) mano = objetivos[i];
+      metas.push(mano);
       const [c2] = ik(hombro2, manos2[i], L.brazo, L.antebrazo, codo);
-      const polo = deLado(c2, k * (Math.max(HOMBRO.ancho, am) + 0.08));
+      const polo = deLado(c2, k * (v.abre ?? Math.max(HOMBRO.ancho, am) + 0.08));
+      hombros[i] = escapula(hombros[i], mano, arriba, adelante, derecha, k);
       const [c3, m3] = ik3(hombros[i], mano, LARGO.brazo, LARGO.antebrazo, polo);
       codos.push(c3); manos.push(m3);
       const tob = deLado(pies2[i], k * 0.12);
@@ -157,12 +301,13 @@ export function pose3D(v: Variante, s: number): Pose3D {
       hombro: hombros, codo: codos as [V3, V3], mano: manos as [V3, V3],
       cadera: caderas, rodilla: rodillas as [V3, V3], tobillo: tobillos as [V3, V3],
       pie: pa.map((a) => dirLado(dir(a))) as [V3, V3],
+      objetivos: metas as [V3, V3], libres, marco: [derecha, arriba, adelante],
     };
   }
 
-  const p = mezclaFrente(v.a, v.b, s);
-  const pelvis = deFrente(p.c, 0);
-  const cuello = suma(pelvis, [0, LARGO.tronco, 0]);
+  const p = mezclaFrente(v.a, v.b, s, v);
+  const cuello = suma(deFrente(p.c, 0), [0, LARGO.tronco, 0]);
+  const pelvis = suma(deFrente(p.c, 0), [0, CADERA.bajo, 0]);
   const hombro2: P = [p.c[0], p.c[1] - L.tronco];
   const hombros: [V3, V3] = [suma(cuello, [HOMBRO.ancho, -HOMBRO.bajo, 0]), suma(cuello, [-HOMBRO.ancho, -HOMBRO.bajo, 0])];
   const caderas: [V3, V3] = [suma(pelvis, [CADERA.ancho, -CADERA.bajo, 0]), suma(pelvis, [-CADERA.ancho, -CADERA.bajo, 0])];
@@ -181,21 +326,77 @@ export function pose3D(v: Variante, s: number): Pose3D {
   });
   const codos: V3[] = [];
   const manos: V3[] = [];
+  const metas: V3[] = [];
+  const fondo = v.a.fondo !== undefined || v.b.fondo !== undefined
+    ? (v.a.fondo ?? 0.04) * (1 - s) + (v.b.fondo ?? 0.04) * s
+    : undefined;
+  const libres: [boolean, boolean] = [
+    libre(v.a.mano, v.b.mano) || v.a.fondo !== v.b.fondo,
+    libre(v.a.manoI ?? v.a.mano, v.b.manoI ?? v.b.mano) || v.a.fondo !== v.b.fondo,
+  ];
   ([[p.mano, 1], [p.manoI, -1]] as [P, number][]).forEach(([mano2, k], i) => {
-    // Delante del cuerpo si el dibujo la pone encima del tronco o de los muslos.
-    let mano = deFrente(mano2, 0.04);
+    // Delante del cuerpo si el dibujo la pone encima del tronco o de los muslos. Las libres, respecto
+    // al hombro de verdad (más bajo y más ancho que el del dibujo), como de lado.
+    let mano = deFrente(mano2, fondo ?? 0.04);
+    if (libres[i]) mano = suma(mano, [k * (HOMBRO.ancho - L.hombros * K), -HOMBRO.bajo, 0]);
+    if (objetivos) mano = objetivos[i];
     for (let n = 0; n < 30 && dentroCuerpo(mano, pelvis, cuello, caderas, rodillas) < 0.07; n++) mano = suma(mano, [0, 0, 0.02]);
+    metas.push(mano);
     const hombroDibujo: P = [hombro2[0] + k * L.hombros, hombro2[1]];
+    // Si la mano se ve más cerca del hombro que el largo del brazo, el antebrazo va hacia delante:
+    // el codo queda donde se ve la mano (plancha lateral sobre el antebrazo, press con los codos fuera).
     const [c2] = ik(hombroDibujo, mano2, L.brazo, L.antebrazo, (k * codo) as 1 | -1);
-    const polo = deFrente(c2, mano[2] * 0.5 - 0.05);
+    const polo = mano[2] > 0.15 && Math.hypot(mano2[0] - hombroDibujo[0], mano2[1] - hombroDibujo[1]) < L.brazo * 1.3
+      ? deFrente(mano2, -0.1)
+      : deFrente(c2, mano[2] * 0.5 - 0.05);
+    hombros[i] = escapula(hombros[i], mano, [0, 1, 0], [0, 0, 1], [1, 0, 0], k);
     const [c3, m3] = ik3(hombros[i], mano, LARGO.brazo, LARGO.antebrazo, polo);
     codos.push(c3); manos.push(m3);
   });
-  return {
+  const q: Esqueleto = {
     pelvis, cuello, adelante: [0, 0, 1], cabezaArriba: [0, 1, 0], cabezaAdelante: [0, 0, 1],
     hombro: hombros, codo: codos as [V3, V3], mano: manos as [V3, V3],
     cadera: caderas, rodilla: rodillas as [V3, V3], tobillo: tobillos as [V3, V3],
     pie: [unidad([0.2, 0, 1]), unidad([-0.2, 0, 1])],
+    objetivos: metas as [V3, V3], libres, marco: [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
+  };
+  return v.deCostado ? tumbarDeCostado(q) : q;
+}
+
+/**
+ * Plancha lateral: gira todo el cuerpo (de frente) alrededor del codo derecho de la imagen hasta
+ * que los pies tocan el suelo, apoyado en ese antebrazo.
+ */
+function tumbarDeCostado(q: Esqueleto): Esqueleto {
+  const eje = q.codo[0];
+  const giro = (a: number) => {
+    const [c, sn] = [Math.cos(a), Math.sin(a)];
+    const vec = (d: V3): V3 => [d[0] * c - d[1] * sn, d[0] * sn + d[1] * c, d[2]];
+    const pt = (p: V3): V3 => suma(eje, vec(resta(p, eje)));
+    return { vec, pt };
+  };
+  // Ángulo (hacia la derecha de la imagen) con el que el tobillo más bajo queda a ras de suelo.
+  const altoPies = (a: number) => {
+    const { pt } = giro(a);
+    return Math.min(pt(q.tobillo[0])[1], pt(q.tobillo[1])[1]) - eje[1];
+  };
+  let [lo, hi] = [-Math.PI / 2, 0];
+  for (let n = 0; n < 40; n++) {
+    const m = (lo + hi) / 2;
+    if (altoPies(m) > 0.0) lo = m; else hi = m;
+  }
+  const { vec, pt } = giro((lo + hi) / 2);
+  // El codo apoyado queda a 5 cm del suelo.
+  const subir: V3 = [0, 0.05 - eje[1], 0];
+  const P = (p: V3) => suma(pt(p), subir);
+  const P2 = (a: [V3, V3]) => a.map(P) as [V3, V3];
+  return {
+    ...q,
+    pelvis: P(q.pelvis), cuello: P(q.cuello),
+    adelante: vec(q.adelante), cabezaArriba: vec(q.cabezaArriba), cabezaAdelante: vec(q.cabezaAdelante),
+    hombro: P2(q.hombro), codo: P2(q.codo), mano: P2(q.mano), cadera: P2(q.cadera),
+    rodilla: P2(q.rodilla), tobillo: P2(q.tobillo), pie: q.pie.map(vec) as [V3, V3],
+    objetivos: P2(q.objetivos), marco: q.marco.map(vec) as [V3, V3, V3],
   };
 }
 
@@ -218,8 +419,15 @@ function mancuerna(eq: Equipo3D, c: V3, eje: V3) {
 
 /** Una pieza fija del dibujo (banco, poste, asiento…) en 3D. */
 function aparato(eq: Equipo3D, f: Forma, vista: 'lado' | 'frente') {
-  const sube = (p: P, fondo: number) => (vista === 'lado' ? deLado(p, 0) : deFrente(p, fondo));
+  const sube = (p: P, fondo: number) => (vista === 'lado' ? deLado(p, fondo) : deFrente(p, fondo));
   const fondoEje: V3 = vista === 'lado' ? X : Z;
+  if (f.t === 'linea' && f.z !== undefined) {
+    // Barras a un costado (paralelas de fondos), o a los dos.
+    for (const z of f.doble ? [f.z, -f.z] : [f.z]) {
+      eq.capsulas.push({ a: sube(f.a, z), b: sube(f.b, z), r: Math.max(0.014, (f.w * K) / 2) });
+    }
+    return;
+  }
   if (f.t === 'linea') {
     if (vista === 'frente' || f.w < 6) {
       // Postes, barras y patas: cápsulas finas (de frente, un poco por detrás si son verticales).
@@ -258,10 +466,11 @@ export function equipo3D(v: Variante, s: number, pose: Pose3D = pose3D(v, s)): E
   const d: V3 = o.d ? (v.vista === 'lado' ? [0, -o.d[1] * K, o.d[0] * K] : [o.d[0] * K, -o.d[1] * K, 0]) : [0, 0, 0];
   const en = o.en ?? 'manos';
   const base = en === 'cadera' ? suma(pose.pelvis, por(pose.adelante, 0.16))
-    : en === 'hombro' ? suma(pose.cuello, por(pose.adelante, -0.02))
+    : en === 'hombro' ? suma(suma(pose.cuello, por(pose.adelante, -0.065)), por(unidad(resta(pose.cuello, pose.pelvis)), -0.035))
       : en === 'pies' ? (v.vista === 'lado' ? [0, pose.tobillo[1][1], pose.tobillo[1][2]] as V3 : medio(pose.tobillo[0], pose.tobillo[1]))
         : manos;
-  const c = suma(base, d);
+  // A la espalda, la barra va sobre los trapecios (el desplazamiento del dibujo 2D ya está en la base).
+  const c = en === 'hombro' ? base : suma(base, d);
   const rDisco = o.r === 0 ? 0 : Math.min(0.225, (o.r ?? 13) * K * 1.5);
   switch (o.tipo) {
     case 'disco':
@@ -278,7 +487,9 @@ export function equipo3D(v: Variante, s: number, pose: Pose3D = pose3D(v, s)): E
     case 'mancuerna': {
       // De lado y en los empujes, el mango va de lado a lado; en las elevaciones, hacia delante.
       const eje = v.vista === 'frente' && (v.codo ?? 1) === -1 ? Z : X;
-      if (en === 'manos') for (const m of pose.mano) mancuerna(eq, suma(m, d), eje);
+      // De lado, si la mano lejana va a otro sitio (se apoya), solo lleva mancuerna la cercana.
+      const conPesa = v.vista === 'lado' && v.a.manoL ? [pose.mano[1]] : pose.mano;
+      if (en === 'manos') for (const m of conPesa) mancuerna(eq, suma(m, d), eje);
       else mancuerna(eq, c, eje);
       break;
     }
@@ -409,7 +620,8 @@ export function huesos(p: Pose3D) {
     const fuera = por(derecha, i === 0 ? 1 : -1);
     // Muñeca: la mano queda MANO más allá.
     const ante = resta(p.mano[i], p.codo[i]);
-    const muneca = suma(p.codo[i], por(unidad(ante), Math.max(0.05, largo(ante) - MANO)));
+    const plana = p.plana?.[i];
+    const muneca = plana ? munecaPlana(p.mano[i], plana) : suma(p.codo[i], por(unidad(ante), Math.max(0.05, largo(ante) - MANO)));
     A.push(...p.hombro[i], ...p.codo[i]);
     B.push(...p.codo[i], ...muneca);
     M.push(...marco(p.hombro[i], p.codo[i], p.mano[i], adelante, fuera), ...marco(p.codo[i], muneca, p.hombro[i], adelante, fuera));

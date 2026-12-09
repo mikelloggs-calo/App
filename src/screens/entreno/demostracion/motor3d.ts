@@ -4,7 +4,7 @@
 // (mancu.bin, precacheada por el service worker), deformada con sus huesos en la GPU.
 
 import mancuUrl from './mancu.bin?url';
-import { BYTES_VERTICE, leerMalla, matricesHuesos, type Malla } from './malla3d.ts';
+import { BYTES_VERTICE, ejeMuneca, leerMalla, matricesHuesos, munecas, type Malla } from './malla3d.ts';
 import {
   FRAGMENTOS_LUZ, FRAGMENTOS_SUELO, FRAGMENTOS_VACIO, VERTICES_PIEL, VERTICES_SOLIDO, VERTICES_SUELO,
 } from './mancu.glsl.ts';
@@ -167,6 +167,7 @@ export class Motor {
   private prog!: Record<'piel' | 'pielSombra' | 'solido' | 'solidoSombra' | 'suelo', Programa>;
   private sombra!: { fb: WebGLFramebuffer; tex: WebGLTexture };
   private matrices = new Float32Array(16 * 12);
+  private munecas = new Float32Array(4);
 
   constructor() {
     this.lienzo = document.createElement('canvas');
@@ -232,7 +233,7 @@ export class Motor {
 
   private preparar() {
     const gl = this.gl;
-    const PIEL = ['aPos', 'aNormal', 'aHuesos', 'aPesos', 'aExtra'];
+    const PIEL = ['aPos', 'aNormal', 'aHuesos', 'aPesos', 'aExtra', 'aAgarre', 'aNormalCerrada'];
     const SOLIDO = ['aPos', 'aNormal'];
     this.prog = {
       piel: this.programa(VERTICES_PIEL, FRAGMENTOS_LUZ, PIEL),
@@ -272,15 +273,19 @@ export class Motor {
     gl.bufferData(gl.ARRAY_BUFFER, m.vertices, gl.STATIC_DRAW);
     const B = BYTES_VERTICE;
     gl.enableVertexAttribArray(0);
-    gl.vertexAttribPointer(0, 3, gl.SHORT, false, B, 0);
+    gl.vertexAttribPointer(0, 4, gl.SHORT, false, B, 0);
     gl.enableVertexAttribArray(1);
-    gl.vertexAttribPointer(1, 3, gl.BYTE, true, B, 8);
+    gl.vertexAttribPointer(1, 4, gl.BYTE, true, B, 8);
     gl.enableVertexAttribArray(2);
     gl.vertexAttribIPointer(2, 4, gl.UNSIGNED_BYTE, B, 12);
     gl.enableVertexAttribArray(3);
     gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, true, B, 16);
     gl.enableVertexAttribArray(4);
     gl.vertexAttribPointer(4, 4, gl.UNSIGNED_BYTE, false, B, 20);
+    gl.enableVertexAttribArray(5);
+    gl.vertexAttribPointer(5, 4, gl.SHORT, false, B, 24);
+    gl.enableVertexAttribArray(6);
+    gl.vertexAttribPointer(6, 4, gl.BYTE, true, B, 32);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.triangulos, gl.STATIC_DRAW);
     gl.bindVertexArray(null);
@@ -303,6 +308,18 @@ export class Motor {
     gl.uniform3fv(pielP.u('uExtension'), resta(malla.cabecera.max, malla.cabecera.min));
     gl.uniformMatrix4fv(pielP.u('uHuesos'), false, this.matrices);
     gl.uniform1i(pielP.u('uActivos'), e.activos);
+    gl.uniform1f(pielP.u('uEscalaAgarre'), malla.cabecera.agarre);
+    gl.uniform2fv(pielP.u('uAgarre'), e.pose.agarre ?? [0, 0]);
+    gl.uniform4fv(pielP.u('uMunecas'), this.munecas);
+    const tronco = malla.cabecera.huesos[0];
+    gl.uniform1f(pielP.u('uCurva'), e.pose.curva ?? 0);
+    gl.uniform1f(pielP.u('uTroncoL'), largo(resta(tronco.b, tronco.a)));
+    gl.uniform3fv(pielP.u('uArribaR'), tronco.marco.slice(3, 6));
+    gl.uniform3fv(pielP.u('uAdelanteR'), tronco.marco.slice(6, 9));
+    const j = malla.cabecera.juntas;
+    gl.uniform3fv(pielP.u('uCodoR'), [...j.codoD, ...j.codoI]);
+    gl.uniform3fv(pielP.u('uMunecaR'), [...j.munecaD, ...j.munecaI]);
+    gl.uniform3fv(pielP.u('uFlexR'), [...ejeMuneca(malla.cabecera, 'D'), ...ejeMuneca(malla.cabecera, 'I')]);
     gl.bindVertexArray(this.piel);
     gl.drawElements(gl.TRIANGLES, malla.triangulos.length, gl.UNSIGNED_SHORT, 0);
 
@@ -343,6 +360,7 @@ export class Motor {
       this.lienzo.height = Math.max(this.lienzo.height, h);
     }
     matricesHuesos(e.pose, malla.cabecera, this.matrices);
+    munecas(e.pose, malla.cabecera, this.munecas);
 
     // Sombras: la escena vista desde la luz, encuadrada en la esfera que la envuelve.
     const [cx, cy, cz, r] = esfera(e.pose, e.equipo);

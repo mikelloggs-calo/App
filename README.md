@@ -91,7 +91,7 @@ El service worker está en `public/sw.js`. Cada build le escribe la lista de arc
 
 ### El modelo 3D de Mancu
 
-`modelo/mancu.py` modela a Mancu con Blender usado como módulo de Python (`pip install bpy`, Python 3.13). Parte de la malla base de [MakeHuman](https://github.com/makehumancommunity/makehuman) (CC0), que se descarga sola la primera vez en `modelo/.makehuman/`: proporciones de persona, musculado y fibroso, piel lisa sin boca, ojos de mancuerna, pantalón corto, zonas de cada músculo y pesos para los 12 huesos de la app. Su forma es fija.
+`modelo/mancu.py` modela a Mancu con Blender usado como módulo de Python (`pip install bpy`, Python 3.13). Parte de la malla base de [MakeHuman](https://github.com/makehumancommunity/makehuman) (CC0), que se descarga sola la primera vez en `modelo/.makehuman/`: proporciones de persona, musculado y fibroso, piel lisa sin boca, ojos de mancuerna, pantalón corto, zonas de cada músculo y pesos para los 12 huesos de la app. Su forma es fija. Además guarda la mano cerrada (los dedos doblados con el esqueleto de MakeHuman), para que agarre barras, mancuernas y poleas, y por vértice cuánto sigue el giro del antebrazo, cuánto es mano y su altura en el tronco: el sombreador dobla la muñeca (la palma se apoya plana en flexiones y planchas) y redondea o arquea la espalda (crunch, gato y camello). `--vistas=puno` renderiza la mano cerrada.
 
 ```sh
 python modelo/mancu.py salida/ --render     # mancu.blend, mancu.glb, mancu.bin y renders de comprobación

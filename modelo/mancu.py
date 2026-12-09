@@ -113,6 +113,59 @@ def hueso_mh(nombre, extremo='head'):
     return VB[ESQ['joints'][ESQ['bones'][nombre][extremo]]].mean(0)
 
 
+# ---------------------------------------------------------------- mano cerrada
+# Para agarrar (barras, mancuernas, poleas) los dedos se cierran: se doblan sus falanges con el
+# esqueleto de MakeHuman, cada una sobre la anterior, y se guarda cuánto se mueve cada vértice.
+# La app mezcla la mano abierta y la cerrada (mancu.glsl.ts → uAgarre).
+def mano_cerrada(lado):
+    j = lambda n, e='head': hueso_mh(f'{n}.{lado}', e)  # noqa: E731
+    u = lambda v: v / np.linalg.norm(v)  # noqa: E731
+    muneca = j('wrist')
+    palma = u(np.cross(j('finger2-1') - muneca, j('finger5-1') - muneca))
+    # La palma mira hacia donde queda el pulgar (está delante de ella).
+    if (j('finger1-3', 'tail') - muneca) @ palma < 0:
+        palma = -palma
+    def giro(eje, ang):
+        eje = u(eje)
+        K = np.array([[0, -eje[2], eje[1]], [eje[2], 0, -eje[0]], [-eje[1], eje[0], 0]])
+        return np.eye(3) + np.sin(ang) * K + (1 - np.cos(ang)) * K @ K
+    transformado = {}  # hueso → (R, t): x' = R x + t
+    dedos = {f'finger{d}-{k}': a for d, angs in ((2, (55, 80, 45)), (3, (60, 82, 45)), (4, (65, 85, 45)), (5, (70, 85, 45)),
+                                                 (1, (20, 35, 45))) for k, a in zip((1, 2, 3), angs)}
+    for nombre, ang in dedos.items():  # en orden de la cadena: el padre ya está
+        b = ESQ['bones'][f'{nombre}.{lado}']
+        R0, t0 = transformado.get(b['parent'].split('.')[0], (np.eye(3), np.zeros(3)))
+        cabeza = j(nombre)
+        eje = np.cross(j(nombre, 'tail') - cabeza, palma)
+        if nombre.startswith('finger1'):  # el pulgar se cierra hacia la palma y por encima de los dedos
+            eje = eje + np.cross(palma, j('finger1-1', 'tail') - j('finger2-1')) * 0.4
+        Rl = giro(eje, np.radians(ang))
+        # Gira alrededor de la cabeza ya movida por el padre.
+        c = R0 @ cabeza + t0
+        R = Rl @ R0
+        transformado[nombre] = (R, Rl @ (t0 - c) + c)
+    cerrada = VB.copy()
+    suma = np.zeros(len(VB))
+    acumulado = np.zeros_like(VB)
+    for nombre, lista in PESOS_MH.items():
+        if not nombre.endswith('.' + lado):
+            continue
+        R, t = transformado.get(nombre.split('.')[0], (np.eye(3), np.zeros(3)))
+        idx = np.array([x[0] for x in lista])
+        w = np.array([x[1] for x in lista])[:, None]
+        acumulado[idx] += w * (VB[idx] @ R.T + t)
+        suma[idx] += w[:, 0]
+    mover = np.zeros(len(VB), bool)
+    for nombre in dedos:
+        mover[[x[0] for x in PESOS_MH[f'{nombre}.{lado}']]] = True
+    cerrada[mover] = acumulado[mover] / suma[mover, None]
+    return cerrada - VB
+
+
+DELTA_MANO = {'D': mano_cerrada('L'), 'I': mano_cerrada('R')}  # en decímetros de MakeHuman
+paso('mano cerrada:', {k: int((np.abs(v).sum(1) > 0).sum()) for k, v in DELTA_MANO.items()})
+
+
 # ---------------------------------------------------------------- esqueleto de la app
 CUERPO_CARAS = [f for g, f in CARAS_OBJ if g == 'body']
 SUELO = -VB[[i for f in CUERPO_CARAS for i in f]][:, 1].min()
@@ -298,6 +351,66 @@ for _ in range(120):
     media = np.array([VA[vecinos[i]].mean(0) for i in labio])
     VA[labio] += (media - VA[labio]) * fuerza_boca * 0.7
 paso('boca alisada:', len(labio), 'vértices')
+
+# Mano cerrada en metros de la app (los vértices nuevos de la boca no se mueven); 1 = derecha, 2 = izquierda.
+AGARRE = np.zeros_like(VA)
+AGARRE[:len(VB)] = (DELTA_MANO['D'] + DELTA_MANO['I']) * 0.1 * ESCALA
+LADO_MANO = np.zeros(len(VA), int)
+LADO_MANO[:len(VB)][np.abs(DELTA_MANO['D']).sum(1) > 0] = 1
+LADO_MANO[:len(VB)][np.abs(DELTA_MANO['I']).sum(1) > 0] = 2
+
+
+def normales(P, caras):
+    n = np.zeros_like(P)
+    for f in caras:
+        for i in range(1, len(f) - 1):
+            c = np.cross(P[f[i]] - P[f[0]], P[f[i + 1]] - P[f[0]])
+            n[[f[0], f[i], f[i + 1]]] += c
+    return n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
+
+
+# Muñeca y antebrazo: la app gira el antebrazo sobre su eje (pronación) más cuanto más cerca de
+# la muñeca, y dobla la mano en la muñeca (palma plana en el suelo). Por vértice: cuánto sigue el
+# giro (0 en el codo, 1 en la muñeca y la mano; con signo: + derecha, − izquierda) y cuánto es mano.
+GIRO_ANTEBRAZO = np.zeros(len(VA))
+PESO_MANO = np.zeros(len(VA))
+for lado, mh, signo in (('D', 'L', 1), ('I', 'R', -1)):
+    c, m = J['codo' + lado], J['muneca' + lado]
+    t = np.clip((VA - c) @ unidad(m - c) / np.linalg.norm(m - c), 0, 1)
+    GIRO_ANTEBRAZO += signo * t * W[:, INDICE['antebrazo' + lado]]
+    for nombre, lista in PESOS_MH.items():
+        if nombre.endswith('.' + mh) and nombre.split('.')[0].startswith(('wrist', 'metacarpal', 'finger')):
+            for i, x in lista:
+                PESO_MANO[i] += x
+PESO_MANO = np.clip(PESO_MANO, 0, 1)
+GIRO_ANTEBRAZO = np.clip(GIRO_ANTEBRAZO, -1, 1)
+
+
+def ejes_mano(lado, mh):
+    """Hacia los nudillos y hacia donde mira la palma, en reposo (con los brazos ya estirados)."""
+    desplaza = J['muneca' + lado] - a_app(hueso_mh(f'wrist.{mh}')) * ESCALA
+    nudillo = a_app(hueso_mh(f'finger3-1.{mh}')) * ESCALA + desplaza
+    eje = unidad(nudillo - J['muneca' + lado])
+    d2 = a_app(hueso_mh(f'finger2-1.{mh}')) * ESCALA
+    d5 = a_app(hueso_mh(f'finger5-1.{mh}')) * ESCALA
+    pulgar = a_app(hueso_mh(f'finger1-3.{mh}', 'tail')) * ESCALA + desplaza
+    palma = np.cross(d2 - d5, eje)
+    palma = unidad(palma - eje * palma.dot(eje))
+    if (pulgar - J['muneca' + lado]) @ palma < 0:
+        palma = -palma
+    return eje, palma
+
+
+EJES_MANO = {l: ejes_mano(l, mh) for l, mh in (('D', 'L'), ('I', 'R'))}
+
+# Espalda: la app la redondea o la arquea (crunch, gato-camello) desplazando el tronco hacia
+# delante o atrás, más en el medio que en la cadera y los hombros. Por vértice: la altura en el
+# tronco (0 pelvis, 1 cuello) y cuánto pertenece al tronco.
+ALTURA_ESPALDA = np.clip((VA - J['pelvis']) @ ARRIBA / np.linalg.norm(J['cuello'] - J['pelvis']), 0, 1)
+PESO_ESPALDA = np.clip(W[:, INDICE['tronco']], 0, 1)
+paso('manos en reposo:', {l: [np.round(x, 2).tolist() for x in e] for l, e in EJES_MANO.items()})
+caras_mano = [f for f in CUERPO_CARAS if LADO_MANO[f].any()]
+GIRO_NORMAL = normales(VA + AGARRE, caras_mano) - normales(VA, caras_mano)
 
 
 # ---------------------------------------------------------------- Blender
@@ -531,7 +644,17 @@ for ob, mat in ((cuerpo, 'piel'), (pantalon, 'pantalon'), (ojos, 'ojo')):
         ao = 1.0 if mat == 'ojo' else oclusion(v.co, v.normal)
         for hi, peso in w:
             grupos[HUESOS[hi][0]].add([v.index], peso, 'REPLACE')
-        datos.append((de_blender(v.co), de_blender(v.normal), w, MATERIAL[mat], m, f, ao))
+        n = de_blender(v.normal)
+        if mat == 'piel' and LADO_MANO[idx_cuerpo[v.index]]:
+            k = idx_cuerpo[v.index]
+            agarre, lado_mano, n2 = AGARRE[k], int(LADO_MANO[k]), unidad(n + GIRO_NORMAL[k])
+        else:
+            agarre, lado_mano, n2 = np.zeros(3), 0, n
+        giro, mano = (GIRO_ANTEBRAZO[idx_cuerpo[v.index]], PESO_MANO[idx_cuerpo[v.index]]) if mat == 'piel' else (0.0, 0.0)
+        k = idx_cuerpo[v.index] if mat == 'piel' else idx_cuerpo[kd.find(v.co)[1]] if mat == 'pantalon' else None
+        espalda = (ALTURA_ESPALDA[k], PESO_ESPALDA[k]) if k is not None else (0.0, 0.0)
+        lado_mano += 4 * round(espalda[0] * 4000)
+        datos.append((de_blender(v.co), n, w, MATERIAL[mat], m, f, ao, agarre, lado_mano, n2, giro, mano, espalda[1]))
     caras += [[base + i for i in poly.vertices] for poly in ob.data.polygons]
     capa = ob.data.color_attributes.new('Color', 'BYTE_COLOR', 'POINT')
     for i in range(len(ob.data.vertices)):
@@ -554,21 +677,32 @@ for ob, mat in ((cuerpo, 'piel'), (pantalon, 'pantalon'), (ojos, 'ojo')):
     ob.data.materials.append(m)
     paso(f'pesos y oclusión: {ob.name}')
 
+# La mano cerrada también como forma en Blender (Agarre).
+cuerpo.shape_key_add(name='Base')
+forma = cuerpo.shape_key_add(name='Agarre')
+for i, v in enumerate(cuerpo.data.vertices):
+    forma.data[i].co = v.co + a_blender(AGARRE[idx_cuerpo[i]]) - a_blender(np.zeros(3))
 paso('total', len(datos), 'vértices', len(caras), 'triángulos')
 assert len(datos) < 65536
 
 # ---------------------------------------------------------------- mancu.bin (para la app)
 # Cabecera JSON (huesos con su origen, final y marco de reposo por columnas) y, por vértice,
-# 24 bytes: posición (4 × int16, cuantizada a la caja), normal (4 × int8), 4 huesos (uint8),
-# 4 pesos (uint8 /255) y material, músculo, fuerza y oclusión (uint8). Después los triángulos
-# (3 × uint16).
+# 36 bytes: posición (3 × int16, cuantizada a la caja, y el giro del antebrazo × 32767), normal
+# (3 × int8, y cuánto es mano × 127), 4 huesos (uint8),
+# 4 pesos (uint8 /255), material, músculo, fuerza y oclusión (uint8), lo que se mueve al cerrar
+# la mano (3 × int16 en unidades de `agarre` metros, y el lado: 1 derecha, 2 izquierda, más 4 ×
+# la altura en el tronco × 4000) y la normal con la mano cerrada (3 × int8, y cuánto es tronco
+# × 127). Después los triángulos (3 × uint16).
 Pt = np.array([d[0] for d in datos])
 lo, hi = Pt.min(0) - 1e-4, Pt.max(0) + 1e-4
 r5 = lambda a: [round(float(x), 5) for x in np.ravel(a)]  # noqa: E731
+ESCALA_AGARRE = round(float(np.abs(AGARRE).max()) / 32000 + 1e-7, 9)
 cabecera = json.dumps({
     'vertices': len(datos), 'triangulos': len(caras), 'min': r5(lo), 'max': r5(hi),
     'huesos': [{'nombre': n, 'a': r5(J[a]), 'b': r5(J[b]), 'marco': r5(MARCOS[n].T)} for n, a, b, _ in HUESOS],
     'juntas': {k: r5(v) for k, v in J.items()},
+    'agarre': ESCALA_AGARRE,
+    'manos': {l: {'eje': r5(e), 'palma': r5(p)} for l, (e, p) in EJES_MANO.items()},
 }, separators=(',', ':')).encode()
 cabecera += b' ' * (-len(cabecera) % 4)
 q = np.round((Pt - lo) / (hi - lo) * 65535 - 32768).astype(np.int16)
@@ -578,14 +712,16 @@ for i, d in enumerate(datos):
     js = [x[0] for x in d[2]] + [0] * (4 - len(d[2]))
     ws = [round(x[1] * 255) for x in d[2]] + [0] * (4 - len(d[2]))
     ws[0] += 255 - sum(ws)
-    binario += struct.pack('<4h', *q[i].tolist(), 0)
-    binario += struct.pack('<4b', *[max(-127, min(127, round(c * 127))) for c in n], 0)
+    binario += struct.pack('<4h', *q[i].tolist(), round(d[10] * 32767))
+    binario += struct.pack('<4b', *[max(-127, min(127, round(c * 127))) for c in n], round(d[11] * 127))
     binario += bytes(js) + bytes(ws)
     binario += bytes([d[3], d[4], d[5], max(0, min(255, round(d[6] * 255)))])
+    binario += struct.pack('<4h', *[round(x / ESCALA_AGARRE) for x in d[7]], d[8])
+    binario += struct.pack('<4b', *[max(-127, min(127, round(c * 127))) for c in unidad(d[9])], round(d[12] * 127))
 for c in caras:
     binario += struct.pack('<3H', *c)
 binario += b'\0' * (-len(binario) % 4)
-(SALIDA / 'mancu.bin').write_bytes(b'MNC1' + struct.pack('<I', len(cabecera)) + cabecera + bytes(binario))
+(SALIDA / 'mancu.bin').write_bytes(b'MNC2' + struct.pack('<I', len(cabecera)) + cabecera + bytes(binario))
 paso('mancu.bin', (SALIDA / 'mancu.bin').stat().st_size, 'bytes')
 
 bpy.ops.wm.save_as_mainfile(filepath=str((SALIDA / 'mancu.blend').resolve()))
@@ -628,7 +764,9 @@ if RENDER:
     escena.camera = cam
     alto = float(Pt[:, 1].max())
     vistas = [('frente', 20, 0.2, 4.2, (0, alto / 2, 0)), ('lado', 90, 0.2, 4.2, (0, alto / 2, 0)), ('espalda', 200, 0.2, 4.2, (0, alto / 2, 0)),
-              ('cara', 15, 0.02, 0.75, (0, float(J['cabeza'][1]) - 0.1, 0.05)), ('mano', 60, 0.05, 0.6, tuple(J['munecaD'] + (J['munecaD'] - J['codoD']) * 0.4))]
+              ('cara', 15, 0.02, 0.75, (0, float(J['cabeza'][1]) - 0.1, 0.05)), ('mano', 60, 0.05, 0.6, tuple(J['munecaD'] + (J['munecaD'] - J['codoD']) * 0.4)),
+              ('puno', 60, 0.05, 0.6, tuple(J['munecaD'] + (J['munecaD'] - J['codoD']) * 0.4)),
+              ('puno2', -30, 0.05, 0.6, tuple(J['munecaD'] + (J['munecaD'] - J['codoD']) * 0.4))]
     solo = next((a.split('=')[1].split(',') for a in sys.argv if a.startswith('--vistas=')), None)
     for nombre, giro, sube, dist, (fx, fy, fz) in vistas:
         if solo and nombre not in solo:
@@ -636,6 +774,7 @@ if RENDER:
         a = math.radians(giro)
         cam.location = a_blender((fx + math.sin(a) * dist, fy + sube, fz + math.cos(a) * dist))
         cam.rotation_euler = (a_blender((fx, fy, fz)) - cam.location).to_track_quat('-Z', 'Y').to_euler()
+        cuerpo.data.shape_keys.key_blocks['Agarre'].value = 1.0 if nombre.startswith('puno') else 0.0
         escena.render.filepath = str((SALIDA / f'vista-{nombre}.png').resolve())
         bpy.ops.render.render(write_still=True)
         paso('render', nombre)

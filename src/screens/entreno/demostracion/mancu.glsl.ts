@@ -3,14 +3,25 @@
 // esferas y cajas). La luz es la de siempre: una principal con sombra (mapa de sombras), relleno,
 // cielo con la oclusión horneada en Blender, contraluz y un brillo suave.
 
-/** Piel: posición cuantizada a la caja de la malla, normal, huesos, pesos y (material, músculo, fuerza, oclusión). */
+/**
+ * Piel: posición cuantizada a la caja de la malla, normal, huesos, pesos, (material, músculo,
+ * fuerza, oclusión) y la mano cerrada (desplazamiento y lado; normal), mezclada con uAgarre.
+ */
 export const VERTICES_PIEL = `#version 300 es
 in vec4 aPos;
 in vec4 aNormal;
 in uvec4 aHuesos;
 in vec4 aPesos;
 in vec4 aExtra;
+in vec4 aAgarre;
+in vec4 aNormalCerrada;
 uniform vec3 uMin, uExtension;
+uniform float uEscalaAgarre;
+uniform vec2 uAgarre;
+uniform vec3 uCodoR[2], uMunecaR[2], uFlexR[2];
+uniform vec4 uMunecas;
+uniform float uCurva, uTroncoL;
+uniform vec3 uArribaR, uAdelanteR;
 uniform mat4 uHuesos[12];
 uniform mat4 uVP;
 uniform int uActivos;
@@ -20,12 +31,40 @@ out vec3 vBase;
 out float vOclusion;
 out float vBrillo;
 vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
+vec3 girar(vec3 v, vec3 k, float a) { return v * cos(a) + cross(k, v) * sin(a) + k * dot(k, v) * (1.0 - cos(a)); }
 void main() {
   vec4 p = vec4(uMin + (aPos.xyz + 32768.0) / 65535.0 * uExtension, 1.0);
+  float lado = mod(aAgarre.w, 4.0);
+  float g = lado > 1.5 ? uAgarre.y : lado > 0.5 ? uAgarre.x : 0.0;
+  p.xyz += aAgarre.xyz * uEscalaAgarre * g;
+  vec3 n = normalize(mix(aNormal.xyz, aNormalCerrada.xyz, g));
+  // Espalda: el tronco se desplaza hacia delante o atrás, más en el medio (forma 4t(1 − t)); la
+  // normal se inclina con la pendiente.
+  float te = floor(aAgarre.w / 4.0 + 0.01) / 4000.0;
+  float we = max(aNormalCerrada.w, 0.0);
+  if (we > 0.0 && uCurva != 0.0) {
+    p.xyz += uAdelanteR * (uCurva * we * 4.0 * te * (1.0 - te));
+    n = normalize(n - uArribaR * (uCurva * we * 4.0 * (1.0 - 2.0 * te) / uTroncoL * dot(n, uAdelanteR)));
+  }
+  // Muñeca y antebrazo (en reposo, antes de los huesos): la mano se dobla en la muñeca y el
+  // antebrazo gira sobre su eje, más cuanto más cerca de la muñeca.
+  float t = aPos.w / 32767.0;
+  if (t != 0.0) {
+    int i = t > 0.0 ? 0 : 1;
+    float d = (i == 0 ? uMunecas.z : uMunecas.w) * max(aNormal.w, 0.0);
+    float gi = (i == 0 ? uMunecas.x : uMunecas.y) * abs(t);
+    vec3 W = uMunecaR[i];
+    vec3 C = uCodoR[i];
+    vec3 e = normalize(W - C);
+    p.xyz = W + girar(p.xyz - W, uFlexR[i], d);
+    n = girar(n, uFlexR[i], d);
+    p.xyz = C + girar(p.xyz - C, e, gi);
+    n = girar(n, e, gi);
+  }
   mat4 M = uHuesos[aHuesos.x] * aPesos.x + uHuesos[aHuesos.y] * aPesos.y + uHuesos[aHuesos.z] * aPesos.z + uHuesos[aHuesos.w] * aPesos.w;
   vec4 w = M * p;
   vPos = w.xyz;
-  vN = mat3(M) * aNormal.xyz;
+  vN = mat3(M) * n;
   int material = int(aExtra.x + 0.5);
   int musculo = int(aExtra.y + 0.5);
   vec3 base = material == 1 ? lin(vec3(0.1, 0.11, 0.17)) : material == 2 ? vec3(0.92) : lin(vec3(0.38, 0.55, 0.96));

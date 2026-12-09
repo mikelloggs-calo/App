@@ -106,7 +106,7 @@ export function Demostracion({ variante, nombre, activos = NINGUNO, mini = false
     let id = 0;
     const paso = (t: number) => {
       u.current = ((t - inicio) % duracion) / duracion;
-      if (grupo.current) pintar(grupo.current, formas(variante, fase(u.current), activos));
+      if (grupo.current) pintar(grupo.current, formas(variante, fase(u.current, variante), activos));
       id = requestAnimationFrame(paso);
     };
     id = requestAnimationFrame(paso);
@@ -130,7 +130,7 @@ export function Demostracion({ variante, nombre, activos = NINGUNO, mini = false
 
   return (
     <div className={`demo${mini ? ' demo-mini' : ''}`}>
-      <Lienzo variante={variante} activos={activos} s={fase(u.current)} etiqueta={`Animación de ${nombre}`} grupo={grupo} />
+      <Lienzo variante={variante} activos={activos} s={fase(u.current, variante)} etiqueta={`Animación de ${nombre}`} grupo={grupo} />
       <button type="button" className="icono-boton demo-pausa" aria-pressed={pausa}
         aria-label={pausa ? 'Reanudar animación' : 'Pausar animación'} onClick={() => setPausa((p) => !p)}>
         <Icono nombre={pausa ? 'play' : 'pausa'} tam={18} />
