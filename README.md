@@ -1,6 +1,6 @@
-# Entreno y compra
+# Mancu
 
-App web personal, instalable en el iPhone, que junta en un solo sitio el **entrenamiento**, el **plan de comidas** y la **lista de la compra con precios reales** de supermercados españoles. Funciona sin conexión una vez abierta por primera vez.
+Mancu (por la mancuerna de sus ojos) es la mascota y el nombre de esta app web personal, instalable en el iPhone, que junta en un solo sitio el **entrenamiento**, el **plan de comidas** y la **lista de la compra con precios reales** de supermercados españoles. Funciona sin conexión una vez abierta por primera vez.
 
 ## Secciones
 
