@@ -3,3 +3,4 @@ dist/
 # Se genera cada día en GitHub Actions con `npm run precios`
 public/data/
 .DS_Store
+*.tsbuildinfo
