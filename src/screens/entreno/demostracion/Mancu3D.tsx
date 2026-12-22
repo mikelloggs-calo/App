@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { Icono } from '../../../components/comunes.tsx';
 import { Demostracion, useMenosMovimiento } from './Demostracion.tsx';
-import { fase, type MusculoFigura, type Variante } from './figura.ts';
-import { bits, camara, encuadre, equipo3D, pose3D } from './mancu3d.ts';
+import { type MusculoFigura, type Variante } from './figura.ts';
+import { bits, camara, encuadre, equipo3D, poseEn } from './mancu3d.ts';
 import { obtenerMotor } from './motor3d.ts';
 
 /** Segundos de una repetición si la variante no dice otra cosa (igual que en 2D). */
@@ -62,11 +62,10 @@ function Vista3D({ variante, nombre, activos = NINGUNO, mini = false, alFallar }
       if (!lado) return;
       const px = Math.max(48, Math.round(lado * escala));
       if (cv.width !== px) { cv.width = px; cv.height = px; }
-      const s = fase(u.current, variante);
-      const pose = pose3D(variante, s);
+      const pose = poseEn(variante, u.current);
       const e = { ...marco, giro: marco.giro + giro.current };
       motor.pintar({
-        pose, equipo: equipo3D(variante, s, pose), activos: mascara,
+        pose, equipo: equipo3D(variante, 0, pose), activos: mascara,
         camara: camara(e), objetivo: marco.objetivo, suelo: !variante.sinSuelo,
       }, cv);
     };

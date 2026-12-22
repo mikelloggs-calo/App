@@ -7,7 +7,7 @@
 // con anchos fijos (hombros, caderas, manos). De frente, la x del dibujo es la x y la profundidad
 // sale del escorzo del muslo y de no atravesar el cuerpo con las manos.
 
-import { L, SUELO, dir, ik, mas, mezclaFrente, mezclaLado, type Forma, type MusculoFigura, type P, type Variante } from './figura.ts';
+import { L, SUELO, dir, fase, ik, mas, mezclaFrente, mezclaLado, type Forma, type MusculoFigura, type P, type Variante } from './figura.ts';
 
 export type V3 = [number, number, number];
 
@@ -27,6 +27,8 @@ export const HOMBRO = { bajo: 0.095, ancho: 0.2 };
 export const CADERA = { bajo: 0.018, ancho: 0.098 };
 /** De la muñeca al centro de la mano. */
 export const MANO = 0.065;
+/** Dónde queda lo que se agarra con el puño cerrado, desde la muñeca: hacia los nudillos y hacia la palma. */
+export const PUNO = { eje: 0.075, palma: 0.032 };
 
 export interface Pose3D {
   pelvis: V3;
@@ -53,8 +55,25 @@ export interface Pose3D {
    * muñeca se dobla y el antebrazo gira). Sin él, la mano sigue al antebrazo.
    */
   plana?: [V3 | null, V3 | null];
+  /** Hacia dónde mira la palma de esas manos (sin él, al suelo): una pared, el pecho, el palo… */
+  palma?: [V3 | null, V3 | null];
+  /** Dónde queda exactamente cada muñeca, si no se deduce de la mano. */
+  muneca?: [V3, V3];
   /** Espalda redondeada (negativo) o arqueada (positivo): metros que se mueve su punto medio. */
   curva?: number;
+}
+
+/** Movimiento definido directamente en 3D, con todo el ciclo (no solo la ida y la vuelta). */
+export interface Movimiento3D {
+  /** Postura en el instante `u` del ciclo, en [0, 1); u = 1 es otra vez u = 0. */
+  pose: (u: number) => Pose3D;
+  /** Pared, poste o barra fija en la que se apoya. */
+  fijo?: Equipo3D;
+  /** Palo que lleva en las manos (medio largo, en metros). */
+  palo?: number;
+  /** Cámara: giro en grados (0 de frente) y altura en radianes. */
+  giro: number;
+  alto: number;
 }
 
 /** Material: cápsulas (barras, cables, postes), cajas (bancos, asientos) y discos (cilindros). */
@@ -105,7 +124,7 @@ const deFrente = (p: P, z: number): V3 => [(p[0] - 100) * K, ALTO(p[1]), z];
  * encima de la horizontal, se adelanta al empujar o estirarse hacia delante y se echa atrás al
  * tirar con la mano por detrás del pecho.
  */
-function escapula(hombro: V3, mano: V3, arriba: V3, adelante: V3, derecha: V3, k: number): V3 {
+export function escapula(hombro: V3, mano: V3, arriba: V3, adelante: V3, derecha: V3, k: number): V3 {
   const d = resta(mano, hombro);
   const u = unidad(d);
   const alcance = Math.min(1, largo(d) / (LARGO.brazo + LARGO.antebrazo));
@@ -141,8 +160,12 @@ function anchoManos(v: Variante): number {
   return 0.23;
 }
 
+/** Postura en el instante `u` de la repetición: la hecha a mano, si la hay, o la del dibujo a su ritmo. */
+export const poseEn = (v: Variante, u: number): Pose3D => (v.en3D ? v.en3D.pose(u) : pose3D(v, fase(u, v)));
+
 /** Esqueleto en 3D de la variante en la fase `s` (0 inicio, 1 final). */
 export function pose3D(v: Variante, s: number): Pose3D {
+  if (v.en3D) return v.en3D.pose(s / 2); // la mitad del ciclo es el final
   const agarre = agarreDe(v);
   const [ca, cb] = [v.a.curva ?? 0, v.b.curva ?? 0];
   const curva = ca + (cb - ca) * Math.min(1, Math.max(0, s));
@@ -154,8 +177,9 @@ export function pose3D(v: Variante, s: number): Pose3D {
  * cabeza (boca abajo) o hacia los pies (boca arriba) y la muñeca
  * unos centímetros por encima del talón de la mano; el codo se recoloca para llegar a ella.
  */
-/** Muñeca de una mano apoyada: algo más alta que la palma y detrás de ella. */
-const munecaPlana = (palma: V3, dedos: V3): V3 => suma(suma(palma, [0, 0.015, 0]), por(dedos, -0.05));
+/** Muñeca de una mano orientada: detrás de la palma y algo más adentro (en el suelo, más alta). */
+export const munecaPlana = (centro: V3, dedos: V3, haciaPalma: V3 = [0, -1, 0]): V3 =>
+  suma(suma(centro, por(haciaPalma, -0.015)), por(dedos, -0.05));
 
 function apoyarManos(p: Pose3D, agarre: [number, number]): Pose3D {
   const horizontal = (a: V3): V3 => [a[0], 0, a[2]];
@@ -345,10 +369,16 @@ function esqueleto(v: Variante, s: number, objetivos?: [V3, V3]): Esqueleto {
     const hombroDibujo: P = [hombro2[0] + k * L.hombros, hombro2[1]];
     // Si la mano se ve más cerca del hombro que el largo del brazo, el antebrazo va hacia delante:
     // el codo queda donde se ve la mano (plancha lateral sobre el antebrazo, press con los codos fuera).
-    const [c2] = ik(hombroDibujo, mano2, L.brazo, L.antebrazo, (k * codo) as 1 | -1);
-    const polo = mano[2] > 0.15 && Math.hypot(mano2[0] - hombroDibujo[0], mano2[1] - hombroDibujo[1]) < L.brazo * 1.3
-      ? deFrente(mano2, -0.1)
-      : deFrente(c2, mano[2] * 0.5 - 0.05);
+    // Con el brazo casi recto el dibujo no dice hacia qué lado se dobla: se mira como si estuviera algo doblado.
+    const d: P = [mano2[0] - hombroDibujo[0], mano2[1] - hombroDibujo[1]];
+    const corto = Math.min(1, (0.88 * (L.brazo + L.antebrazo)) / (Math.hypot(...d) || 1));
+    const [c2] = ik(hombroDibujo, mas(hombroDibujo, d, corto), L.brazo, L.antebrazo, (k * codo) as 1 | -1);
+    // De un caso al otro se pasa poco a poco, para que el codo no salte a mitad del recorrido.
+    const rampa = (x: number) => { const y = Math.min(1, Math.max(0, x)); return y * y * (3 - 2 * y); };
+    const alFrente = rampa((mano[2] - 0.15) / 0.1) * rampa((L.brazo * 1.5 - Math.hypot(...d)) / (L.brazo * 0.4));
+    const polo = v.codosFuera
+      ? suma(hombros[i], [k, -0.5, -0.35])
+      : suma(por(deFrente(c2, mano[2] * 0.5 - 0.05), 1 - alFrente), por(deFrente(mano2, -0.1), alFrente));
     hombros[i] = escapula(hombros[i], mano, [0, 1, 0], [0, 0, 1], [1, 0, 0], k);
     const [c3, m3] = ik3(hombros[i], mano, LARGO.brazo, LARGO.antebrazo, polo);
     codos.push(c3); manos.push(m3);
@@ -451,6 +481,18 @@ function aparato(eq: Equipo3D, f: Forma, vista: 'lado' | 'frente') {
 /** Material de la variante en la fase `s`, colocado según la postura en 3D. */
 export function equipo3D(v: Variante, s: number, pose: Pose3D = pose3D(v, s)): Equipo3D {
   const eq: Equipo3D = { capsulas: [], cajas: [], discos: [] };
+  if (v.en3D) {
+    const { fijo, palo } = v.en3D;
+    if (palo) {
+      const c = medio(pose.mano[0], pose.mano[1]);
+      const eje = unidad(resta(pose.mano[0], pose.mano[1]));
+      eq.capsulas.push({ a: suma(c, por(eje, -palo)), b: suma(c, por(eje, palo)), r: 0.014 });
+    }
+    eq.capsulas.push(...(fijo?.capsulas ?? []));
+    eq.cajas.push(...(fijo?.cajas ?? []));
+    eq.discos.push(...(fijo?.discos ?? []));
+    return eq;
+  }
   for (const f of v.aparato ?? []) aparato(eq, f, v.vista);
   const manos = medio(pose.mano[0], pose.mano[1]);
   const juntas = largo(resta(pose.mano[0], pose.mano[1])) < 0.3;
@@ -537,6 +579,7 @@ const DETRAS: MusculoFigura[] = ['espalda', 'gluteo', 'femoral', 'gemelo'];
  * tumbado. `aspecto` = ancho / alto del lienzo.
  */
 export function encuadre(v: Variante, activos: readonly MusculoFigura[], aspecto = 1): Encuadre {
+  if (v.en3D) return encuadreAjustado(v, v.en3D, aspecto);
   const min: V3 = [Infinity, Infinity, Infinity];
   const max: V3 = [-Infinity, -Infinity, -Infinity];
   const meter = (q: V3, r: number) => {
@@ -569,6 +612,45 @@ export function encuadre(v: Variante, activos: readonly MusculoFigura[], aspecto
   return { objetivo, distancia, giro, alto: tumbado ? 0.42 : 0.1 };
 }
 
+/**
+ * Encuadre de los movimientos hechos a mano: lo más cerca que se puede sin que Mancu se salga en
+ * ningún momento del ciclo, visto desde su cámara (en las listas la animación es pequeña).
+ */
+function encuadreAjustado(v: Variante, m: Movimiento3D, aspecto: number): Encuadre {
+  const bolas: [V3, number][] = [];
+  for (let i = 0; i < 16; i++) {
+    const p = m.pose(i / 16);
+    bolas.push([p.pelvis, 0.16], [suma(p.cuello, por(unidad(p.cabezaArriba), 0.17)), 0.13]);
+    for (const k of [0, 1]) {
+      bolas.push([p.hombro[k], 0.08], [p.codo[k], 0.05], [p.mano[k], 0.1], [p.rodilla[k], 0.07],
+        [p.tobillo[k], 0.07], [suma(p.tobillo[k], por(p.pie[k], 0.15)), 0.04]);
+    }
+    if (m.palo) for (const c of equipo3D(v, 0, p).capsulas) bolas.push([c.a, c.r], [c.b, c.r]);
+  }
+  const a = (m.giro * Math.PI) / 180;
+  const haciaCamara: V3 = [Math.sin(a) * Math.cos(m.alto), Math.sin(m.alto), Math.cos(a) * Math.cos(m.alto)];
+  const der = unidad(cruz(Y, haciaCamara));
+  const arr = cruz(haciaCamara, der);
+  const tanV = 1 / 3.2;
+  const tanH = tanV * Math.min(1, aspecto);
+  let objetivo = m.pose(0).pelvis;
+  let distancia = 3;
+  for (let n = 0; n < 12; n++) {
+    // Bordes de la imagen (en fracción del campo) y corrección del centro y la distancia.
+    let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity];
+    for (const [q, r] of bolas) {
+      const d = resta(q, objetivo);
+      const z = distancia - punto(d, haciaCamara);
+      const [x, y] = [punto(d, der), punto(d, arr)];
+      x0 = Math.min(x0, (x - r) / (z * tanH)); x1 = Math.max(x1, (x + r) / (z * tanH));
+      y0 = Math.min(y0, (y - r) / (z * tanV)); y1 = Math.max(y1, (y + r) / (z * tanV));
+    }
+    objetivo = suma(objetivo, suma(por(der, ((x0 + x1) / 2) * distancia * tanH), por(arr, ((y0 + y1) / 2) * distancia * tanV)));
+    distancia *= (Math.max(x1 - x0, y1 - y0) / 2) * 1.06;
+  }
+  return { objetivo, distancia, giro: m.giro, alto: m.alto };
+}
+
 /** Cámara en el espacio para un encuadre. */
 export function camara(e: Encuadre): V3 {
   const a = (e.giro * Math.PI) / 180;
@@ -592,17 +674,20 @@ export const bits = (activos: readonly MusculoFigura[]) => activos.reduce((b, m)
 
 /**
  * Marco de un hueso a→b: columnas (lado, eje, flexión). La flexión apunta hacia `hacia` (o
- * `defecto` si el hueso está recto) y el lado siempre hacia fuera del cuerpo (`fuera`).
+ * `defecto` si el hueso está recto) y el lado, el que dice `mano` (sentido fijo de los ejes) o, si
+ * no se da, el que queda hacia fuera del cuerpo (`fuera`).
  */
-export function marco(a: V3, b: V3, hacia: V3, defecto: V3, fuera: V3): number[] {
+export function marco(a: V3, b: V3, hacia: V3, defecto: V3, fuera: V3, mano?: 1 | -1): number[] {
   const u = unidad(resta(b, a));
   let v = resta(hacia, a);
   v = resta(v, por(u, punto(v, u)));
-  if (largo(v) < 0.02) v = resta(defecto, por(u, punto(defecto, u)));
+  // La cinemática deja siempre el codo una pizca doblado hacia donde se va a doblar: en los brazos
+  // vale esa dirección hasta casi recto, y así el brazo no gira de golpe sobre sí mismo.
+  if (largo(v) < (mano ? 0.002 : 0.02)) v = resta(defecto, por(u, punto(defecto, u)));
   if (largo(v) < 1e-4) v = Math.abs(u[1]) < 0.9 ? resta(Y, por(u, u[1])) : resta(Z, por(u, u[2]));
   v = unidad(v);
   let w = cruz(u, v);
-  if (punto(w, fuera) < 0) w = por(w, -1);
+  if (mano ? mano < 0 : punto(w, fuera) < 0) w = por(w, -1);
   return [...w, ...u, ...v];
 }
 
@@ -618,22 +703,26 @@ export function huesos(p: Pose3D) {
   const atras = por(adelante, -1);
   [0, 1].forEach((i) => {
     const fuera = por(derecha, i === 0 ? 1 : -1);
+    // Un brazo siempre se dobla hacia el mismo lado de su cuerpo: su marco nunca pasa a ser el del
+    // otro brazo (en espejo), ni al cruzarlo por delante ni al subirlo.
+    const brazo = i === 0 ? -1 : 1;
     // Muñeca: la mano queda MANO más allá.
     const ante = resta(p.mano[i], p.codo[i]);
     const plana = p.plana?.[i];
-    const muneca = plana ? munecaPlana(p.mano[i], plana) : suma(p.codo[i], por(unidad(ante), Math.max(0.05, largo(ante) - MANO)));
+    const muneca = p.muneca ? p.muneca[i] : plana ? munecaPlana(p.mano[i], plana, p.palma?.[i] ?? undefined) : suma(p.codo[i], por(unidad(ante), Math.max(0.05, largo(ante) - MANO)));
     A.push(...p.hombro[i], ...p.codo[i]);
     B.push(...p.codo[i], ...muneca);
-    M.push(...marco(p.hombro[i], p.codo[i], p.mano[i], adelante, fuera), ...marco(p.codo[i], muneca, p.hombro[i], adelante, fuera));
+    M.push(...marco(p.hombro[i], p.codo[i], p.muneca?.[i] ?? p.mano[i], adelante, fuera, brazo), ...marco(p.codo[i], muneca, p.hombro[i], adelante, fuera, brazo));
   });
   [0, 1].forEach((i) => {
     const fuera = por(derecha, i === 0 ? 1 : -1);
+    const pierna = p.muneca ? (i === 0 ? 1 : -1) : undefined;
     A.push(...p.cadera[i], ...p.rodilla[i]);
     B.push(...p.rodilla[i], ...p.tobillo[i]);
     M.push(
-      ...marco(p.cadera[i], p.rodilla[i], p.tobillo[i], atras, fuera),
+      ...marco(p.cadera[i], p.rodilla[i], p.tobillo[i], atras, fuera, pierna),
       // El gemelo, al lado contrario a la punta del pie.
-      ...marco(p.rodilla[i], p.tobillo[i], resta(p.tobillo[i], p.pie[i]), atras, fuera),
+      ...marco(p.rodilla[i], p.tobillo[i], resta(p.tobillo[i], p.pie[i]), atras, fuera, pierna),
     );
   });
   // Orden en el shader: brazoD, antebrazoD, brazoI, antebrazoI, musloD, tibiaD, musloI, tibiaI.

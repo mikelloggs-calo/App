@@ -121,6 +121,48 @@ export function matricesHuesos(p: Pose3D, cab: Cabecera, salida = new Float32Arr
   return salida;
 }
 
+/**
+ * Medio hueso de cada hombro (2 × mat4): a mitad de giro entre el tronco y el brazo. Con el brazo
+ * por encima de la cabeza el giro llega a 180° y mezclar solo los dos huesos aplasta el deltoides;
+ * el sombreador pasa por este, así que cada tramo gira la mitad. El giro se parte en lo que el
+ * brazo se levanta y lo que gira sobre sí mismo: a medias por separado nunca salta de lado.
+ */
+export function mediosHombros(p: Pose3D, cab: Cabecera, M: Float32Array, salida = new Float32Array(32)): Float32Array {
+  const col = (n: number, k: number): V3 => [M[n * 16 + k * 4], M[n * 16 + k * 4 + 1], M[n * 16 + k * 4 + 2]];
+  /** Ejes de reposo llevados por el hueso `n`, sin su estiramiento. */
+  const ejes = (n: number): [V3, V3, V3] => {
+    const a = unidad(col(n, 0));
+    const c = unidad(cruz(a, col(n, 1)));
+    return [a, cruz(c, a), c];
+  };
+  const llevar = (E: [V3, V3, V3], x: V3): V3 => suma(suma(por(E[0], x[0]), por(E[1], x[1])), por(E[2], x[2]));
+  const girar = (eje: V3, ang: number, x: V3): V3 =>
+    suma(suma(por(x, Math.cos(ang)), por(cruz(eje, x), Math.sin(ang))), por(eje, punto(eje, x) * (1 - Math.cos(ang))));
+  const T = ejes(0);
+  const enTronco = (x: V3): V3 => [punto(x, T[0]), punto(x, T[1]), punto(x, T[2])];
+  [0, 1].forEach((i) => {
+    const lado = i === 0 ? 1 : -1;
+    const j = cab.juntas[i ? 'hombroI' : 'hombroD'];
+    const reposo = unidad(resta(cab.juntas[i ? 'codoI' : 'codoD'], j));
+    const B = ejes(2 + i * 2);
+    // Lo que se levanta: de la dirección de reposo a la de ahora, por el camino corto.
+    const u = unidad(enTronco(llevar(B, reposo)));
+    const eje = cruz(reposo, u);
+    const sube = Math.atan2(largo(eje), punto(reposo, u));
+    const e = largo(eje) > 1e-5 ? unidad(eje) : unidad(cruz(reposo, [0, 0, 1]));
+    // Lo que gira sobre sí mismo. Por encima de la cabeza llega a −180°: el corte queda lejos, en 155°.
+    const ref = unidad(cruz(reposo, [0, 0, 1]));
+    const [antes, ahora] = [girar(e, sube, ref), enTronco(llevar(B, ref))];
+    let gira = Math.atan2(punto(cruz(antes, ahora), u), punto(antes, ahora)) * lado;
+    if (gira > 2.7) gira -= 2 * Math.PI;
+    gira *= lado;
+    const H = ([[1, 0, 0], [0, 1, 0], [0, 0, 1]] as V3[]).map((x) => llevar(T, girar(e, sube / 2, girar(reposo, gira / 2, x)))) as [V3, V3, V3];
+    const t = resta(p.hombro[i], llevar(H, j));
+    salida.set([...H[0], 0, ...H[1], 0, ...H[2], 0, ...t, 1], i * 16);
+  });
+  return salida;
+}
+
 /** La postura de reposo de la malla (para pruebas: sus matrices son la identidad). */
 export function poseReposo(cab: Cabecera): Pose3D {
   const j = cab.juntas;
@@ -151,8 +193,8 @@ export function ejeMuneca(cab: Cabecera, lado: 'D' | 'I'): V3 {
 
 /**
  * Giro del antebrazo y doblez de la muñeca de cada mano (radianes; [giroD, giroI, doblaD, doblaI])
- * para que una mano apoyada (Pose3D.plana) quede con la palma abajo y los dedos hacia donde
- * se pide. El sombreador los aplica en reposo, antes de los huesos: primero la muñeca, después
+ * para que una mano orientada (Pose3D.plana) quede con los dedos hacia donde se pide y la palma
+ * abajo (o hacia Pose3D.palma). El sombreador los aplica en reposo, antes de los huesos: primero la muñeca, después
  * el giro del antebrazo, mayor cuanto más cerca de la muñeca.
  */
 export function munecas(p: Pose3D, cab: Cabecera, salida = new Float32Array(4)): Float32Array {
@@ -168,7 +210,7 @@ export function munecas(p: Pose3D, cab: Cabecera, salida = new Float32Array(4)):
     const aReposo = (y: V3): V3 => [0, 1, 2].reduce<V3>((acc, k) => suma(acc, por(
       [Fr[k * 3], Fr[k * 3 + 1], Fr[k * 3 + 2]], punto([F[k * 3], F[k * 3 + 1], F[k * 3 + 2]], y))), [0, 0, 0]);
     const dedos = aReposo(u);
-    const abajo = aReposo([0, -1, 0]);
+    const abajo = aReposo(p.palma?.[i] ?? [0, -1, 0]);
     const { eje, palma } = cab.manos[lado];
     const flexion = ejeMuneca(cab, lado);
     const brazo: V3 = unidad(resta(cab.juntas['muneca' + lado], cab.juntas['codo' + lado]));

@@ -23,6 +23,7 @@ uniform vec4 uMunecas;
 uniform float uCurva, uTroncoL;
 uniform vec3 uArribaR, uAdelanteR;
 uniform mat4 uHuesos[12];
+uniform mat4 uMedio[2];
 uniform mat4 uVP;
 uniform int uActivos;
 out vec3 vPos;
@@ -62,6 +63,19 @@ void main() {
     n = girar(n, e, gi);
   }
   mat4 M = uHuesos[aHuesos.x] * aPesos.x + uHuesos[aHuesos.y] * aPesos.y + uHuesos[aHuesos.z] * aPesos.z + uHuesos[aHuesos.w] * aPesos.w;
+  // Hombro: entre el tronco y el brazo pasa por el medio hueso, para no aplastarse al subirlo.
+  vec3 deHombro = vec3(0.0); // pesos de tronco, brazo derecho e izquierdo
+  for (int k = 0; k < 4; k++) {
+    deHombro += aPesos[k] * vec3(aHuesos[k] == 0u, aHuesos[k] == 2u, aHuesos[k] == 4u);
+  }
+  float brazo = deHombro.y + deHombro.z;
+  if (deHombro.x > 0.0 && brazo > 0.0) {
+    int l = deHombro.y > deHombro.z ? 0 : 1;
+    float total = deHombro.x + brazo;
+    float f = brazo / total;
+    M -= uHuesos[0] * deHombro.x + uHuesos[2] * deHombro.y + uHuesos[4] * deHombro.z;
+    M += total * (uMedio[l] * (1.0 - abs(2.0 * f - 1.0)) + (f < 0.5 ? uHuesos[0] * (1.0 - 2.0 * f) : uHuesos[2 + l * 2] * (2.0 * f - 1.0)));
+  }
   vec4 w = M * p;
   vPos = w.xyz;
   vN = mat3(M) * n;

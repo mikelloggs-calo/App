@@ -5,6 +5,8 @@
 //
 // Todo es geometría pura: devuelve una lista de formas que pinta Demostracion.tsx (y las pruebas).
 
+import type { Movimiento3D } from './mancu3d.ts';
+
 export type P = [number, number];
 
 /** Lienzo de 200 × 200; el suelo está en y = SUELO. */
@@ -98,6 +100,10 @@ interface Comun {
   sinSuelo?: boolean;
   /** Solo en 3D: cuánto cierra cada mano [derecha, izquierda] (0 abierta, 1 agarra). Si no, se deduce. */
   agarra?: [number, number];
+  /** Solo en 3D: el ciclo entero hecho a mano, por articulaciones (calentamiento3d.ts). El dibujo 2D queda de respaldo. */
+  en3D?: Movimiento3D;
+  /** De frente: las manos se juntan por delante y los codos quedan siempre hacia fuera (aperturas, pájaros). */
+  codosFuera?: boolean;
 }
 export type Variante =
   | (Comun & { vista: 'lado'; a: PoseLado; b: PoseLado })

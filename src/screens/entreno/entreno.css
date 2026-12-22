@@ -542,8 +542,8 @@ span.serie-anterior { display: flex; align-items: center; }
   display: flex; gap: 12px; align-items: center; padding: 10px;
   background: var(--tarjeta); border-radius: var(--radio-sm); box-shadow: var(--sombra-1);
 }
-.demo.demo-mini { flex: none; width: 112px; padding: 4px; box-shadow: none; background: var(--tarjeta-2); }
-.demo-mini .demo-lienzo { max-width: 104px; }
+.demo.demo-mini { flex: none; width: clamp(108px, 35vw, 136px); padding: 4px; box-shadow: none; background: var(--tarjeta-2); }
+.demo-mini .demo-lienzo { max-width: 128px; }
 .demo-mini .demo-pausa { right: 0; bottom: 0; min-width: 36px; min-height: 36px; }
 .demo-quieta.demo-mini { width: 160px; }
 .demo-quieta.demo-mini figcaption { font-size: 11px; }

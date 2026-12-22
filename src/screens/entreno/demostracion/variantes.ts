@@ -1,6 +1,7 @@
 // Animación de cada ejercicio: por id, si tiene una propia; si no, por patrón y material
 // (`patron:equipo`), y si no, por patrón (src/data/movimientos.ts).
 import { MOVIMIENTOS } from '../../../data/movimientos.ts';
+import { MOVIMIENTOS_3D } from './calentamiento3d.ts';
 import { SUELO, type Forma, type P, type Variante } from './figura.ts';
 
 const S = SUELO - 4; // altura del tobillo con el pie en el suelo
@@ -62,12 +63,12 @@ const V: Record<string, Variante> = {
   'aperturas:maquina': frente({
     a: { c: [100, 140], mano: [162, 96], pie: [116, S], fm: 0.4, fondo: 0.04 },
     b: { c: [100, 140], mano: [106, 98], pie: [116, S], fm: 0.4, fondo: 0.42 },
-    codo: -1, aparato: asientoFrente(144), objeto: { tipo: 'agarre' },
+    codo: -1, codosFuera: true, aparato: asientoFrente(144), objeto: { tipo: 'agarre' },
   }),
   'aperturas:polea': frente({
     a: { c: [100, 113], mano: [160, 64], pie: [114, S], fondo: 0.08 },
     b: { c: [100, 113], mano: [104, 98], pie: [114, S], fondo: 0.36 },
-    codo: -1, cable: [192, 24], aparato: [linea([192, 14], [192, SUELO], 4), linea([8, 14], [8, SUELO], 4)],
+    codo: -1, codosFuera: true, cable: [192, 24], aparato: [linea([192, 14], [192, SUELO], 4), linea([8, 14], [8, SUELO], 4)],
     objeto: { tipo: 'agarre' },
   }),
 
@@ -110,12 +111,12 @@ const V: Record<string, Variante> = {
   'deltoide-posterior:maquina': frente({
     a: { c: [100, 140], mano: [106, 96], pie: [116, S], fm: 0.4, fondo: 0.42 },
     b: { c: [100, 140], mano: [162, 96], pie: [116, S], fm: 0.4, fondo: 0.04 },
-    codo: -1, aparato: asientoFrente(144), objeto: { tipo: 'agarre' },
+    codo: -1, codosFuera: true, aparato: asientoFrente(144), objeto: { tipo: 'agarre' },
   }),
   'deltoide-posterior:polea': frente({
     a: { c: [100, 113], mano: [96, 70], pie: [110, S], fondo: 0.4 },
     b: { c: [100, 113], mano: [164, 68], pie: [110, S], fondo: 0.04 },
-    codo: -1, cable: [8, 66], aparato: [linea([8, 14], [8, SUELO], 4)], objeto: { tipo: 'agarre' },
+    codo: -1, codosFuera: true, cable: [8, 66], aparato: [linea([8, 14], [8, SUELO], 4)], objeto: { tipo: 'agarre' },
   }),
   'face-pull': lado({
     a: { ...dePie(80), mano: [146, 62], ancho: 0.08 }, b: { ...dePie(80), mano: [88, 54], ancho: 0.25 },
@@ -126,17 +127,17 @@ const V: Record<string, Variante> = {
   'tiron-vertical': frente({
     a: { c: [100, 140], mano: [142, 22], pie: [116, S], fm: 0.4, fondo: 0.05 },
     b: { c: [100, 140], mano: [134, 88], pie: [116, S], fm: 0.4, fondo: 0.14 },
-    codo: -1, cable: [100, 4], aparato: asientoFrente(144), objeto: { tipo: 'barra' },
+    codo: 1, cable: [100, 4], aparato: asientoFrente(144), objeto: { tipo: 'barra' },
   }),
   'tiron-vertical:maquina': frente({
     a: { c: [100, 140], mano: [140, 24], pie: [116, S], fm: 0.4, fondo: 0.05 },
     b: { c: [100, 140], mano: [132, 88], pie: [116, S], fm: 0.4, fondo: 0.1 },
-    codo: -1, aparato: asientoFrente(144), objeto: { tipo: 'agarre' },
+    codo: 1, aparato: asientoFrente(144), objeto: { tipo: 'agarre' },
   }),
   'tiron-vertical:corporal': frente({
     a: { c: [100, 110], mano: [130, 22], pie: [106, 180], fondo: 0.03 },
     b: { c: [100, 74], mano: [130, 22], pie: [106, 144], fondo: 0.03 },
-    codo: -1, sinSuelo: true, aparato: [linea([40, 22], [160, 22], 6)], ritmo: 3,
+    codo: 1, sinSuelo: true, aparato: [linea([40, 22], [160, 22], 6)], ritmo: 3,
   }),
   'tiron-horizontal': lado({
     a: { c: [92, 110], t: 112, mano: [138, 142], pie: [100, S] },
@@ -369,12 +370,12 @@ const POR_EJERCICIO: Record<string, Variante> = {
   'bicho-muerto': lado({
     a: { c: [112, 176], t: 270, mano: [66, 124], pie: [147, 140], pa: 90 },
     b: { c: [112, 176], t: 270, mano: [16, 172], manoL: [66, 124], pie: [147, 140], pieL: [182, 174], pa: 90, paL: 180 },
-    codo: 1, rodilla: -1, esfuerzo: 'fluido', ritmo: 4,
+    codo: 1, rodilla: -1, esfuerzo: 'fluido', ritmo: MOVIMIENTOS_3D['bicho-muerto'].ritmo, en3D: MOVIMIENTOS_3D['bicho-muerto'],
   }),
   'press-pallof': frente({
     a: { c: [100, 113], mano: [102, 76], pie: [114, S], fondo: 0.1 },
     b: { c: [100, 113], mano: [102, 74], pie: [114, S], fondo: 0.5 },
-    codo: 1, cable: [8, 78], aparato: [linea([8, 30], [8, SUELO], 4)], objeto: { tipo: 'agarre' },
+    codosFuera: true, codo: 1, cable: [8, 78], aparato: [linea([8, 30], [8, SUELO], 4)], objeto: { tipo: 'agarre' },
   }),
   'rueda': lado({
     a: { c: [90, 140], t: 140, mano: [118, S], pie: [44, S], pa: 180, curva: -0.035 },
@@ -457,4 +458,4 @@ export const ESTIRAMIENTOS: Record<string, Variante> = Object.fromEntries(Object
   }),
   'puente-sin-peso': V['empuje-cadera:corporal'],
   'bicho-muerto': POR_EJERCICIO['bicho-muerto'],
-}).map(([id, v]) => [id, { ...v, esfuerzo: 'fluido' } as Variante]));
+}).map(([id, v]) => [id, { ...v, esfuerzo: 'fluido', en3D: MOVIMIENTOS_3D[id], ritmo: MOVIMIENTOS_3D[id].ritmo } as Variante]));

@@ -4,7 +4,7 @@
 // (mancu.bin, precacheada por el service worker), deformada con sus huesos en la GPU.
 
 import mancuUrl from './mancu.bin?url';
-import { BYTES_VERTICE, ejeMuneca, leerMalla, matricesHuesos, munecas, type Malla } from './malla3d.ts';
+import { BYTES_VERTICE, ejeMuneca, leerMalla, matricesHuesos, mediosHombros, munecas, type Malla } from './malla3d.ts';
 import {
   FRAGMENTOS_LUZ, FRAGMENTOS_SUELO, FRAGMENTOS_VACIO, VERTICES_PIEL, VERTICES_SOLIDO, VERTICES_SUELO,
 } from './mancu.glsl.ts';
@@ -167,6 +167,7 @@ export class Motor {
   private prog!: Record<'piel' | 'pielSombra' | 'solido' | 'solidoSombra' | 'suelo', Programa>;
   private sombra!: { fb: WebGLFramebuffer; tex: WebGLTexture };
   private matrices = new Float32Array(16 * 12);
+  private medios = new Float32Array(16 * 2);
   private munecas = new Float32Array(4);
 
   constructor() {
@@ -307,6 +308,7 @@ export class Motor {
     gl.uniform3fv(pielP.u('uMin'), malla.cabecera.min);
     gl.uniform3fv(pielP.u('uExtension'), resta(malla.cabecera.max, malla.cabecera.min));
     gl.uniformMatrix4fv(pielP.u('uHuesos'), false, this.matrices);
+    gl.uniformMatrix4fv(pielP.u('uMedio'), false, this.medios);
     gl.uniform1i(pielP.u('uActivos'), e.activos);
     gl.uniform1f(pielP.u('uEscalaAgarre'), malla.cabecera.agarre);
     gl.uniform2fv(pielP.u('uAgarre'), e.pose.agarre ?? [0, 0]);
@@ -360,6 +362,7 @@ export class Motor {
       this.lienzo.height = Math.max(this.lienzo.height, h);
     }
     matricesHuesos(e.pose, malla.cabecera, this.matrices);
+    mediosHombros(e.pose, malla.cabecera, this.matrices, this.medios);
     munecas(e.pose, malla.cabecera, this.munecas);
 
     // Sombras: la escena vista desde la luz, encuadrada en la esfera que la envuelve.

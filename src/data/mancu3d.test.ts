@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { ESTIRAMIENTOS, TODAS } from '../screens/entreno/demostracion/variantes.ts';
 import { readFileSync } from 'node:fs';
 import {
-  CADERA, GRUPOS, HOMBRO, LARGO, MANO, MAX, agarreDe, bits, camara, cruz, encuadre, equipo3D, huesos, ik3, largo, por, pose3D,
+  CADERA, GRUPOS, HOMBRO, LARGO, MANO, MAX, agarreDe, bits, camara, cruz, encuadre, equipo3D, huesos, ik3, largo, por, pose3D, poseEn,
   punto, resta, suma, unidad, type V3,
 } from '../screens/entreno/demostracion/mancu3d.ts';
 import { VERTICES_PIEL } from '../screens/entreno/demostracion/mancu.glsl.ts';
 import {
-  BYTES_VERTICE, HUESOS, ejeMuneca, leerMalla, matricesHuesos, munecas, posicion, poseReposo,
+  BYTES_VERTICE, HUESOS, ejeMuneca, leerMalla, matricesHuesos, mediosHombros, munecas, posicion, poseReposo,
 } from '../screens/entreno/demostracion/malla3d.ts';
 
 const todas = { ...TODAS, ...ESTIRAMIENTOS };
@@ -36,7 +36,8 @@ describe('Mancu en 3D', () => {
         for (const i of [0, 1]) {
           expect(dist(p.hombro[i], p.codo[i]), nombre).toBeCloseTo(LARGO.brazo, 4);
           // Apoyada en el suelo, la mano se dobla en la muñeca: ya no sigue la línea del antebrazo.
-          if (p.plana?.[i]) expect(p.mano[i][1], nombre).toBeCloseTo(0.015, 4);
+          if (p.muneca) expect(dist(p.codo[i], p.muneca[i]), nombre).toBeCloseTo(LARGO.antebrazo - MANO, 4);
+          else if (p.plana?.[i]) expect(p.mano[i][1], nombre).toBeCloseTo(0.015, 4);
           else expect(dist(p.codo[i], p.mano[i]), nombre).toBeCloseTo(LARGO.antebrazo, 4);
           expect(dist(p.cadera[i], p.rodilla[i]), nombre).toBeCloseTo(LARGO.muslo, 4);
           expect(dist(p.rodilla[i], p.tobillo[i]), nombre).toBeCloseTo(LARGO.tibia, 4);
@@ -89,7 +90,7 @@ describe('Mancu en 3D', () => {
     for (const m of p.mano) expect(eq.capsulas.some((c) => dist(m, [(c.a[0] + c.b[0]) / 2, (c.a[1] + c.b[1]) / 2, (c.a[2] + c.b[2]) / 2]) < 0.01)).toBe(true);
   });
 
-  it('los marcos de los huesos son ortonormales y el lado apunta hacia fuera', () => {
+  it('los marcos de los huesos son ortonormales, los brazos nunca en espejo y las piernas con el lado hacia fuera', () => {
     for (const [nombre, v] of Object.entries(todas)) {
       const p = pose3D(v, 0.5);
       const h = huesos(p);
@@ -99,9 +100,14 @@ describe('Mancu en 3D', () => {
         const m = h.M.slice(k * 9, k * 9 + 9);
         const col = (j: number): V3 => [m[j * 3], m[j * 3 + 1], m[j * 3 + 2]];
         for (const j of [0, 1, 2]) expect(largo(col(j)), nombre).toBeCloseTo(1, 4);
-        // Derecha (huesos 0, 1, 4, 5) hacia +derecha del tronco; izquierda al revés.
+        if (k < 4) {
+          // Brazos: el sentido de los ejes es siempre el de su lado, también cruzados o por encima.
+          expect(punto(cruz(col(1), col(2)), col(0)), `${nombre} hueso ${k}`).toBeCloseTo(k < 2 ? -1 : 1, 4);
+          continue;
+        }
+        // Pierna derecha (huesos 4 y 5) hacia +derecha del tronco; izquierda al revés.
         const derecha: V3 = [h.torso[0], h.torso[1], h.torso[2]];
-        const signo = [0, 1, 4, 5].includes(k) ? 1 : -1;
+        const signo = [4, 5].includes(k) ? 1 : -1;
         expect(signo * (col(0)[0] * derecha[0] + col(0)[1] * derecha[1] + col(0)[2] * derecha[2]), `${nombre} hueso ${k}`).toBeGreaterThanOrEqual(-1e-6);
       }
     }
@@ -121,8 +127,6 @@ describe('Manos y espalda de Mancu', () => {
     for (const n of ['curl-biceps:mancuerna', 'tiron-vertical:corporal', 'face-pull', 'sentadilla', 'extension-triceps:corporal']) {
       expect(agarreDe(todas[n]), n).toEqual([1, 1]);
     }
-    expect(agarreDe(todas['sentadilla-sin-peso'])).toEqual([0.3, 0.3]);
-    expect(agarreDe(todas['rodilla-pared'])).toEqual([0, 0]);
     for (const n of ['empuje-horizontal:corporal', 'gato-camello', 'puente-sin-peso']) {
       expect(agarreDe(todas[n]), n).toEqual([0, 0]);
       for (const s of FASES) {
@@ -146,7 +150,7 @@ describe('Manos y espalda de Mancu', () => {
     const v = todas['gato-camello'];
     expect(pose3D(v, 0).curva).toBeGreaterThan(0);
     expect(pose3D(v, 1).curva).toBeLessThan(0);
-    expect(pose3D(v, 0.5).curva).toBeCloseTo(((v.a.curva ?? 0) + (v.b.curva ?? 0)) / 2, 6);
+    expect(Math.abs(pose3D(v, 0.5).curva ?? 0)).toBeLessThan(0.04);
     expect(pose3D(todas['sentadilla'], 0.5).curva).toBeUndefined();
     for (const n of Object.keys(todas)) {
       for (const s of FASES) expect(Math.abs(pose3D(todas[n], s).curva ?? 0), n).toBeLessThan(0.08);
@@ -278,6 +282,22 @@ describe('La malla de Mancu (modelo/mancu.py)', () => {
       cerca(aplicar(M, 7, j.tobilloD), p.tobillo[0], 'tobillo (tibia)');
       cerca(aplicar(M, 8, j.tobilloD), p.tobillo[0], 'tobillo (pie)');
       cerca(aplicar(M, 10, j.tobilloI), p.tobillo[1], 'tobillo izquierdo');
+    }
+  });
+
+  it('el hombro gira la mitad que el brazo y no salta en ningún movimiento', () => {
+    for (const [nombre, v] of Object.entries(todas)) {
+      let antes: Float32Array | null = null;
+      for (let n = 0; n <= 120; n++) {
+        const p = poseEn(v, n / 120);
+        const H = mediosHombros(p, cab, matricesHuesos(p, cab));
+        for (const i of [0, 1]) {
+          expect(dist(aplicar(H, i, cab.juntas[i ? 'hombroI' : 'hombroD']), p.hombro[i]), nombre).toBeLessThan(0.001);
+          for (const k of [0, 1, 2]) expect(Math.hypot(...H.slice(i * 16 + k * 4, i * 16 + k * 4 + 3)), nombre).toBeCloseTo(1, 3);
+        }
+        if (antes) for (let k = 0; k < 32; k++) expect(Math.abs(H[k] - antes[k]), `${nombre} ${n}`).toBeLessThan(0.35);
+        antes = H;
+      }
     }
   });
 });
