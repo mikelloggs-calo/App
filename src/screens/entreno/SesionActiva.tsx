@@ -15,6 +15,7 @@ import { VerCalentamiento, VerFicha } from './VerFicha.tsx';
 import { estiramientosDe, tiempoCalentamiento as tiempo } from '../../data/calentamiento.ts';
 import { analizar, pesosObjetivo, visibles } from '../../lib/sugerencias.ts';
 import { sustituirEnRutina, sustituirEnSesion } from '../../lib/sustitutos.ts';
+import { avisar } from '../../lib/avisos.ts';
 import { prepararAudio, vibrar } from './sonido.ts';
 import './entreno.css';
 
@@ -131,18 +132,11 @@ export function SesionActiva({ estado, actualizar, onTerminada }: PropsPantalla 
 
   const quitar = (ei: number, ej: EjercicioSesion) => {
     const nombre = EJERCICIOS_POR_ID[ej.id]?.nombre ?? 'este ejercicio';
-    const hacer = () => {
-      setRecien(null);
-      setAnadido(null);
-      cambiar((s) => quitarEjercicio(s, ei));
-    };
-    if (ej.series.some((x) => x.hecha))
-      preguntar({
-        titulo: `¿Quitar ${nombre}?`,
-        texto: 'Ya tiene series hechas y se perderán.',
-        si: 'Quitar', peligro: true, accion: hacer,
-      });
-    else hacer();
+    setRecien(null);
+    setAnadido(null);
+    cambiar((s) => quitarEjercicio(s, ei));
+    // Sin preguntar: se puede deshacer, y lo devuelve a su sitio con las series que tuviera.
+    avisar(`${nombre} quitado`, () => cambiar((s) => ({ ...s, ejercicios: s.ejercicios.toSpliced(ei, 0, ej) })));
   };
 
   const pct = st.total ? st.hechas / st.total : 0;
@@ -318,8 +312,12 @@ function TarjetaEjercicio({ ej, ei, historial, nuevo, recien, objetivo, onEditar
           <p className="ejercicio-meta">
             {info?.musculo}{info ? ` · Descanso ${reloj(info.descanso)}` : ''}{info?.corporal ? ' · kg = lastre' : ''}
           </p>
+          <div className="ejercicio-etiquetas">
+          <span className="ejercicio-cuenta num" aria-label={`${hechas} de ${ej.series.length} series hechas`}>
+            {hechas}/{ej.series.length}
+          </span>
           {hechas === 0 && (
-            <button type="button" className="enlace calentar-enlace" onClick={onCalentar}>
+            <button type="button" className="calentar-enlace" onClick={onCalentar}>
               <Icono nombre="calentar" tam={14} /> Calentar<span className="solo-lector"> antes de {nombre}</span>
             </button>
           )}
@@ -329,10 +327,8 @@ function TarjetaEjercicio({ ej, ei, historial, nuevo, recien, objetivo, onEditar
               Hoy: {escribirNumero(objetivo)} kg ({diferencia > 0 ? '+' : '−'}{escribirNumero(Math.abs(diferencia))} kg)
             </p>
           )}
+          </div>
         </div>
-        <span className="ejercicio-cuenta num" aria-label={`${hechas} de ${ej.series.length} series hechas`}>
-          {hechas}/{ej.series.length}
-        </span>
         <button type="button" className="icono-boton suave" aria-label={`Cambiar ${nombre} por otro ejercicio`} onClick={onCambiar}>
           <Icono nombre="cambiar" tam={20} />
         </button>

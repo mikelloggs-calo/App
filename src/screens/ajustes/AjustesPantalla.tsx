@@ -1,6 +1,6 @@
 // Ajustes: tema de color y supermercados (solo se descargan los precios de los activos).
 import { useState, type ReactNode } from 'react';
-import { Esqueleto, Icono, Segmentos } from '../../components/comunes.tsx';
+import { CabeceraPagina, Esqueleto, Segmentos } from '../../components/comunes.tsx';
 import { CADENAS_DISPONIBLES, entero, type Tema } from '../../lib/estado.ts';
 import type { PropsPantalla } from '../tipos.ts';
 import { alternarCadena, elegirPrincipal, puedeDesactivar, tamanoDescarga, textoTamano } from './logica.ts';
@@ -20,7 +20,7 @@ const EXPLICA_TEMA: Record<Tema, string> = {
 
 const nombreDe = (id: string) => CADENAS_DISPONIBLES.find((c) => c.id === id)?.nombre ?? id;
 
-export default function AjustesPantalla({ estado, actualizar, precios, volver }: PropsPantalla) {
+export default function AjustesPantalla({ estado, actualizar, precios, volver, atras }: PropsPantalla) {
   const [aviso, setAviso] = useState('');
   const indice = precios.indice ?? null;
   const activas = estado.cadenasActivas;
@@ -42,13 +42,7 @@ export default function AjustesPantalla({ estado, actualizar, precios, volver }:
 
   return (
     <>
-      <header className="aj-cabecera">
-        <button type="button" className="enlace aj-atras" onClick={volver}>
-          <Icono nombre="atras" />
-          Menú
-        </button>
-        <h1 className="titulo">Ajustes</h1>
-      </header>
+      <CabeceraPagina titulo="Ajustes" atras={atras} onAtras={volver} />
 
       <section className="aj-grupo" aria-labelledby="aj-tema">
         <h2 id="aj-tema" className="aj-grupo-titulo">Apariencia</h2>

@@ -26,29 +26,29 @@
   gap: 8px;
   box-shadow: var(--sombra-2);
 }
-.hoy-ante { margin: 0; font-size: 14px; font-weight: 600; }
-.hoy-hero .hoy-ante { color: var(--sobre-suave); }
-.hoy-rutina {
+.hoy .hoy-ante { margin: 0; font-size: 14px; font-weight: 600; }
+.hoy .hoy-hero .hoy-ante { color: var(--sobre-suave); }
+.hoy .hoy-rutina {
   margin: 0; min-width: 0;
   font-family: var(--titulo); font-size: 34px; font-weight: 700; line-height: 1.05; letter-spacing: -0.025em;
   text-wrap: balance; overflow-wrap: anywhere;
 }
-.hoy-meta { margin: 0; font-size: 15px; color: var(--sobre-suave); }
-.hoy-meta b { color: var(--sobre-acento); font-weight: 600; }
-.hoy-hero-fila { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.hoy .hoy-meta { margin: 0; font-size: 15px; color: var(--sobre-suave); }
+.hoy .hoy-meta b { color: var(--sobre-acento); font-weight: 600; }
+.hoy .hoy-hero-fila { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .hoy-reloj { flex: none; font-family: var(--titulo); font-size: 22px; font-weight: 600; letter-spacing: -0.01em; }
 .hoy-avance { display: flex; flex-direction: column; gap: 10px; margin: 4px 0 6px; }
 .hoy .hoy-hero .barra { background: color-mix(in srgb, var(--sobre-acento) 24%, transparent); }
 .hoy .hoy-hero .barra > span { background: var(--sobre-acento); }
 
-.hoy-ejercicios {
+.hoy .hoy-ejercicios {
   list-style: none; margin: 6px 0 8px; padding: 12px 0 0;
   display: flex; flex-direction: column; gap: 8px; font-size: 15px;
   border-top: 1px solid color-mix(in srgb, var(--sobre-acento) 22%, transparent);
 }
-.hoy-ejercicios li { display: flex; justify-content: space-between; gap: 12px; }
-.hoy-ejercicios li > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hoy-ejercicios .num, .hoy-ejercicios .hoy-mas { color: var(--sobre-suave); }
+.hoy .hoy-ejercicios li { display: flex; justify-content: space-between; gap: 12px; }
+.hoy .hoy-ejercicios li > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hoy .hoy-ejercicios .num, .hoy-ejercicios .hoy-mas { color: var(--sobre-suave); }
 
 .hoy .hoy-cta {
   min-height: 52px; margin-top: 4px; font-size: 16px; border-radius: 14px;
@@ -140,7 +140,7 @@
 
 /* ---- Último entreno ---- */
 .hoy .hoy-ultimo-nombre { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
-.hoy-datos { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.hoy-datos > div { background: var(--tarjeta-2); border-radius: var(--radio-sm); padding: 10px 12px; display: flex; flex-direction: column-reverse; gap: 2px; }
+.hoy-datos { margin: 0; display: flex; flex-wrap: wrap; gap: 8px 22px; }
+.hoy-datos > div { display: flex; flex-direction: column-reverse; gap: 1px; }
 .hoy-datos dt { font-size: 13px; color: var(--suave); }
-.hoy-datos dd { margin: 0; font-size: 16px; font-weight: 700; }
+.hoy-datos dd { margin: 0; font-size: 17px; font-weight: 650; letter-spacing: -0.012em; white-space: nowrap; }

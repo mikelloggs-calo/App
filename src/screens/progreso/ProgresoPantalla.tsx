@@ -1,5 +1,5 @@
-import { useMemo, useState, type CSSProperties } from 'react';
-import { Cabecera, Icono, Segmentos } from '../../components/comunes.tsx';
+import { useMemo, useState } from 'react';
+import { CabeceraPagina, Icono, Segmentos } from '../../components/comunes.tsx';
 import { euros } from '../../lib/compra.ts';
 import type { Sesion } from '../../lib/entreno.ts';
 import { entero, type Estado, type EstadoPrecios } from '../../lib/estado.ts';
@@ -25,7 +25,7 @@ const volumenCorto = (n: number) =>
   n >= 100_000 ? `${n.toLocaleString('es-ES', { notation: 'compact', maximumFractionDigits: 0 })} kg` : `${entero(n)} kg`;
 const mayuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
-export default function ProgresoPantalla({ estado, precios, ir, volver }: PropsPantalla) {
+export default function ProgresoPantalla({ estado, precios, ir, volver, atras }: PropsPantalla) {
   const historial = estado.historial;
   const hoy = useMemo(() => new Date(), []);
   const [periodo, setPeriodo] = useState<Periodo>('3m');
@@ -36,10 +36,7 @@ export default function ProgresoPantalla({ estado, precios, ir, volver }: PropsP
 
   return (
     <div className="pg">
-      <button type="button" className="icono-boton pg-volver" aria-label="Volver" onClick={volver}>
-        <Icono nombre="atras" />
-      </button>
-      <Cabecera ante="Entreno" titulo="Panel" />
+      <CabeceraPagina titulo="Tu progreso" atras={atras} onAtras={volver} />
       {historial.length === 0 ? (
         <Vacio ir={ir} />
       ) : (
@@ -71,7 +68,7 @@ export default function ProgresoPantalla({ estado, precios, ir, volver }: PropsP
 
 function Vacio({ ir }: { ir: (d: Destino) => void }) {
   return (
-    <section className="tarjeta pg-vacio aparecer" aria-labelledby="pg-vacio-t">
+    <section className="tarjeta pg-vacio" aria-labelledby="pg-vacio-t">
       <h2 className="h2" id="pg-vacio-t">Tu panel empieza con tu primer entreno</h2>
       <p className="suave pg-sin-margen">
         Cuando termines un entreno verás aquí tus cifras del mes, la evolución de cada ejercicio, el volumen de cada
@@ -94,7 +91,8 @@ function Resumen({ historial, periodo, hoy, anterior, desde }: {
   historial: Sesion[]; periodo: Periodo; hoy: Date; anterior: string; desde: number;
 }) {
   const r = useMemo(() => resumenPeriodo(historial, periodo, hoy), [historial, periodo, hoy]);
-  const a = r.anterior;
+  // Sin entrenos en el periodo anterior no hay comparación: «+30» no diría nada.
+  const a = r.anterior && r.anterior.entrenos > 0 ? r.anterior : null;
   const tarjetas: { id: string; nombre: string; valor: string; v: ReturnType<typeof variacion>; formato?: (n: number) => string; nota?: string }[] = [
     { id: 'entrenos', nombre: 'Entrenos', valor: entero(r.actual.entrenos), v: variacion(r.actual.entrenos, a?.entrenos) },
     { id: 'volumen', nombre: 'Volumen', valor: volumenCorto(r.actual.volumen), v: variacion(r.actual.volumen, a?.volumen), formato: (n) => `${conSigno(n)} kg` },
@@ -108,12 +106,12 @@ function Resumen({ historial, periodo, hoy, anterior, desde }: {
   return (
     <section aria-labelledby="pg-resumen-t" className="pg-resumen">
       <h2 id="pg-resumen-t" className="solo-lector">Resumen del periodo</h2>
-      <ul className="pg-cifras aparecer-escalonado">
-        {tarjetas.map((t, i) => {
+      <ul className="pg-cifras">
+        {tarjetas.map((t) => {
           const texto = textoVariacion(t.v, t.formato);
           const dir = t.v ? Math.sign(t.v.diff) : 0;
           return (
-            <li key={t.id} className="tarjeta pg-cifra" style={{ '--i': i } as CSSProperties}>
+            <li key={t.id} className="tarjeta pg-cifra">
               <p className="pg-cifra-nombre">{t.nombre}</p>
               <p className="pg-cifra-valor">{t.valor}</p>
               {texto != null ? (
@@ -128,7 +126,7 @@ function Resumen({ historial, periodo, hoy, anterior, desde }: {
         })}
       </ul>
       <p className="suave pequeno pg-sin-margen pg-nota">
-        {a ? `Variación frente a ${anterior}.` : `Desde tu primer entreno, el ${fechaCorta(desde, hoy)}.`}
+        {a ? `Variación frente a ${anterior}.` : r.anterior ? 'Cuando haya un periodo anterior con entrenos verás aquí la diferencia.' : `Desde tu primer entreno, el ${fechaCorta(desde, hoy)}.`}
         {' '}La racha cuenta semanas seguidas con algún entreno.
       </p>
     </section>
@@ -147,7 +145,7 @@ function Ejercicio({ historial, rango, hoy, durante, elegido, onElegir }: {
 
   if (!id || !serie) {
     return (
-      <section className="tarjeta aparecer" aria-labelledby="pg-ej-t">
+      <section className="tarjeta" aria-labelledby="pg-ej-t">
         <h2 className="h2" id="pg-ej-t">Progreso por ejercicio</h2>
         <p className="suave pg-sin-margen">No hay entrenos en este periodo. Elige un periodo más largo para ver tu evolución.</p>
       </section>
@@ -260,7 +258,7 @@ function Volumen({ historial, rango, hoy }: { historial: Sesion[]; rango: Rango;
   const titulo = semanal ? 'Volumen semanal' : 'Volumen mensual';
   if (!hay) {
     return (
-      <section className="tarjeta aparecer" aria-labelledby="pg-vol-t">
+      <section className="tarjeta" aria-labelledby="pg-vol-t">
         <h2 className="h2" id="pg-vol-t">{titulo}</h2>
         <p className="suave pg-sin-margen">En este periodo no hay series hechas con peso. Cuando las registres verás aquí los kilos movidos (kg × repeticiones).</p>
       </section>
@@ -268,7 +266,8 @@ function Volumen({ historial, rango, hoy }: { historial: Sesion[]; rango: Rango;
   }
   const t = v.tramos[i];
   const mayor = v.tramos.reduce((a, b, k) => (b.volumen > v.tramos[a].volumen ? k : a), 0);
-  const frente = v.media > 0 ? (t.volumen - v.media) / v.media : null;
+  // Una semana a medias no se compara con semanas enteras.
+  const frente = v.media > 0 && !t.enCurso ? (t.volumen - v.media) / v.media : null;
   const unidad = semanal ? 'semana' : 'mes';
   return (
     <TarjetaGrafica
@@ -281,12 +280,12 @@ function Volumen({ historial, rango, hoy }: { historial: Sesion[]; rango: Rango;
         <div className="pg-lectura">
           <p className="suave pequeno">{nombreTramo(i)}{t.enCurso ? ' (en curso)' : ''}</p>
           <p className="pg-lectura-valor">{volumenTexto(t.volumen)}</p>
-          <p className="suave pequeno">{frente == null ? ' ' : frente === 0 ? 'Igual que la media' : `${porcentaje(frente)} frente a la media`}</p>
+          <p className="suave pequeno">{frente == null ? (t.enCurso ? 'Se compara con la media al terminar' : ' ') : frente === 0 ? 'Igual que la media' : `${porcentaje(frente)} frente a la media`}</p>
         </div>
       }
       tabla={
         <TablaDatos titulo={`Volumen por ${unidad}`} columnas={[semanal ? 'Semana' : 'Mes', 'Volumen', 'Frente a la media']} numericas={[1, 2]}
-          filas={v.tramos.map((x, k) => [nombreTramo(k), volumenTexto(x.volumen), v.media > 0 ? porcentaje((x.volumen - v.media) / v.media) : '—']).reverse()} />
+          filas={v.tramos.map((x, k) => [nombreTramo(k), volumenTexto(x.volumen), v.media > 0 && !x.enCurso ? porcentaje((x.volumen - v.media) / v.media) : '—']).reverse()} />
       }
     >
       <Leyenda items={[
@@ -347,7 +346,7 @@ function Musculos({ historial, rango }: { historial: Sesion[]; rango: Rango }) {
   const filas = useMemo(() => musculosEnRango(historial, rango), [historial, rango]);
   if (!filas.length) {
     return (
-      <section className="tarjeta aparecer" aria-labelledby="pg-mus-t">
+      <section className="tarjeta" aria-labelledby="pg-mus-t">
         <h2 className="h2" id="pg-mus-t">Series por grupo muscular</h2>
         <p className="suave pg-sin-margen">No hay series hechas en este periodo.</p>
       </section>
@@ -411,7 +410,7 @@ function Mejorados({ historial, rango, durante: cuando }: { historial: Sesion[];
   const lista = useMemo(() => masMejorados(historial, rango), [historial, rango]);
   if (!lista.length) {
     return (
-      <section className="tarjeta aparecer" aria-labelledby="pg-mej-t">
+      <section className="tarjeta" aria-labelledby="pg-mej-t">
         <h2 className="h2" id="pg-mej-t">Lo que más ha mejorado</h2>
         <p className="suave pg-sin-margen">
           Aún no hay ejercicios con mejora {cuando}. Hace falta repetir un ejercicio al menos dos veces en el periodo.
@@ -451,7 +450,7 @@ function Records({ historial, hoy }: { historial: Sesion[]; hoy: Date }) {
   if (!lista.length) return null;
   const visibles = todos ? lista : lista.slice(0, MAX_RECORDS);
   return (
-    <section className="tarjeta aparecer pg-records" aria-labelledby="pg-rec-t">
+    <section className="tarjeta pg-records" aria-labelledby="pg-rec-t">
       <h2 className="h2" id="pg-rec-t">Mejores marcas</h2>
       <ul className="lista pg-lista">
         {visibles.map((r) => (
@@ -505,7 +504,7 @@ function Compra({ estado, precios: ep, ir }: { estado: Estado; precios: EstadoPr
   }
   if (!comp) {
     return (
-      <section className="tarjeta aparecer" aria-labelledby="pg-compra-t">
+      <section className="tarjeta" aria-labelledby="pg-compra-t">
         <h2 className="h2" id="pg-compra-t">Coste de la compra</h2>
         <p className="suave pg-sin-margen">No se han podido cargar los precios. Vuelve a intentarlo cuando tengas conexión.</p>
       </section>
@@ -514,7 +513,7 @@ function Compra({ estado, precios: ep, ir }: { estado: Estado; precios: EstadoPr
   const { filas, productos, comun, modo } = comp;
   if (!productos || !filas.length) {
     return (
-      <section className="tarjeta aparecer" aria-labelledby="pg-compra-t">
+      <section className="tarjeta" aria-labelledby="pg-compra-t">
         <h2 className="h2" id="pg-compra-t">Coste de la compra</h2>
         <p className="suave pg-sin-margen">
           {productos ? 'No hay precios de tus supermercados activos.' : 'Tu plan de comidas de esta semana no tiene productos que comprar.'}

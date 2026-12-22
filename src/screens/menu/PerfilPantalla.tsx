@@ -1,10 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Icono, Segmentos } from '../../components/comunes.tsx';
+import { CabeceraPagina, Icono, Segmentos } from '../../components/comunes.tsx';
 import { MOMENTOS } from '../../data/recetas.ts';
 import { ESTILOS, RACIONES_MAX, RACIONES_MIN, type Estilo } from '../../lib/nutricion.ts';
 import { generarPlan } from '../../lib/plan.ts';
 import type { PropsPantalla } from '../tipos.ts';
-import { CabeceraPagina, comportamientoScroll } from './comun.tsx';
+import { comportamientoScroll } from './comun.tsx';
 import {
   alternarEvitar, borradorAPerfil, cambiaPlan, CLAVE_BORRADOR, hayCambios, ingredientesPorSeccion, leerBorrador,
   limitarRaciones, momentosSinRecetas, perfilABorrador, textoMarcados, type Borrador,
@@ -31,7 +31,7 @@ function guardarBorrador(b: Borrador | null) {
 const GRUPOS = ingredientesPorSeccion();
 const NOMBRE_MOMENTO = Object.fromEntries(MOMENTOS.map((m) => [m.id, m.nombre.toLowerCase()]));
 
-export default function PerfilPantalla({ estado, actualizar, volver }: PropsPantalla) {
+export default function PerfilPantalla({ estado, actualizar, volver, atras }: PropsPantalla) {
   const guardado = estado.perfil;
   const [inicio] = useState(() => {
     const b = leerBorradorGuardado();
@@ -97,7 +97,7 @@ export default function PerfilPantalla({ estado, actualizar, volver }: PropsPant
 
   return (
     <>
-      <CabeceraPagina titulo="Mis preferencias" ante={estado.perfilConfigurado ? 'Comidas y compra' : 'Primeros pasos'} onAtras={salir} />
+      <CabeceraPagina titulo="Mis preferencias" ante={estado.perfilConfigurado ? 'Comidas y compra' : 'Primeros pasos'} atras={atras} onAtras={salir} />
 
       {recuperado && (
         <div className="aviso fila aparecer" role="status">

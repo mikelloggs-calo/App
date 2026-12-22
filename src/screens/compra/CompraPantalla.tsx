@@ -1,5 +1,7 @@
 import { memo, useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Cabecera, Esqueleto, Icono } from '../../components/comunes.tsx';
+import { Modal, TituloHoja, useModal } from '../../components/Hoja.tsx';
+import { avisar } from '../../lib/avisos.ts';
 import {
   claveEleccion,
   eleccionDe,
@@ -32,7 +34,6 @@ import {
   type Comparativa,
   type ResumenSemana,
 } from './calculos.ts';
-import Confirmacion from './Confirmacion.tsx';
 import './compra.css';
 
 const nombreCadena = (precios: Precios | null, id: string) => precios?.cadenas.find((c) => c.id === id)?.nombre ?? id;
@@ -60,7 +61,7 @@ function Foto({ src }: { src: string }) {
   const [fallo, setFallo] = useState(false);
   if (fallo) return null;
   return (
-    <img src={src} alt="" width={44} height={44} className="cp-foto" loading="lazy" decoding="async"
+    <img src={src} alt="" width={38} height={38} className="cp-foto" loading="lazy" decoding="async"
       referrerPolicy="no-referrer" onError={() => setFallo(true)} />
   );
 }
@@ -97,7 +98,12 @@ export default function CompraPantalla({ estado, actualizar, precios: estadoPrec
     [actualizar, cadena],
   );
   const cambiarCadena = useCallback((c: string) => actualizar({ cadena: c }), [actualizar]);
-  const [confirmarNueva, setConfirmarNueva] = useState(false);
+  const [comparando, setComparando] = useState(false);
+  const empezarDeCero = () => {
+    const antes = { marcados, extras };
+    actualizar((e) => nuevaCompra(e));
+    avisar('Nueva compra empezada', () => actualizar(antes));
+  };
   const hayMarcas = resumen.comprados > 0 || extras.some((x) => marcados[x.id]);
 
   return (
@@ -117,7 +123,8 @@ export default function CompraPantalla({ estado, actualizar, precios: estadoPrec
 
       {cargando ? (
         <div className="cp-selector-carga" aria-hidden="true">
-          <Esqueleto alto={40} ancho="100%" radio={999} />
+          <Esqueleto alto={44} ancho="100%" radio={999} />
+          <Esqueleto alto={12} ancho={170} />
         </div>
       ) : (
         precios && <SelectorCadena precios={precios} cadena={cadena} onCadena={cambiarCadena} />
@@ -131,8 +138,18 @@ export default function CompraPantalla({ estado, actualizar, precios: estadoPrec
       ) : (
         <>
           <TarjetaResumen resumen={resumen} nombre={nombreCadena(precios, cadena)} conPrecios={!!precios} cargando={cargando} />
-          {cargando && estado.cadenasActivas.length > 1 && <EsqueletoComparativa />}
-          {comp && <TarjetaComparativa comp={comp} cadena={cadena} total={lineas.length} onCadena={cambiarCadena} />}
+          {(comp || (cargando && estado.cadenasActivas.length > 1)) && (
+            <button type="button" className="tarjeta cp-comparar pulsable" disabled={!comp} onClick={() => setComparando(true)}>
+              <span className="cp-comparar-icono" aria-hidden="true"><Icono nombre="tienda" /></span>
+              <span className="cp-comparar-texto">
+                <b>Comparar supermercados</b>
+                {comp
+                  ? <small>{textoComparar(comp)}</small>
+                  : <Esqueleto alto={12} ancho="70%" />}
+              </span>
+              <Icono nombre="adelante" tam={20} />
+            </button>
+          )}
           {precios && !varias && <SoloUnaCadena nombre={nombreCadena(precios, cadena)} ir={ir} />}
           {secciones.map((s) => (
             <SeccionLista key={s.seccion} seccion={s.seccion} lineas={s.lineas} marcados={marcados} elecciones={elecciones}
@@ -143,20 +160,15 @@ export default function CompraPantalla({ estado, actualizar, precios: estadoPrec
 
       <Extras extras={extras} marcados={marcados} actualizar={actualizar} onMarcar={alternar} />
 
-      {confirmarNueva ? (
-        <Confirmacion texto="¿Empezar una nueva compra? Se desmarcará todo y se borrarán los artículos extra que ya hayas marcado."
-          si="Empezar de cero" onNo={() => setConfirmarNueva(false)}
-          onSi={() => {
-            actualizar((e) => nuevaCompra(e));
-            setConfirmarNueva(false);
-          }} />
-      ) : (
-        <button type="button" className="boton borde pulsable" disabled={!hayMarcas} onClick={() => setConfirmarNueva(true)}>
-          <Icono nombre="cambiar" tam={18} /> Nueva compra
-        </button>
-      )}
+      <button type="button" className="boton borde" disabled={!hayMarcas} onClick={empezarDeCero}>
+        <Icono nombre="cambiar" tam={18} /> Nueva compra
+      </button>
 
       {precios && <Fuente precios={precios} />}
+
+      {comparando && comp && (
+        <HojaComparativa comp={comp} cadena={cadena} total={lineas.length} onCadena={cambiarCadena} onCerrar={() => setComparando(false)} />
+      )}
     </>
   );
 }
@@ -198,7 +210,7 @@ const TarjetaResumen = memo(function TarjetaResumen({ resumen, nombre, conPrecio
   return (
     <section className="cp-resumen superficie-acento" aria-label="Resumen de la compra">
       {cargando ? (
-        <div className="cp-resumen-cifras" aria-hidden="true">
+        <div className="cp-resumen-cifras cp-resumen-carga" aria-hidden="true">
           <Esqueleto alto={14} ancho="55%" className="cp-esq-claro" />
           <Esqueleto alto={34} ancho={140} className="cp-esq-claro" />
           <Esqueleto alto={14} ancho="40%" className="cp-esq-claro" />
@@ -224,9 +236,9 @@ const TarjetaResumen = memo(function TarjetaResumen({ resumen, nombre, conPrecio
         <span style={{ transform: `scaleX(${pct})` }} />
       </div>
       <p className="cp-sin-margen cp-resumen-pie">
-        <span className="num">{comprados} de {productos}</span> productos en el carro
+        <span className="num">{comprados} de {productos}</span> en el carro
         {conPrecios && resumen.sinPrecio.length > 0 &&
-          ` · ${resumen.sinPrecio.length} sin precio en ${nombre} (no suman)`}
+          ` · ${resumen.sinPrecio.length} sin precio, no ${resumen.sinPrecio.length === 1 ? 'suma' : 'suman'}`}
       </p>
       {cargando && <span className="solo-lector" role="status">Cargando los precios del día</span>}
     </section>
@@ -235,14 +247,10 @@ const TarjetaResumen = memo(function TarjetaResumen({ resumen, nombre, conPrecio
 
 // ---------------------------------------------------------------- Comparativa
 
-function EsqueletoComparativa() {
-  return (
-    <div className="tarjeta cp-comp" aria-hidden="true">
-      <Esqueleto alto={20} ancho="70%" />
-      <Esqueleto alto={14} ancho="90%" />
-      {[0, 1, 2].map((i) => <Esqueleto key={i} alto={58} radio={14} />)}
-    </div>
-  );
+/** Lo que se gana comparando, en una línea. */
+function textoComparar(comp: Comparativa): string {
+  const a = comp.ahorro?.importe ?? 0;
+  return a >= 0.01 ? `Repartiéndola ahorras ${euros(a)}` : 'La tienda elegida ya es la más barata';
 }
 
 function SoloUnaCadena({ nombre, ir }: { nombre: string; ir: (d: Destino) => void }) {
@@ -260,9 +268,11 @@ function SoloUnaCadena({ nombre, ir }: { nombre: string; ir: (d: Destino) => voi
   );
 }
 
-const TarjetaComparativa = memo(function TarjetaComparativa({ comp, cadena, total, onCadena }: {
-  comp: Comparativa; cadena: string; total: number; onCadena: (c: string) => void;
+function HojaComparativa({ comp, cadena, total, onCadena, onCerrar }: {
+  comp: Comparativa; cadena: string; total: number; onCadena: (c: string) => void; onCerrar: () => void;
 }) {
+  const control = useModal(onCerrar);
+  const idTitulo = useId();
   const { baratoCompleto, maximo } = useMemo(() => {
     let barato: { id: string; total: number } | null = null;
     let max = 0;
@@ -274,38 +284,14 @@ const TarjetaComparativa = memo(function TarjetaComparativa({ comp, cadena, tota
   }, [comp, total]);
 
   return (
-    <section className="tarjeta cp-comp" aria-labelledby="cp-comparativa">
-      <h2 className="h2" id="cp-comparativa">Comparativa</h2>
-      <p className="cp-sin-margen suave pequeno cp-parrafo">
-        Toda la semana con el producto más barato de cada tienda. Toca una para usar sus precios.
-      </p>
-      <ul className="cp-cadenas">
-        {comp.cadenas.map((c) => (
-          <li key={c.id}>
-            <button type="button" className="cp-cadena pulsable" aria-pressed={c.id === cadena} onClick={() => onCadena(c.id)}>
-              <span className="cp-cadena-fila">
-                <b>{c.nombre}</b>
-                <b className="num">{c.encontrados ? euros(c.total) : '—'}</b>
-              </span>
-              <span className="cp-cadena-barra" aria-hidden="true">
-                <span style={{ transform: `scaleX(${maximo ? c.total / maximo : 0})` }} />
-              </span>
-              <span className="cp-cadena-fila suave pequeno">
-                <span>
-                  {c.encontrados} de {total} productos
-                </span>
-                {c.id === baratoCompleto && <span className="chip acento cp-chip">La más barata con todo</span>}
-              </span>
-              {c.faltan.length > 0 && (
-                <span className="suave pequeno cp-faltan">
-                  Falta: {c.faltan.length > 6 ? `${c.faltan.slice(0, 6).join(', ')} y ${c.faltan.length - 6} más` : c.faltan.join(', ')}
-                </span>
-              )}
-            </button>
-          </li>
-        ))}
-      </ul>
-
+    <Modal control={control} aria-labelledby={idTitulo}>
+      <div className="hoja-cabecera">
+        <TituloHoja id={idTitulo} onCerrar={() => control.cerrar()}>Comparar supermercados</TituloHoja>
+        <p className="cp-sin-margen suave cp-parrafo">
+          Toda la semana con el producto más barato. Toca una tienda para usar sus precios.
+        </p>
+      </div>
+      <div className="hoja-cuerpo cp-comp-cuerpo">
       <div className="cp-optima">
         <p className="cp-sin-margen cp-optima-titulo">
           <span>Cesta óptima</span>
@@ -333,9 +319,37 @@ const TarjetaComparativa = memo(function TarjetaComparativa({ comp, cadena, tota
           ))}
         </ul>
       </div>
-    </section>
+
+      <ul className="cp-cadenas">
+        {comp.cadenas.map((c) => (
+          <li key={c.id}>
+            <button type="button" className="cp-cadena pulsable" aria-pressed={c.id === cadena} onClick={() => onCadena(c.id)}>
+              <span className="cp-cadena-fila">
+                <b>{c.nombre}</b>
+                <b className="num">{c.encontrados ? euros(c.total) : '—'}</b>
+              </span>
+              <span className="cp-cadena-barra" aria-hidden="true">
+                <span style={{ transform: `scaleX(${maximo ? c.total / maximo : 0})` }} />
+              </span>
+              <span className="cp-cadena-fila suave pequeno">
+                <span>
+                  {c.encontrados} de {total} productos
+                </span>
+                {c.id === baratoCompleto && <span className="chip acento cp-chip">La más barata con todo</span>}
+              </span>
+              {c.faltan.length > 0 && (
+                <span className="suave pequeno cp-faltan">
+                  Falta: {c.faltan.length > 6 ? `${c.faltan.slice(0, 6).join(', ')} y ${c.faltan.length - 6} más` : c.faltan.join(', ')}
+                </span>
+              )}
+            </button>
+          </li>
+        ))}
+      </ul>
+      </div>
+    </Modal>
   );
-});
+}
 
 // ---------------------------------------------------------------- Lista por secciones
 
@@ -451,8 +465,9 @@ const Articulo = memo(function Articulo({ linea, marcado, eleccion, precios, cad
       </div>
 
       {cargando && (
-        <div className="cp-sangria" aria-hidden="true">
-          <Esqueleto alto={56} radio={12} />
+        <div className="cp-sangria cp-producto-carga" aria-hidden="true">
+          <Esqueleto alto={14} ancho="62%" />
+          <Esqueleto alto={12} ancho="44%" />
         </div>
       )}
 
@@ -466,8 +481,7 @@ const Articulo = memo(function Articulo({ linea, marcado, eleccion, precios, cad
             {p.foto && <Foto key={p.foto} src={p.foto} />}
             <span className="cp-texto">
               <span className="cp-producto-nombre">{p.nombre}</span>
-              <span className="suave pequeno">{detalleProducto(p, linea.id)}</span>
-              {envases && <span className="suave pequeno">{envases}</span>}
+              <span className="suave pequeno">{envases ?? detalleProducto(p, linea.id)}</span>
             </span>
             <span className="solo-lector">{abierto ? 'Ocultar alternativas' : 'Ver alternativas'}</span>
             {FLECHA}
@@ -545,7 +559,6 @@ const Extras = memo(function Extras({ extras, marcados, actualizar, onMarcar }: 
   extras: Extra[]; marcados: Record<string, boolean>; actualizar: Actualizar; onMarcar: (id: string) => void;
 }) {
   const [texto, setTexto] = useState('');
-  const [confirmar, setConfirmar] = useState(false);
   const idCampo = useId();
   const idTitulo = useId();
   const marcadosExtra = extras.filter((x) => marcados[x.id]).length;
@@ -558,12 +571,15 @@ const Extras = memo(function Extras({ extras, marcados, actualizar, onMarcar }: 
     actualizar((s) => ({ extras: [...s.extras, extra] }));
     setTexto('');
   };
-  const borrar = (id: string) =>
+  const deshacer = () => actualizar({ extras, marcados });
+  const borrar = ({ id, nombre }: Extra) => {
     actualizar((s) => {
       const m = { ...s.marcados };
       delete m[id];
       return { extras: s.extras.filter((x) => x.id !== id), marcados: m };
     });
+    avisar(`«${nombre.length > 28 ? `${nombre.slice(0, 27)}…` : nombre}» quitado`, deshacer);
+  };
 
   return (
     <section className="cp-seccion" aria-labelledby={idTitulo}>
@@ -589,26 +605,21 @@ const Extras = memo(function Extras({ extras, marcados, actualizar, onMarcar }: 
                     <span className="cp-nombre">{x.nombre}</span>
                   </span>
                 </button>
-                <button type="button" className="icono-boton cp-borrar" aria-label={`Borrar ${x.nombre}`} onClick={() => borrar(x.id)}>
+                <button type="button" className="icono-boton cp-borrar" aria-label={`Borrar ${x.nombre}`} onClick={() => borrar(x)}>
                   <Icono nombre="papelera" tam={20} />
                 </button>
               </li>
             ))}
           </ul>
         )}
-        {marcadosExtra > 0 &&
-          (confirmar ? (
-            <Confirmacion texto={`¿Quitar de la lista ${marcadosExtra === 1 ? 'el artículo marcado' : `los ${marcadosExtra} artículos marcados`}?`}
-              si="Quitar" onNo={() => setConfirmar(false)}
-              onSi={() => {
-                actualizar((e) => quitarExtrasMarcados(e));
-                setConfirmar(false);
-              }} />
-          ) : (
-            <button type="button" className="boton peligro" onClick={() => setConfirmar(true)}>
-              <Icono nombre="papelera" tam={18} /> Quitar marcados
-            </button>
-          ))}
+        {marcadosExtra > 0 && (
+          <button type="button" className="boton peligro" onClick={() => {
+            actualizar((e) => quitarExtrasMarcados(e));
+            avisar(marcadosExtra === 1 ? 'Artículo quitado' : `${marcadosExtra} artículos quitados`, deshacer);
+          }}>
+            <Icono nombre="papelera" tam={18} /> Quitar marcados
+          </button>
+        )}
       </div>
     </section>
   );

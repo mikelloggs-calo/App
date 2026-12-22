@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { Icono } from '../../components/comunes.tsx';
+import { Modal, TituloHoja, useModal } from '../../components/Hoja.tsx';
 import { EJERCICIOS_POR_ID } from '../../data/ejercicios.ts';
 import { MOVIMIENTOS, type Equipo } from '../../data/movimientos.ts';
 import { enlaceVideos, tecnicaDe } from '../../data/tecnica.ts';
@@ -8,7 +9,6 @@ import { Mancu3D } from './demostracion/Mancu3D.tsx';
 import type { MusculoFigura } from './demostracion/figura.ts';
 import type { Musculo } from '../../data/ejercicios.ts';
 import { varianteDe } from './demostracion/variantes.ts';
-import { useDialogoAnimado } from './movimiento.ts';
 import './entreno.css';
 
 const MATERIAL: Record<Equipo, string> = {
@@ -27,7 +27,8 @@ const ZONA: Record<Musculo, MusculoFigura> = {
 
 /** Hoja con cómo se hace un ejercicio: animación, pasos, errores frecuentes y enlace a vídeos. */
 export default function FichaEjercicio({ ejercicioId, onCerrar }: { ejercicioId: string; onCerrar: () => void }) {
-  const { props, cerrar } = useDialogoAnimado(onCerrar);
+  const control = useModal(onCerrar);
+  const { cerrar } = control;
   const idTitulo = useId();
   const info = EJERCICIOS_POR_ID[ejercicioId];
   const nombre = info?.nombre ?? ejercicioId;
@@ -36,12 +37,9 @@ export default function FichaEjercicio({ ejercicioId, onCerrar }: { ejercicioId:
   const tecnica = tecnicaDe(ejercicioId);
 
   return (
-    <dialog {...props} className="hoja-entreno ficha" aria-labelledby={idTitulo}>
+    <Modal control={control} className="ficha alta" aria-labelledby={idTitulo}>
       <div className="hoja-cabecera">
-        <div className="fila">
-          <h2 id={idTitulo} className="hoja-titulo">{nombre}</h2>
-          <button type="button" className="enlace" onClick={() => cerrar()}>Cerrar</button>
-        </div>
+        <TituloHoja id={idTitulo} onCerrar={() => cerrar()}>{nombre}</TituloHoja>
         {info && (
           <p className="suave sin-margen">
             {info.musculo}{mov ? ` · ${MATERIAL[mov.equipo]}` : ''}
@@ -84,6 +82,6 @@ export default function FichaEjercicio({ ejercicioId, onCerrar }: { ejercicioId:
           normal), para y prueba con menos peso o con otro ejercicio.
         </p>
       </div>
-    </dialog>
+    </Modal>
   );
 }

@@ -40,7 +40,6 @@
 }
 
 .pg-secciones { display: flex; flex-direction: column; gap: 14px; }
-.pg-volver { margin: -8px 0 -8px -12px; align-self: flex-start; }
 .pg-sin-margen { margin: 0; line-height: 1.5; }
 .pg-grupo { margin-top: 10px; }
 .pg-mayus::first-letter { text-transform: uppercase; }
@@ -71,8 +70,8 @@
 
 .pg-selector { display: flex; flex-direction: column; gap: 4px; }
 .pg-selector select {
-  min-height: 44px; width: 100%; padding: 0 12px; font-size: 16px; color: var(--tinta);
-  background: var(--tarjeta-2); border: 1px solid var(--linea); border-radius: var(--radio-sm);
+  min-height: 44px; width: 100%; padding: 0 34px 0 12px; font-size: 16px; color: var(--tinta);
+  background-color: var(--tarjeta-2); border: 1px solid var(--linea); border-radius: var(--radio-sm);
 }
 
 /* Lectura del punto elegido (hace de "tooltip" fijo: los valores primero) */

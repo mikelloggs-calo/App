@@ -1,7 +1,5 @@
 /* Ajustes: tema y supermercados. Solo tokens del sistema (claro y oscuro). */
 
-.aj-cabecera { display: flex; flex-direction: column; align-items: flex-start; }
-.aj-atras { margin-left: -10px; padding: 0 10px 0 4px; font-size: 16px; }
 
 .aj-grupo { display: flex; flex-direction: column; gap: 7px; }
 .aj-grupo-titulo { margin: 6px 16px 0; font-size: 13px; font-weight: 600; color: var(--suave); letter-spacing: -0.003em; }

@@ -1,10 +1,10 @@
 import { useDeferredValue, useId, useMemo, useState } from 'react';
 import { Icono } from '../../components/comunes.tsx';
+import { Modal, TituloHoja, useModal } from '../../components/Hoja.tsx';
 import type { Musculo } from '../../data/ejercicios.ts';
 import { buscarEjercicios } from '../../lib/entreno.ts';
 import { reloj } from '../../lib/estado.ts';
 import { VerFicha } from './VerFicha.tsx';
-import { useDialogoAnimado } from './movimiento.ts';
 import './entreno.css';
 
 /**
@@ -18,7 +18,8 @@ export function SelectorEjercicio({ titulo = 'Añadir ejercicio', yaAnadidos = [
   onElegir: (id: string) => void;
   onCerrar: () => void;
 }) {
-  const { props, cerrar } = useDialogoAnimado(onCerrar);
+  const control = useModal(onCerrar);
+  const { cerrar } = control;
   const [busqueda, setBusqueda] = useState('');
   const [musculo, setMusculo] = useState<Musculo | null>(null);
   const [viendo, setViendo] = useState<string | null>(null);
@@ -31,12 +32,9 @@ export function SelectorEjercicio({ titulo = 'Añadir ejercicio', yaAnadidos = [
   const ya = new Set(yaAnadidos);
 
   return (
-    <dialog {...props} className="hoja-entreno" aria-labelledby={idTitulo}>
+    <Modal control={control} className="alta" aria-labelledby={idTitulo}>
       <div className="hoja-cabecera">
-        <div className="fila">
-          <h2 id={idTitulo} className="hoja-titulo">{titulo}</h2>
-          <button type="button" className="enlace" onClick={() => cerrar()}>Cerrar</button>
-        </div>
+        <TituloHoja id={idTitulo} onCerrar={() => cerrar()}>{titulo}</TituloHoja>
         <label htmlFor={idBuscar} className="solo-lector">Buscar ejercicio</label>
         <input id={idBuscar} className="entrada" type="search" placeholder="Buscar por nombre o músculo"
           autoComplete="off" enterKeyHint="search" value={busqueda} onChange={(e) => setBusqueda(e.currentTarget.value)} />
@@ -83,6 +81,6 @@ export function SelectorEjercicio({ titulo = 'Añadir ejercicio', yaAnadidos = [
         ))}
       </div>
       {viendo && <VerFicha ejercicioId={viendo} onCerrar={() => setViendo(null)} />}
-    </dialog>
+    </Modal>
   );
 }

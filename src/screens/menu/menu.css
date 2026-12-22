@@ -1,8 +1,5 @@
 /* Estilos propios de Menú, Perfil y Copia de seguridad. Solo tokens del tema: sin colores fijos. */
 
-/* ---- Cabecera de página ---- */
-.menu-cabecera { display: flex; flex-direction: column; align-items: flex-start; }
-.menu-atras { margin-left: -10px; padding: 0 10px 0 4px; font-size: 16px; }
 .menu-parrafo { margin: 0; line-height: 1.5; }
 
 /* ---- Grupos de ajustes (estilo iOS) ---- */

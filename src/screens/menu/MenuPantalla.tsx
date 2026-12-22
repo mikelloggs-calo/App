@@ -62,7 +62,7 @@ export default function MenuPantalla({ estado, precios, ir }: PropsPantalla) {
     <>
       <Cabecera titulo="Menú" />
 
-      <div className="menu-grupos aparecer-escalonado">
+      <div className="menu-grupos">
         {perfilConfigurado ? (
           <section className="menu-grupo" aria-label="Mis preferencias" style={{ '--i': 0 } as CSSProperties}>
             <button type="button" className="menu-perfil" onClick={() => ir('perfil')}>
@@ -104,7 +104,7 @@ export default function MenuPantalla({ estado, precios, ir }: PropsPantalla) {
               <summary className="menu-fila">
                 <ContenidoFila icono="info" tono="neutro" titulo="Acerca de" detalle="Privacidad, precios y recetas" />
               </summary>
-              <div className="menu-acerca aparecer">
+              <div className="menu-acerca">
                 <div className="menu-acerca-bloque">
                   <IconoMenu nombre="escudo" tam={18} />
                   <p>

@@ -55,22 +55,6 @@ export function ContenidoFila({ icono, tono, titulo, detalle, chevron = true }: 
   );
 }
 
-/** Botón "atrás" + título de una página a pantalla completa. */
-export function CabeceraPagina({ titulo, ante, onAtras, textoAtras = 'Menú' }: {
-  titulo: string; ante?: ReactNode; onAtras: () => void; textoAtras?: string;
-}) {
-  return (
-    <div className="menu-cabecera">
-      <button type="button" className="enlace menu-atras" onClick={onAtras}>
-        <Icono nombre="atras" />
-        {textoAtras}
-      </button>
-      {ante && <p className="antetitulo">{ante}</p>}
-      <h1 className="titulo">{titulo}</h1>
-    </div>
-  );
-}
-
 /** Desplazamiento suave salvo con movimiento reducido. */
 export function comportamientoScroll(): ScrollBehavior {
   return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';

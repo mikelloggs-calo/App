@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Cabecera, Icono } from '../../components/comunes.tsx';
+import { CabeceraPagina, Icono } from '../../components/comunes.tsx';
 import { EJERCICIOS_POR_ID, type Rutina } from '../../data/ejercicios.ts';
 import { ajustarObjetivo, borrarRutina, LIMITES, moverEjercicio, nuevaRutina, type Sesion } from '../../lib/entreno.ts';
 import { DIAS } from '../../lib/estado.ts';
+import { avisar } from '../../lib/avisos.ts';
 import type { PropsPantalla } from '../tipos.ts';
 import { useConfirmar } from './Confirmar.tsx';
 import { useFlip } from './movimiento.ts';
@@ -12,7 +13,7 @@ import { VerFicha } from './VerFicha.tsx';
 import { sustituirEnRutina } from '../../lib/sustitutos.ts';
 import './entreno.css';
 
-export default function RutinasPantalla({ estado, actualizar, volver }: PropsPantalla) {
+export default function RutinasPantalla({ estado, actualizar, volver, atras }: PropsPantalla) {
   const [abierta, setAbierta] = useState<string | null>(null);
   const [recienCreada, setRecienCreada] = useState<string | null>(null);
   const [dialogo, preguntar] = useConfirmar();
@@ -44,10 +45,7 @@ export default function RutinasPantalla({ estado, actualizar, volver }: PropsPan
 
   return (
     <>
-      <button type="button" className="enlace volver-entreno" onClick={volver}>
-        <Icono nombre="atras" tam={20} /> Entreno
-      </button>
-      <Cabecera titulo="Rutinas y semana" />
+      <CabeceraPagina titulo="Rutinas y semana" atras={atras} onAtras={volver} />
 
       <h2 className="etiqueta">Semana de entreno</h2>
       <section className="tarjeta semana" aria-label="Rutina de cada día">
@@ -59,7 +57,7 @@ export default function RutinasPantalla({ estado, actualizar, volver }: PropsPan
             return (
               <li key={dia} className="fila dia-semana">
                 <label htmlFor={id}>{dia}</label>
-                <select id={id} className={`entrada${existe ? '' : ' descanso-opcion'}`} value={existe ? valor : ''}
+                <select id={id} className={existe ? undefined : 'descanso-opcion'} value={existe ? valor : ''}
                   onChange={(e) => {
                     const v = e.currentTarget.value || null;
                     actualizar((st) => ({ semana: Array.from({ length: 7 }, (_, k) => (k === i ? v : st.semana[k] ?? null)) }));
@@ -139,7 +137,7 @@ function EditorRutina({ rutina, historial, abierta, enfocarNombre, onAbrir, onCa
       </button>
 
       {abierta && (
-        <div id={idPanel} className="panel-rutina aparecer">
+        <div id={idPanel} className="panel-rutina">
           <label className="campo">
             Nombre
             <input ref={nombreRef} type="text" value={rutina.nombre} maxLength={40} autoComplete="off"
@@ -176,7 +174,10 @@ function EditorRutina({ rutina, historial, abierta, enfocarNombre, onAbrir, onCa
                         <Icono nombre="cambiar" tam={20} />
                       </button>
                       <button type="button" className="icono-boton peligro-icono" aria-label={`Quitar ${nombre}`}
-                        onClick={() => onCambiar((r) => ({ ...r, ejercicios: r.ejercicios.filter((_, k) => k !== i) }))}>
+                        onClick={() => {
+                          onCambiar((r) => ({ ...r, ejercicios: r.ejercicios.filter((_, k) => k !== i) }));
+                          avisar(`${nombre} quitado`, () => onCambiar((r) => ({ ...r, ejercicios: r.ejercicios.toSpliced(i, 0, x) })));
+                        }}>
                         <Icono nombre="papelera" tam={20} />
                       </button>
                     </div>

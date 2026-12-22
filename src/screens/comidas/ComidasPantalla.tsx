@@ -3,6 +3,7 @@ import { Cabecera, Esqueleto, Icono, SelectorDias } from '../../components/comun
 import { INGREDIENTES_POR_ID } from '../../data/ingredientes.ts';
 import type { Momento } from '../../data/recetas.ts';
 import { euros, type Precios } from '../../lib/compra.ts';
+import { avisar } from '../../lib/avisos.ts';
 import { DIAS, hoyIndice, LETRAS } from '../../lib/estado.ts';
 import {
   ajustarPlan,
@@ -31,12 +32,11 @@ export default function ComidasPantalla({ estado, actualizar, precios, ir }: Pro
 
   // Si has cambiado de estilo, de número de comidas o de alimentos a evitar, se sustituyen
   // solo las recetas que ya no encajan.
-  const [rehecho, setRehecho] = useState(false);
   useEffect(() => {
     const ajustado = ajustarPlan(plan, perfil.estilo, perfil.comidasDia, perfil.evitar);
     if (!ajustado) return;
     actualizar({ plan: ajustado });
-    setRehecho(true);
+    avisar('Recetas adaptadas a tus preferencias');
   }, [plan, perfil, actualizar]);
 
   const diaCalc = useMemo(() => calcularDia(plan[dia] ?? {}, momentos, perfil.raciones), [plan, dia, momentos, perfil.raciones]);
@@ -53,23 +53,26 @@ export default function ComidasPantalla({ estado, actualizar, precios, ir }: Pro
   }, [dia]);
 
   const cambiarReceta = useCallback(
-    (m: Momento) =>
+    (m: Momento) => {
+      const antes = plan;
       actualizar((e) => ({
         plan: Array.from({ length: 7 }, (_, i) => {
           const d = { ...(e.plan[i] ?? {}) };
           if (i === dia) d[m] = siguienteReceta(d[m], m, e.perfil.estilo, e.perfil.evitar);
           return d;
         }),
-      })),
-    [actualizar, dia],
+      }));
+      avisar('Receta cambiada', () => actualizar({ plan: antes }));
+    },
+    [actualizar, dia, plan],
   );
-  const regenerar = useCallback(
-    () =>
-      actualizar((e) => ({
-        plan: generarPlan(e.perfil.estilo, e.perfil.comidasDia, 1 + Math.floor(Math.random() * 1e6), e.perfil.evitar),
-      })),
-    [actualizar],
-  );
+  const regenerar = useCallback(() => {
+    const antes = plan;
+    actualizar((e) => ({
+      plan: generarPlan(e.perfil.estilo, e.perfil.comidasDia, 1 + Math.floor(Math.random() * 1e6), e.perfil.evitar),
+    }));
+    avisar('Semana nueva lista', () => actualizar({ plan: antes }));
+  }, [actualizar, plan]);
 
   const fecha = new Date(lunes);
   fecha.setDate(lunes.getDate() + dia);
@@ -88,12 +91,6 @@ export default function ComidasPantalla({ estado, actualizar, precios, ir }: Pro
             Mis preferencias
           </button>
         </div>
-      )}
-
-      {rehecho && (
-        <p className="aviso cm-sin-margen" role="status">
-          Hemos cambiado las recetas que ya no encajaban con tus preferencias.
-        </p>
       )}
 
       {precios.error && !p && (
@@ -127,16 +124,17 @@ export default function ComidasPantalla({ estado, actualizar, precios, ir }: Pro
           )}
         </section>
         {cargando && <span className="solo-lector" role="status">Cargando los precios del día</span>}
-        {nota && <p className="cm-sin-margen suave pequeno cm-nota">{nota}</p>}
 
         {diaCalc.comidas.length === 0 ? (
           <p className="vacio tarjeta">No hay recetas para este día. Regenera la semana o revisa los alimentos a evitar.</p>
         ) : (
           diaCalc.comidas.map((c) => (
-            <TarjetaComida key={c.momento} comida={c} raciones={perfil.raciones} precios={p} cargando={cargando}
+            <TarjetaComida key={c.momento} comida={c} precios={p} cargando={cargando}
               coste={costes?.comidas[c.momento] ?? null} onCambiar={cambiarReceta} />
           ))
         )}
+        {/* Debajo de las recetas: llega con los precios y arriba empujaría todo lo demás. */}
+        {nota && <p className="cm-sin-margen suave pequeno cm-nota">{nota}</p>}
       </div>
 
       <Semana
@@ -167,9 +165,8 @@ function notaCostes(c: CosteLista, p: Precios, cadena: string): string | null {
 
 // ---------------------------------------------------------------- Tarjeta de comida
 
-const TarjetaComida = memo(function TarjetaComida({ comida, raciones, precios, cargando, coste, onCambiar }: {
+const TarjetaComida = memo(function TarjetaComida({ comida, precios, cargando, coste, onCambiar }: {
   comida: ComidaDelDia;
-  raciones: number;
   precios: Precios | null;
   cargando: boolean;
   coste: CosteLista | null;
@@ -200,11 +197,14 @@ const TarjetaComida = memo(function TarjetaComida({ comida, raciones, precios, c
         ) : (
           coste && <span className="num cm-coste-comida" aria-label={`Coste: ${euros(coste.total)}`}>{euros(coste.total)}</span>
         )}
+        <button type="button" className="icono-boton cm-cambiar" onClick={() => onCambiar(momento)}
+          aria-label={`Cambiar receta de ${conArticulo(momento)}`}>
+          <Icono nombre="cambiar" tam={20} />
+        </button>
       </div>
 
       <div key={receta.id} className={cambiada ? 'cm-receta cm-receta-nueva' : 'cm-receta'}>
         <h3 className="cm-nombre-receta" id={idTitulo}>{receta.nombre}</h3>
-        <p className="cm-sin-margen suave pequeno">Cantidades para {personas(raciones)}</p>
         <ul className="cm-ingredientes">
           {comida.gramos.map(([id, gr]) => {
             const c = coste?.porIngrediente[id];
@@ -222,20 +222,13 @@ const TarjetaComida = memo(function TarjetaComida({ comida, raciones, precios, c
         </ul>
       </div>
 
-      <div className="cm-acciones">
-        {receta.pasos && (
-          <button type="button" className="boton secundario" aria-expanded={verPasos} aria-controls={idPasos}
+      {receta.pasos && (
+          <button type="button" className="enlace cm-ver-pasos" aria-expanded={verPasos} aria-controls={idPasos}
             onClick={() => setVerPasos((v) => !v)}>
             Preparación
             <span className="cm-chevron" aria-hidden="true"><Icono nombre="abajo" tam={18} /></span>
           </button>
-        )}
-        <button type="button" className="boton secundario" onClick={() => onCambiar(momento)}
-          aria-label={`Cambiar receta de ${conArticulo(momento)}`}>
-          <Icono nombre="cambiar" tam={18} />
-          Cambiar
-        </button>
-      </div>
+      )}
       {receta.pasos && (
         <div id={idPasos} className="cm-desplegable" data-abierto={verPasos} inert={!verPasos}>
           <div className="cm-desplegable-dentro">
@@ -260,8 +253,6 @@ function Semana({ costeSemana, cargando, precios, cadena, onCadena, preferencias
   irCompra: () => void;
   regenerar: () => void;
 }) {
-  const [confirmar, setConfirmar] = useState(false);
-  const [hecho, setHecho] = useState(false);
   return (
     <section className="tarjeta cm-semana" aria-labelledby="cm-semana">
       <div className="cm-semana-cabecera">
@@ -300,26 +291,10 @@ function Semana({ costeSemana, cargando, precios, cadena, onCadena, preferencias
         Ver lista de la compra
       </button>
 
-      {!confirmar ? (
-        <button type="button" className="boton secundario bloque" onClick={() => { setConfirmar(true); setHecho(false); }}>
-          <Icono nombre="cambiar" tam={18} />
-          Regenerar semana
-        </button>
-      ) : (
-        <div className="cm-confirmar" role="group" aria-labelledby="cm-confirmar-texto">
-          <p id="cm-confirmar-texto" className="pequeno">
-            Se cambiarán las recetas de los 7 días por una combinación nueva. Los cambios que hayas hecho a mano se perderán.
-          </p>
-          <div className="rejilla-2">
-            <button type="button" className="boton secundario" onClick={() => setConfirmar(false)}>Cancelar</button>
-            <button type="button" className="boton" onClick={() => { regenerar(); setConfirmar(false); setHecho(true); }}>
-              Regenerar
-            </button>
-          </div>
-        </div>
-      )}
-      {hecho && <p className="cm-sin-margen pequeno cm-hecho"><Icono nombre="check" tam={16} /> Semana nueva generada.</p>}
-      <p className="solo-lector" aria-live="polite">{hecho ? 'Semana nueva generada.' : ''}</p>
+      <button type="button" className="boton secundario bloque" onClick={regenerar}>
+        <Icono nombre="cambiar" tam={18} />
+        Regenerar semana
+      </button>
     </section>
   );
 }

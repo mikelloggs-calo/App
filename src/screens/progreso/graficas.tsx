@@ -347,15 +347,16 @@ export function TarjetaGrafica({ titulo, subtitulo, resumen, cabecera, tabla, pi
   const [verTabla, setVerTabla] = useState(false);
   const id = useId();
   return (
-    <section className="tarjeta pg-tarjeta aparecer" aria-labelledby={`${id}-t`} aria-describedby={`${id}-r`}>
+    <section className="tarjeta pg-tarjeta" aria-labelledby={`${id}-t`} aria-describedby={`${id}-r`}>
       <div className="pg-titulo">
         <div style={{ minWidth: 0 }}>
           <h2 className="h2" id={`${id}-t`}>{titulo}</h2>
           {subtitulo && <p className="suave pequeno pg-sub">{subtitulo}</p>}
         </div>
         <button type="button" className="enlace pg-ver-tabla" aria-controls={`${id}-c`} aria-expanded={verTabla}
+          aria-label={verTabla ? 'Ver como gráfica' : 'Ver como tabla'}
           onClick={() => setVerTabla((v) => !v)}>
-          {verTabla ? 'Ver gráfica' : 'Ver como tabla'}
+          {verTabla ? 'Gráfica' : 'Tabla'}
         </button>
       </div>
       {controles}

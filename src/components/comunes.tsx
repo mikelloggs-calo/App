@@ -102,6 +102,22 @@ export function Cabecera({ ante, titulo, accion }: { ante?: ReactNode; titulo: R
   );
 }
 
+/** Cabecera de una página: botón de atrás con el nombre de la pestaña a la que vuelve, y título. */
+export function CabeceraPagina({ titulo, ante, atras, onAtras }: {
+  titulo: ReactNode; ante?: ReactNode; atras: string; onAtras: () => void;
+}) {
+  return (
+    <header className="cabecera-pagina">
+      <button type="button" className="enlace cabecera-atras" onClick={onAtras}>
+        <Icono nombre="atras" />
+        <span className="solo-lector">Volver a </span>{atras}
+      </button>
+      {ante && <p className="antetitulo">{ante}</p>}
+      <h1 className="titulo">{titulo}</h1>
+    </header>
+  );
+}
+
 export function SelectorDias({ dia, onDia, lunes, letras }: { dia: number; onDia: (d: number) => void; lunes: Date; letras: string[] }) {
   return (
     <div className="dias" role="group" aria-label="Día de la semana">
@@ -124,7 +140,8 @@ export function Segmentos<T extends string>({ valor, opciones, onCambio, etiquet
   valor: T; opciones: { id: T; nombre: string }[]; onCambio: (v: T) => void; etiqueta: string;
 }) {
   return (
-    <div className="segmentos" role="group" aria-label={etiqueta}>
+    <div className="segmentos" role="group" aria-label={etiqueta}
+      style={{ '--n': opciones.length, '--i': opciones.findIndex((o) => o.id === valor) } as CSSProperties}>
       {opciones.map((o) => (
         <button key={o.id} type="button" aria-pressed={o.id === valor} onClick={() => onCambio(o.id)}>{o.nombre}</button>
       ))}

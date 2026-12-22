@@ -1,9 +1,9 @@
 import { useId, useMemo, useState } from 'react';
 import { Icono } from '../../components/comunes.tsx';
+import { Modal, TituloHoja, useModal } from '../../components/Hoja.tsx';
 import { EJERCICIOS_POR_ID } from '../../data/ejercicios.ts';
 import type { Sesion } from '../../lib/entreno.ts';
 import { sustitutos, type Parecido } from '../../lib/sustitutos.ts';
-import { useDialogoAnimado } from './movimiento.ts';
 import { VerFicha } from './VerFicha.tsx';
 import './entreno.css';
 
@@ -27,7 +27,8 @@ export function Sustitutos({ ejercicioId, historial, excluir, rutina, onElegir, 
   onElegir: (nuevoId: string, tambienRutina: boolean) => void;
   onCerrar: () => void;
 }) {
-  const { props, cerrar } = useDialogoAnimado(onCerrar);
+  const control = useModal(onCerrar);
+  const { cerrar } = control;
   const [tambien, setTambien] = useState(false);
   const [viendo, setViendo] = useState<string | null>(null);
   const idTitulo = useId();
@@ -35,12 +36,9 @@ export function Sustitutos({ ejercicioId, historial, excluir, rutina, onElegir, 
   const original = EJERCICIOS_POR_ID[ejercicioId];
 
   return (
-    <dialog {...props} className="hoja-entreno" aria-labelledby={idTitulo}>
+    <Modal control={control} aria-labelledby={idTitulo}>
       <div className="hoja-cabecera">
-        <div className="fila">
-          <h2 id={idTitulo} className="hoja-titulo">Cambiar ejercicio</h2>
-          <button type="button" className="enlace" onClick={() => cerrar()}>Cerrar</button>
-        </div>
+        <TituloHoja id={idTitulo} onCerrar={() => cerrar()}>Cambiar ejercicio</TituloHoja>
         <p className="suave sin-margen sustitutos-intro">
           Alternativas a <b>{original?.nombre ?? ejercicioId}</b> que trabajan {original ? original.musculo.toLowerCase() : 'lo mismo'}.
         </p>
@@ -81,6 +79,6 @@ export function Sustitutos({ ejercicioId, historial, excluir, rutina, onElegir, 
         })}
       </div>
       {viendo && <VerFicha ejercicioId={viendo} onCerrar={() => setViendo(null)} />}
-    </dialog>
+    </Modal>
   );
 }

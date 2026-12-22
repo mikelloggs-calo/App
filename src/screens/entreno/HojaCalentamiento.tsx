@@ -1,9 +1,9 @@
 import { useId } from 'react';
 import { EJERCICIOS_POR_ID } from '../../data/ejercicios.ts';
+import { Modal, TituloHoja, useModal } from '../../components/Hoja.tsx';
 import type { Sesion } from '../../lib/entreno.ts';
 import { salto } from '../../lib/sugerencias.ts';
 import { Calentamiento } from './Calentamiento.tsx';
-import { useDialogoAnimado } from './movimiento.ts';
 import './entreno.css';
 
 /**
@@ -17,17 +17,15 @@ export default function HojaCalentamiento({ ejercicioIds, kg, historial, onCerra
   historial: Sesion[];
   onCerrar: () => void;
 }) {
-  const { props, cerrar } = useDialogoAnimado(onCerrar);
+  const control = useModal(onCerrar);
+  const { cerrar } = control;
   const idTitulo = useId();
   const uno = ejercicioIds.length === 1 ? ejercicioIds[0] : null;
   const titulo = uno ? `Calentar: ${EJERCICIOS_POR_ID[uno]?.nombre ?? uno}` : 'Calentamiento';
   return (
-    <dialog {...props} className="hoja-entreno ficha" aria-labelledby={idTitulo}>
+    <Modal control={control} className="ficha" aria-labelledby={idTitulo}>
       <div className="hoja-cabecera">
-        <div className="fila">
-          <h2 id={idTitulo} className="hoja-titulo">{titulo}</h2>
-          <button type="button" className="enlace" onClick={() => cerrar()}>Cerrar</button>
-        </div>
+        <TituloHoja id={idTitulo} onCerrar={() => cerrar()}>{titulo}</TituloHoja>
         <p className="suave sin-margen">
           {uno ? 'Antes de la primera serie.' : 'Antes de empezar: movilidad para todo lo que vas a hacer hoy.'}
         </p>
@@ -37,6 +35,6 @@ export default function HojaCalentamiento({ ejercicioIds, kg, historial, onCerra
           aproximacion={uno ? { ejercicioId: uno, kg: kg ?? null, salto: salto(historial, uno) } : undefined} />
         <button type="button" className="boton bloque" onClick={() => cerrar()}>Listo</button>
       </div>
-    </dialog>
+    </Modal>
   );
 }

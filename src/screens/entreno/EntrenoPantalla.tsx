@@ -2,7 +2,7 @@ import { useMemo, useState, type CSSProperties } from 'react';
 import { Cabecera, Icono } from '../../components/comunes.tsx';
 import { EJERCICIOS_POR_ID, type Rutina } from '../../data/ejercicios.ts';
 import { duracionTexto, escribirNumero, estadisticas, nuevaSesion, unoRM, type Sesion } from '../../lib/entreno.ts';
-import { DIAS, entero, hoyIndice } from '../../lib/estado.ts';
+import { DIAS, entero, hoyIndice, LETRAS } from '../../lib/estado.ts';
 import { analizar, pesosParaEmpezar, visibles } from '../../lib/sugerencias.ts';
 import type { PropsPantalla } from '../tipos.ts';
 import { Historial } from './Historial.tsx';
@@ -19,6 +19,17 @@ export default function EntrenoPantalla(props: PropsPantalla) {
 const nombreEjercicio = (id: string) => EJERCICIOS_POR_ID[id]?.nombre ?? id;
 const totalSeries = (r: Rutina) => r.ejercicios.reduce((a, x) => a + x.series, 0);
 const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
+
+/** Ejercicios que se nombran en la tarjeta de hoy; el resto se resume. */
+const MAX_CHIPS = 6;
+
+/** «Lunes», «Lunes y jueves», «L, X, V» o «Todos los días»: siempre en una línea. */
+function textoDias(dias: number[]): string {
+  if (!dias.length) return 'Sin día asignado';
+  if (dias.length === 7) return 'Todos los días';
+  if (dias.length <= 2) return dias.map((d, i) => (i ? DIAS[d].toLowerCase() : DIAS[d])).join(' y ');
+  return dias.map((d) => LETRAS[d]).join(', ');
+}
 
 function Inicio({ estado, actualizar, ir }: PropsPantalla) {
   const dia = hoyIndice();
@@ -44,12 +55,13 @@ function Inicio({ estado, actualizar, ir }: PropsPantalla) {
           </p>
           {deHoy.ejercicios.length > 0 && (
             <ul className="lista-limpia hoy-rutina-ejercicios" aria-label="Ejercicios">
-              {deHoy.ejercicios.map((x) => <li key={x.id}>{nombreEjercicio(x.id)}</li>)}
+              {deHoy.ejercicios.slice(0, MAX_CHIPS).map((x, i) => <li key={i}>{nombreEjercicio(x.id)}</li>)}
+              {deHoy.ejercicios.length > MAX_CHIPS && <li>y {deHoy.ejercicios.length - MAX_CHIPS} más</li>}
             </ul>
           )}
           <button type="button" className="boton bloque boton-empezar pulsable" disabled={deHoy.ejercicios.length === 0}
             onClick={() => empezar(deHoy)}>
-            <Icono nombre="play" tam={18} /> Empezar {deHoy.nombre}
+            <Icono nombre="play" tam={18} /> Empezar entreno
           </button>
         </section>
       ) : (
@@ -80,7 +92,7 @@ function Inicio({ estado, actualizar, ir }: PropsPantalla) {
         <span className="resumen-sugerencias-texto">
           <b>
             {sugerencias.length
-              ? `${sugerencias.length} ${sugerencias.length === 1 ? 'sugerencia' : 'sugerencias'} para tus rutinas`
+              ? `${sugerencias.length} ${sugerencias.length === 1 ? 'sugerencia' : 'sugerencias'} para ti`
               : 'Plan del próximo entreno'}
           </b>
           <small>
@@ -97,21 +109,21 @@ function Inicio({ estado, actualizar, ir }: PropsPantalla) {
       <div className="fila titulo-seccion">
         <h2 className="etiqueta">Rutinas</h2>
         <button type="button" className="enlace" onClick={() => ir('rutinas')}>
-          <Icono nombre="editar" tam={18} /> Editar rutinas y semana
+          Editar
         </button>
       </div>
       {estado.rutinas.length === 0 && (
-        <p className="vacio-sesion tarjeta">No tienes rutinas. Crea una en «Editar rutinas y semana».</p>
+        <p className="vacio-sesion tarjeta">No tienes rutinas. Crea una en «Editar».</p>
       )}
       <ul className="lista-limpia rutinas-lista">
         {estado.rutinas.map((r) => {
-          const dias = estado.semana.flatMap((id, i) => (id === r.id ? [DIAS[i]] : []));
+          const dias = estado.semana.flatMap((id, i) => (id === r.id ? [i] : []));
           return (
             <li key={r.id} className="tarjeta rutina-tarjeta">
               <div className="rutina-tarjeta-cabecera">
                 <div className="rutina-tarjeta-titulos">
                   <h3 className="rutina-tarjeta-nombre">{r.nombre}</h3>
-                  <p className="rutina-tarjeta-dias">{dias.length ? dias.join(', ') : 'Sin día asignado'}</p>
+                  <p className="rutina-tarjeta-dias">{textoDias(dias)}</p>
                 </div>
                 <button type="button" className="boton secundario pildora pulsable" aria-label={`Empezar ${r.nombre}`}
                   disabled={r.ejercicios.length === 0} onClick={() => empezar(r)}>
@@ -146,9 +158,9 @@ function Resumen({ sesion, onHecho }: { sesion: Sesion; onHecho: () => void }) {
       <Cabecera ante="Entreno guardado" titulo="¡Buen trabajo!" />
       <section className="tarjeta acento resumen-sesion aparecer" aria-labelledby="resumen-nombre">
         <h2 id="resumen-nombre" className="resumen-nombre">{sesion.nombre}</h2>
-        <dl className="resumen-datos aparecer-escalonado">
-          {datos.map((d, i) => (
-            <div key={d.nombre} style={{ '--i': i + 1 } as CSSProperties}>
+        <dl className="resumen-datos">
+          {datos.map((d) => (
+            <div key={d.nombre}>
               <dt>{d.nombre}</dt>
               <dd className="num">{d.valor}</dd>
             </div>

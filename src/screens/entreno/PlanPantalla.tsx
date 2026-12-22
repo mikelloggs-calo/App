@@ -1,5 +1,5 @@
-import { useMemo, useState, type CSSProperties } from 'react';
-import { Cabecera, Icono } from '../../components/comunes.tsx';
+import { useMemo } from 'react';
+import { CabeceraPagina, Icono } from '../../components/comunes.tsx';
 import { EJERCICIOS_POR_ID } from '../../data/ejercicios.ts';
 import { escribirNumero, nuevaSesion } from '../../lib/entreno.ts';
 import { DIAS, hoyIndice } from '../../lib/estado.ts';
@@ -7,6 +7,7 @@ import {
   analizar, aplicar, MIN_SESIONES, pesosObjetivo, planProximo, visibles,
   type Sugerencia, type TipoSugerencia,
 } from '../../lib/sugerencias.ts';
+import { avisar } from '../../lib/avisos.ts';
 import type { PropsPantalla } from '../tipos.ts';
 import './entreno.css';
 
@@ -23,15 +24,21 @@ function cuando(enDias: number): string {
   return `El ${DIAS[(hoyIndice() + enDias) % 7].toLowerCase()}`;
 }
 
-function textoBoton(s: Sugerencia, rutinas: PropsPantalla['estado']['rutinas']): string | null {
+/** Botón corto: el título y el detalle ya dicen qué ejercicio y en qué rutina. */
+function textoBoton(s: Sugerencia): string | null {
   const a = s.accion;
   if (!a || a.tipo === 'objetivo') return null;
-  if (a.tipo === 'anadir') return `Añadir a «${rutinas.find((r) => r.id === a.rutinaId)?.nombre ?? 'la rutina'}»`;
-  if (a.tipo === 'sustituir') return `Cambiar por ${nombreEj(a.nuevoId)}`;
-  return 'Cambiar en mis rutinas';
+  return a.tipo === 'anadir' ? 'Añadir' : 'Cambiar';
 }
 
-export default function PlanPantalla({ estado, actualizar, ir, volver }: PropsPantalla) {
+function hecho(s: Sugerencia, rutinas: PropsPantalla['estado']['rutinas']): string {
+  const a = s.accion;
+  if (a?.tipo === 'anadir') return `Añadido a ${rutinas.find((r) => r.id === a.rutinaId)?.nombre ?? 'la rutina'}`;
+  if (a?.tipo === 'sustituir') return `Cambiado por ${nombreEj(a.nuevoId)}`;
+  return 'Rutinas actualizadas';
+}
+
+export default function PlanPantalla({ estado, actualizar, ir, volver, atras }: PropsPantalla) {
   const { rutinas, semana, historial, sugerenciasOcultas } = estado;
   const analisis = useMemo(() => analizar({ rutinas, semana, historial }), [rutinas, semana, historial]);
   const lista = useMemo(() => visibles(analisis, sugerenciasOcultas), [analisis, sugerenciasOcultas]);
@@ -43,17 +50,16 @@ export default function PlanPantalla({ estado, actualizar, ir, volver }: PropsPa
     () => planProximo({ rutinas, semana, historial }, pesosObjetivo(lista)),
     [rutinas, semana, historial, lista],
   );
-  const [aviso, setAviso] = useState('');
-
   const descartar = (s: Sugerencia) => {
     actualizar((e) => ({ sugerenciasOcultas: [...e.sugerenciasOcultas.filter((x) => x !== s.id), s.id].slice(-400) }));
-    setAviso('Sugerencia descartada.');
+    avisar('Sugerencia descartada', () => actualizar((e) => ({ sugerenciasOcultas: e.sugerenciasOcultas.filter((x) => x !== s.id) })));
   };
   const hacer = (s: Sugerencia) => {
     if (!s.accion) return;
     const accion = s.accion;
+    const antes = rutinas;
     actualizar((e) => ({ rutinas: aplicar(e.rutinas, accion) }));
-    setAviso(`Hecho: ${s.titulo}.`);
+    avisar(hecho(s, rutinas), () => actualizar({ rutinas: antes }));
   };
   const empezar = () => {
     if (!plan) return;
@@ -66,22 +72,18 @@ export default function PlanPantalla({ estado, actualizar, ir, volver }: PropsPa
 
   return (
     <>
-      <button type="button" className="enlace volver-entreno" onClick={volver}>
-        <Icono nombre="atras" tam={20} /> Entreno
-      </button>
-      <Cabecera ante="Entreno" titulo="Plan y sugerencias" />
-      <p className="solo-lector" aria-live="polite">{aviso}</p>
+      <CabeceraPagina titulo="Plan y sugerencias" atras={atras} onAtras={volver} />
 
       {plan && (
-        <section className="tarjeta plan-proximo aparecer" aria-labelledby="plan-titulo">
+        <section className="tarjeta plan-proximo" aria-labelledby="plan-titulo">
           <p className="hoy-rutina-ante">Próximo entreno · {cuando(plan.enDias)}</p>
           <h2 id="plan-titulo" className="plan-nombre">{plan.rutina.nombre}</h2>
-          <ul className="lista-limpia plan-ejercicios aparecer-escalonado">
-            {plan.ejercicios.map((x, i) => {
+          <ul className="lista-limpia plan-ejercicios">
+            {plan.ejercicios.map((x) => {
               const info = EJERCICIOS_POR_ID[x.id];
               const unidad = info?.medida === 'tiempo' ? ' s' : '';
               return (
-                <li key={x.id} className="plan-fila" style={{ '--i': i } as CSSProperties}>
+                <li key={x.id} className="plan-fila">
                   <span className="plan-ejercicio">{nombreEj(x.id)}</span>
                   <span className="plan-objetivo num">
                     {x.series} × {x.reps}{unidad}
@@ -112,7 +114,6 @@ export default function PlanPantalla({ estado, actualizar, ir, volver }: PropsPa
         {ocultas > 0 && (
           <button type="button" className="enlace" onClick={() => {
             actualizar({ sugerenciasOcultas: [] });
-            setAviso('Se vuelven a mostrar todas las sugerencias.');
           }}>
             Mostrar descartadas ({ocultas})
           </button>
@@ -135,7 +136,7 @@ export default function PlanPantalla({ estado, actualizar, ir, volver }: PropsPa
       ) : (
         <>
         {pesos.length > 0 && (
-          <section className="tarjeta pesos-propuestos aparecer" aria-labelledby="pesos-titulo">
+          <section className="tarjeta pesos-propuestos" aria-labelledby="pesos-titulo">
             <div className="fila-inicio pesos-cabecera">
               <span className="sugerencia-icono sube" aria-hidden="true"><Icono nombre="sube" tam={18} grosor={2.25} /></span>
               <h3 id="pesos-titulo" className="sugerencia-titulo">Pesos para tus próximos entrenos</h3>
@@ -168,20 +169,20 @@ export default function PlanPantalla({ estado, actualizar, ir, volver }: PropsPa
           </section>
         )}
         {otras.length > 0 && (
-        <ul className="lista-limpia sugerencias aparecer-escalonado">
-          {otras.map((s, i) => {
-            const boton = textoBoton(s, rutinas);
+        <ul className="lista-limpia sugerencias">
+          {otras.map((s) => {
+            const boton = textoBoton(s);
             return (
-              <li key={s.id} className={`tarjeta sugerencia ${s.tipo}`} style={{ '--i': i } as CSSProperties}>
+              <li key={s.id} className={`tarjeta sugerencia ${s.tipo}`}>
                 <span className="sugerencia-icono" aria-hidden="true"><Icono nombre={ICONO[s.tipo]} tam={18} grosor={2.5} /></span>
                 <div className="sugerencia-texto">
                   <h3 className="sugerencia-titulo">{s.titulo}</h3>
                   <p className="sugerencia-detalle">{s.detalle}</p>
                   <div className="sugerencia-acciones">
                     {boton && (
-                      <button type="button" className="boton pildora pulsable" onClick={() => hacer(s)}>{boton}</button>
+                      <button type="button" className="boton tinte pildora" onClick={() => hacer(s)} aria-label={`${boton}: ${s.titulo}`}>{boton}</button>
                     )}
-                    <button type="button" className="boton secundario pildora pulsable" onClick={() => descartar(s)}>
+                    <button type="button" className="boton secundario pildora" onClick={() => descartar(s)}>
                       Ahora no
                     </button>
                   </div>

@@ -1,5 +1,5 @@
 import { useId, useState, type ReactNode } from 'react';
-import { useDialogoAnimado } from './movimiento.ts';
+import { Modal, useModal } from '../../components/Hoja.tsx';
 import './entreno.css';
 
 export interface Pregunta {
@@ -22,11 +22,12 @@ export function Confirmar({ titulo, texto, si, no = 'Cancelar', peligro, onSi, o
   /** Se llama siempre al terminar de cerrarse (sí, no, Escape o toque en el fondo). */
   onCerrar: () => void;
 }) {
-  const { props, cerrar } = useDialogoAnimado(onCerrar);
+  const control = useModal(onCerrar);
+  const { cerrar } = control;
   const idTitulo = useId();
   const idTexto = useId();
   return (
-    <dialog {...props} className="dialogo-entreno" aria-labelledby={idTitulo} aria-describedby={texto ? idTexto : undefined}>
+    <Modal control={control} tipo="alerta" aria-labelledby={idTitulo} aria-describedby={texto ? idTexto : undefined}>
       <h2 id={idTitulo} className="dialogo-titulo">{titulo}</h2>
       {texto && <p id={idTexto} className="dialogo-texto">{texto}</p>}
       <div className="dialogo-botones">
@@ -36,7 +37,7 @@ export function Confirmar({ titulo, texto, si, no = 'Cancelar', peligro, onSi, o
           {si}
         </button>
       </div>
-    </dialog>
+    </Modal>
   );
 }
 

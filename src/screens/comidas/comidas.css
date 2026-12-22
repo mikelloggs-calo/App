@@ -11,25 +11,29 @@
   /* Sin barra horizontal durante el deslizamiento; 2 px de aire para no recortar las sombras */
   overflow: clip; overflow-clip-margin: 8px; padding: 2px; margin: -2px;
 }
-.cm-dia[data-direccion='1'] { animation: cm-desde-derecha var(--dur-lenta) var(--ease-out); }
-.cm-dia[data-direccion='-1'] { animation: cm-desde-izquierda var(--dur-lenta) var(--ease-out); }
-@keyframes cm-desde-derecha { from { opacity: 0; transform: translateX(28px); } }
-@keyframes cm-desde-izquierda { from { opacity: 0; transform: translateX(-28px); } }
+.cm-dia[data-direccion='1'] { animation: cm-desde-derecha 220ms var(--ease-out); }
+.cm-dia[data-direccion='-1'] { animation: cm-desde-izquierda 220ms var(--ease-out); }
+@keyframes cm-desde-derecha { from { opacity: 0; transform: translateX(16px); } }
+@keyframes cm-desde-izquierda { from { opacity: 0; transform: translateX(-16px); } }
 
 .cm-cabecera-dia { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin: 4px 4px 0; }
 .cm-titulo-dia { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.cm-total-dia { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.cm-total-dia { display: flex; flex-direction: column; align-items: flex-end; justify-content: flex-end; gap: 4px; height: 47px; }
 .cm-precio { font-family: var(--titulo); font-size: 22px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
-.cm-nota { margin: -4px 4px 0; line-height: 1.45; }
+.cm-nota { margin: 0 4px; line-height: 1.45; }
 
 /* ---- Tarjeta de comida: cada momento con su icono y su color (tokens) ---- */
-.cm-comida { gap: 12px; --m-tinta: var(--acento); --m-fondo: var(--acento-tinte); }
+.cm-comida { gap: 10px; padding-top: 14px; --m-tinta: var(--acento); --m-fondo: var(--acento-tinte); }
 .cm-comida[data-momento='desayuno'] { --m-tinta: var(--aviso-tinta); --m-fondo: var(--aviso-fondo); }
 .cm-comida[data-momento='comida'] { --m-tinta: var(--acento); --m-fondo: var(--acento-tinte); }
 .cm-comida[data-momento='merienda'] { --m-tinta: var(--exito); --m-fondo: var(--exito-tinte); }
 .cm-comida[data-momento='cena'] { --m-tinta: var(--tinta); --m-fondo: var(--relleno-2); }
 
-.cm-comida-cabecera { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 32px; }
+.cm-comida-cabecera { display: flex; align-items: center; gap: 4px; min-height: 32px; }
+.cm-momento { flex: 1; }
+.cm-cambiar { margin: -6px -12px -6px 0; color: var(--suave); }
+.cm-ver-pasos { align-self: flex-start; margin: -4px 0 -10px -4px; }
+.cm-ver-pasos[aria-expanded='true'] { margin-bottom: 0; }
 .cm-momento { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 650; color: var(--m-tinta); }
 .cm-momento-icono {
   width: 32px; height: 32px; border-radius: 999px; flex: none;
@@ -40,7 +44,7 @@
 
 /* Nombre e ingredientes: se funden al cambiar de receta */
 .cm-receta { display: flex; flex-direction: column; gap: 4px; }
-.cm-receta-nueva { animation: cm-funde var(--dur-lenta) var(--ease-out); }
+.cm-receta-nueva { animation: cm-funde 240ms var(--ease-out); }
 @keyframes cm-funde { from { opacity: 0; transform: translateY(6px); filter: blur(3px); } }
 .cm-nombre-receta {
   margin: 0; font-family: var(--titulo); font-size: 20px; font-weight: 650; line-height: 1.22;
@@ -57,18 +61,16 @@
   content: ''; grid-column: 2; grid-row: 1; height: 0.98em;
   border-bottom: 1.5px dotted var(--linea-fuerte); opacity: 0.7;
 }
-.cm-ingrediente { grid-column: 1; grid-row: 1; display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
-.cm-marca { font-size: 12px; color: var(--suave); }
+.cm-ingrediente { grid-column: 1; grid-row: 1; min-width: 0; overflow-wrap: anywhere; }
+.cm-marca { font-size: 12px; color: var(--suave); white-space: nowrap; margin-left: 6px; }
 .cm-cantidad { grid-column: 3; grid-row: 1; font-weight: 650; white-space: nowrap; }
 
-.cm-acciones { display: flex; gap: 8px; flex-wrap: wrap; }
-.cm-acciones .boton { flex: 1 1 0; min-width: 0; padding: 0 12px; }
 .cm-chevron { display: inline-flex; transition: transform var(--dur) var(--ease-out); }
-.boton[aria-expanded='true'] .cm-chevron { transform: rotate(180deg); }
+[aria-expanded='true'] > .cm-chevron { transform: rotate(180deg); }
 
 /* Preparación con altura real: grid-template-rows 0fr → 1fr */
 .cm-desplegable {
-  display: grid; grid-template-rows: 0fr; margin-top: -12px;
+  display: grid; grid-template-rows: 0fr; margin-top: -10px;
   transition: grid-template-rows var(--dur) var(--ease-out), margin-top var(--dur) var(--ease-out);
 }
 .cm-desplegable[data-abierto='true'] { grid-template-rows: 1fr; margin-top: 0; }
@@ -96,20 +98,7 @@
 .cm-plan { border-top: 1px solid var(--linea-suave); padding-top: 10px; display: flex; flex-direction: column; gap: 0; }
 .cm-plan .enlace { align-self: flex-start; padding: 0; }
 
-.cm-confirmar {
-  background: var(--tarjeta-2); border-radius: var(--radio-sm); padding: 12px;
-  display: flex; flex-direction: column; gap: 10px;
-  animation: cm-aparece var(--dur) var(--ease-out);
-}
-.cm-confirmar p { margin: 0; line-height: 1.45; }
-@keyframes cm-aparece { from { opacity: 0; transform: translateY(-4px); } }
-
-.cm-hecho {
-  display: inline-flex; align-items: center; gap: 6px; color: var(--exito); font-weight: 600;
-  animation: cm-aparece var(--dur) var(--ease-out);
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .cm-dia[data-direccion], .cm-receta-nueva, .cm-confirmar, .cm-hecho { animation: none; }
+  .cm-dia[data-direccion], .cm-receta-nueva { animation: none; }
   .cm-desplegable, .cm-desplegable-dentro, .cm-cadenas button, .cm-chevron { transition: none; }
 }

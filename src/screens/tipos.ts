@@ -16,4 +16,6 @@ export interface PropsPantalla {
   ir: (destino: Destino) => void;
   /** Cierra la página actual (vuelve a la pestaña anterior). */
   volver: () => void;
+  /** Nombre de la pestaña a la que vuelve `volver` («Menú», «Hoy»…), para el botón de atrás. */
+  atras: string;
 }

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ChangeEvent, type Ref } from 'react';
 import { entero, estadoInicial, exportarCopia, importarCopia, type Estado } from '../../lib/estado.ts';
 import type { PropsPantalla } from '../tipos.ts';
-import { CabeceraPagina, comportamientoScroll, IconoFila, IconoMenu } from './comun.tsx';
+import { CabeceraPagina } from '../../components/comunes.tsx';
+import { comportamientoScroll, IconoFila, IconoMenu } from './comun.tsx';
 import { CLAVE_BORRADOR } from './formulario.ts';
 import { describirCopia, mensajeErrorImportar, nombreArchivoCopia, leerArchivoCopia } from './copia.ts';
 
@@ -21,7 +22,7 @@ function Resultado({ mensaje, refMensaje }: { mensaje: NonNullable<Mensaje>; ref
   );
 }
 
-export default function CopiaPantalla({ estado, actualizar, volver }: PropsPantalla) {
+export default function CopiaPantalla({ estado, actualizar, volver, atras }: PropsPantalla) {
   const [mensaje, setMensaje] = useState<Mensaje>(null);
   const [pendiente, setPendiente] = useState<{ datos: Estado; archivo: string } | null>(null);
   const [borrado, setBorrado] = useState<0 | 1 | 2>(0);
@@ -115,12 +116,12 @@ export default function CopiaPantalla({ estado, actualizar, volver }: PropsPanta
   const cifras = [
     { valor: entero(resumen.entrenos), texto: resumen.entrenos === 1 ? 'entreno' : 'entrenos' },
     { valor: entero(resumen.rutinas), texto: resumen.rutinas === 1 ? 'rutina' : 'rutinas' },
-    { valor: resumen.perfil ? 'Sí' : 'No', texto: 'preferencias' },
+    { valor: resumen.perfil ? 'Sí' : 'No', texto: 'ajustes' },
   ];
 
   return (
     <>
-      <CabeceraPagina titulo="Copia de seguridad" onAtras={volver} />
+      <CabeceraPagina titulo="Copia de seguridad" atras={atras} onAtras={volver} />
 
       <section className="tarjeta copia-portada" aria-labelledby="copia-donde">
         <div className="copia-portada-cabeza">

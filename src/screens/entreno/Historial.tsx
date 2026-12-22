@@ -1,4 +1,4 @@
-import { useDeferredValue, useMemo, useState, type CSSProperties } from 'react';
+import { useDeferredValue, useMemo, useState } from 'react';
 import { Icono } from '../../components/comunes.tsx';
 import { EJERCICIOS_POR_ID } from '../../data/ejercicios.ts';
 import { duracionTexto, escribirNumero, estadisticas, type Sesion } from '../../lib/entreno.ts';
@@ -6,9 +6,7 @@ import { entero, type Actualizar } from '../../lib/estado.ts';
 import { useConfirmar } from './Confirmar.tsx';
 import './entreno.css';
 
-const POR_PAGINA = 10;
-/** Tope del escalonado: a partir de aquí todas entran a la vez (no hacemos esperar). */
-const MAX_ESCALON = 6;
+const POR_PAGINA = 5;
 const SIN_HISTORIAL: Sesion[] = [];
 
 export const fechaSesion = (t: number) =>
@@ -17,7 +15,7 @@ export const fechaSesion = (t: number) =>
 /**
  * Sesiones guardadas, de la más reciente a la más antigua; cada una se puede abrir y borrar.
  * La lista se calcula en segundo plano (useDeferredValue): mientras, se ve un esqueleto que
- * solo aparece si tarda (con retraso), y luego las tarjetas entran escalonadas.
+ * solo aparece si tarda (con retraso).
  */
 export function Historial({ historial, actualizar }: { historial: Sesion[]; actualizar: Actualizar }) {
   const [abierta, setAbierta] = useState<string | null>(null);
@@ -54,12 +52,12 @@ export function Historial({ historial, actualizar }: { historial: Sesion[]; actu
 
   return (
     <>
-      <ul className="lista-limpia historial-lista aparecer-escalonado">
-        {recientes.slice(0, cuantas).map(({ s, st }, i) => {
+      <ul className="lista-limpia tarjeta historial-lista">
+        {recientes.slice(0, cuantas).map(({ s, st }) => {
           const abierto = abierta === s.id;
           const idDetalle = `detalle-${s.id}`;
           return (
-            <li key={s.id} className="tarjeta sesion-historial" style={{ '--i': Math.min(i % POR_PAGINA, MAX_ESCALON) } as CSSProperties}>
+            <li key={s.id} className="sesion-historial">
               <button type="button" className="sesion-boton" aria-expanded={abierto} aria-controls={idDetalle}
                 onClick={() => setAbierta(abierto ? null : s.id)}>
                 <span className="sesion-texto">
@@ -77,7 +75,7 @@ export function Historial({ historial, actualizar }: { historial: Sesion[]; actu
                 <span className={`chevron-giro${abierto ? ' abierto' : ''}`} aria-hidden="true"><Icono nombre="abajo" tam={20} /></span>
               </button>
               {abierto && (
-                <div id={idDetalle} className="detalle-sesion aparecer">
+                <div id={idDetalle} className="detalle-sesion">
                   {s.ejercicios.map((ej, k) => (
                     <div key={`${ej.id}-${k}`} className="detalle-ejercicio">
                       <b>{EJERCICIOS_POR_ID[ej.id]?.nombre ?? ej.id}</b>
@@ -101,7 +99,7 @@ export function Historial({ historial, actualizar }: { historial: Sesion[]; actu
         })}
       </ul>
       {recientes.length > cuantas && (
-        <button type="button" className="boton secundario bloque pulsable" onClick={() => setCuantas((n) => n + POR_PAGINA)}>
+        <button type="button" className="boton secundario bloque pulsable" onClick={() => setCuantas((n) => n + 2 * POR_PAGINA)}>
           Ver más ({recientes.length - cuantas})
         </button>
       )}
@@ -113,9 +111,9 @@ export function Historial({ historial, actualizar }: { historial: Sesion[]; actu
 /** Tarjetas de carga con la forma de las del historial. */
 export function EsqueletoHistorial({ filas = 3 }: { filas?: number }) {
   return (
-    <ul className="lista-limpia historial-lista historial-esqueleto" aria-busy="true" aria-label="Cargando historial">
+    <ul className="lista-limpia tarjeta historial-lista historial-esqueleto" aria-busy="true" aria-label="Cargando historial">
       {Array.from({ length: filas }, (_, i) => (
-        <li key={i} className="tarjeta esqueleto-sesion">
+        <li key={i} className="sesion-historial esqueleto-sesion">
           <span className="esqueleto" style={{ width: '48%', height: 16 }} />
           <span className="esqueleto" style={{ width: '36%', height: 12 }} />
           <span className="esqueleto" style={{ width: '70%', height: 12 }} />
