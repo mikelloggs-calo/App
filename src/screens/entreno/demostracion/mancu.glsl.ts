@@ -18,8 +18,8 @@ in vec4 aNormalCerrada;
 uniform vec3 uMin, uExtension;
 uniform float uEscalaAgarre;
 uniform vec2 uAgarre;
-uniform vec3 uHombroR[2], uCodoR[2], uMunecaR[2], uFlexR[2];
-uniform vec4 uMunecas;
+uniform vec3 uHombroR[2], uCodoR[2], uMunecaR[2], uDoblez[2];
+uniform vec2 uGiroMano;
 uniform float uCurva, uTroncoL;
 uniform vec3 uArribaR, uAdelanteR;
 uniform mat4 uHuesos[12];
@@ -54,13 +54,15 @@ void main() {
   float t = aPos.w / 32767.0;
   if (t != 0.0) {
     int i = t > 0.0 ? 0 : 1;
-    float d = (i == 0 ? uMunecas.z : uMunecas.w) * max(aNormal.w, 0.0);
-    float gi = (i == 0 ? uMunecas.x : uMunecas.y) * abs(t);
+    float d = length(uDoblez[i]);
+    vec3 dobla = d > 1e-5 ? uDoblez[i] / d : vec3(1.0, 0.0, 0.0);
+    d *= max(aNormal.w, 0.0);
+    float gi = uGiroMano[i] * abs(t);
     vec3 W = uMunecaR[i];
     vec3 C = uCodoR[i];
     vec3 e = normalize(W - C);
-    p.xyz = W + girar(p.xyz - W, uFlexR[i], d);
-    n = girar(n, uFlexR[i], d);
+    p.xyz = W + girar(p.xyz - W, dobla, d);
+    n = girar(n, dobla, d);
     p.xyz = C + girar(p.xyz - C, e, gi);
     n = girar(n, e, gi);
   }

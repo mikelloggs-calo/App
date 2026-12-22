@@ -189,22 +189,14 @@ export function poseReposo(cab: Cabecera): Pose3D {
   };
 }
 
-const girar = (v: V3, k: V3, a: number): V3 =>
-  suma(suma(por(v, Math.cos(a)), por(cruz(k, v), Math.sin(a))), por(k, punto(k, v) * (1 - Math.cos(a))));
-
-/** Eje de la muñeca en reposo (doblar la mano hacia la palma es girar en positivo). */
-export function ejeMuneca(cab: Cabecera, lado: 'D' | 'I'): V3 {
-  const { eje, palma } = cab.manos[lado];
-  return unidad(cruz(eje, palma));
-}
-
 /**
- * Giro del antebrazo y doblez de la muñeca de cada mano (radianes; [giroD, giroI, doblaD, doblaI])
- * para que una mano orientada (Pose3D.plana) quede con los dedos hacia donde se pide y la palma
- * abajo (o hacia Pose3D.palma). El sombreador los aplica en reposo, antes de los huesos: primero la muñeca, después
- * el giro del antebrazo, mayor cuanto más cerca de la muñeca.
+ * Giro del antebrazo y doblez de la muñeca de cada mano, para que una mano orientada (Pose3D.plana)
+ * quede justo con los dedos hacia donde se pide y la palma abajo (o hacia Pose3D.palma):
+ * [giroD, giroI, doblezD (3), doblezI (3)], en radianes; el doblez, como eje × ángulo. El giro es el
+ * que hace falta a lo largo del antebrazo y el doblez, el resto. El sombreador los aplica en reposo,
+ * antes de los huesos: primero la muñeca, después el giro del antebrazo, mayor cuanto más cerca de la muñeca.
  */
-export function munecas(p: Pose3D, cab: Cabecera, salida = new Float32Array(4)): Float32Array {
+export function munecas(p: Pose3D, cab: Cabecera, salida = new Float32Array(8)): Float32Array {
   salida.fill(0);
   if (!p.plana) return salida;
   const H = huesos(p);
@@ -216,34 +208,46 @@ export function munecas(p: Pose3D, cab: Cabecera, salida = new Float32Array(4)):
     // De la postura al reposo del antebrazo: Rᵀ·y = Σ Fʀ_k (F_k · y).
     const aReposo = (y: V3): V3 => [0, 1, 2].reduce<V3>((acc, k) => suma(acc, por(
       [Fr[k * 3], Fr[k * 3 + 1], Fr[k * 3 + 2]], punto([F[k * 3], F[k * 3 + 1], F[k * 3 + 2]], y))), [0, 0, 0]);
-    const dedos = aReposo(u);
-    const abajo = aReposo(p.palma?.[i] ?? [0, -1, 0]);
-    const { eje, palma } = cab.manos[lado];
-    const flexion = ejeMuneca(cab, lado);
-    const brazo: V3 = unidad(resta(cab.juntas['muneca' + lado], cab.juntas['codo' + lado]));
-    const error = (g: number, d: number) => {
-      const e = girar(girar(eje, flexion, d), brazo, g);
-      const n = girar(girar(palma, flexion, d), brazo, g);
-      return -punto(e, dedos) - 1.2 * punto(n, abajo);
-    };
-    // Búsqueda en rejilla y dos refinados: giro en ±170°, muñeca en ±100°.
-    let mejor = [0, 0, Infinity];
-    const buscar = (g0: number, d0: number, paso: number, n: number) => {
-      for (let a = -n; a <= n; a++) {
-        for (let b = -n; b <= n; b++) {
-          const g = g0 + a * paso;
-          const d = d0 + b * paso;
-          if (Math.abs(g) > 3 || Math.abs(d) > 1.75) continue;
-          const e = error(g, d);
-          if (e < mejor[2]) mejor = [g, d, e];
-        }
-      }
-    };
-    buscar(0, 0, 0.17, 17);
-    buscar(mejor[0], mejor[1], 0.035, 5);
-    buscar(mejor[0], mejor[1], 0.008, 5);
-    salida[i] = mejor[0];
-    salida[2 + i] = mejor[1];
+    const dedos = unidad(aReposo(u));
+    const n = aReposo(p.palma?.[i] ?? [0, -1, 0]);
+    const palma = unidad(resta(n, por(dedos, punto(n, dedos))));
+    // Rotación de la mano en reposo a la pedida, R = Σ destino_k · origen_kᵀ, como cuaternión (w, q).
+    const { eje, palma: palmaR } = cab.manos[lado];
+    const [de, a] = [[eje, palmaR, cruz(eje, palmaR)], [dedos, palma, cruz(dedos, palma)]];
+    const R = (f: number, c: number) => de[0][c] * a[0][f] + de[1][c] * a[1][f] + de[2][c] * a[2][f];
+    const [w, q] = cuaternion(R);
+    // Se separa en el giro sobre el antebrazo (g) y lo que queda, que ya no gira sobre él (el doblez).
+    const brazo = unidad(resta(cab.juntas['muneca' + lado], cab.juntas['codo' + lado]));
+    let g = 2 * Math.atan2(punto(q, brazo), w);
+    // El antebrazo gira de prono a supino por un solo lado: el corte queda donde ningún brazo llega (120° de más en prono).
+    const k = i === 0 ? 1 : -1;
+    if (g * k > 2.1) g -= k * 2 * Math.PI;
+    if (g * k < 2.1 - 2 * Math.PI) g += k * 2 * Math.PI;
+    const [cg, sg] = [Math.cos(g / 2), por(brazo, -Math.sin(g / 2))];
+    let dw = cg * w - punto(sg, q);
+    let dq = suma(suma(por(q, cg), por(sg, w)), cruz(sg, q));
+    if (dw < 0) { dw = -dw; dq = por(dq, -1); }
+    const seno = largo(dq);
+    const doblez = seno > 1e-6 ? por(dq, (2 * Math.atan2(seno, dw)) / seno) : [0, 0, 0] as V3;
+    salida[i] = g;
+    salida.set(doblez, 2 + i * 3);
   });
   return salida;
+}
+
+/** Cuaternión [w, (x, y, z)] de una matriz de rotación R(fila, columna). */
+function cuaternion(R: (f: number, c: number) => number): [number, V3] {
+  const t = R(0, 0) + R(1, 1) + R(2, 2);
+  if (t > 0) {
+    const s = 2 * Math.sqrt(1 + t);
+    return [s / 4, [(R(2, 1) - R(1, 2)) / s, (R(0, 2) - R(2, 0)) / s, (R(1, 0) - R(0, 1)) / s]];
+  }
+  const i = R(0, 0) > R(1, 1) && R(0, 0) > R(2, 2) ? 0 : R(1, 1) > R(2, 2) ? 1 : 2;
+  const [j, k] = [(i + 1) % 3, (i + 2) % 3];
+  const s = 2 * Math.sqrt(1 + R(i, i) - R(j, j) - R(k, k));
+  const q: V3 = [0, 0, 0];
+  q[i] = s / 4;
+  q[j] = (R(j, i) + R(i, j)) / s;
+  q[k] = (R(k, i) + R(i, k)) / s;
+  return [(R(k, j) - R(j, k)) / s, q];
 }

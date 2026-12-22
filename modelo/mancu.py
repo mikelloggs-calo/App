@@ -131,15 +131,18 @@ def mano_cerrada(lado):
         return np.eye(3) + np.sin(ang) * K + (1 - np.cos(ang)) * K @ K
     transformado = {}  # hueso → (R, t): x' = R x + t
     dedos = {f'finger{d}-{k}': a for d, angs in ((2, (55, 80, 45)), (3, (60, 82, 45)), (4, (65, 85, 45)), (5, (70, 85, 45)),
-                                                 (1, (20, 35, 45))) for k, a in zip((1, 2, 3), angs)}
+                                                 (1, (-10, 25, 51))) for k, a in zip((1, 2, 3), angs)}
     for nombre, ang in dedos.items():  # en orden de la cadena: el padre ya está
         b = ESQ['bones'][f'{nombre}.{lado}']
         R0, t0 = transformado.get(b['parent'].split('.')[0], (np.eye(3), np.zeros(3)))
         cabeza = j(nombre)
         eje = np.cross(j(nombre, 'tail') - cabeza, palma)
-        if nombre.startswith('finger1'):  # el pulgar se cierra hacia la palma y por encima de los dedos
-            eje = eje + np.cross(palma, j('finger1-1', 'tail') - j('finger2-1')) * 0.4
         Rl = giro(eje, np.radians(ang))
+        if nombre.startswith('finger1'):
+            # El pulgar se opone: rodea la barra por el otro lado y se apoya sobre el índice y el corazón
+            # (ángulos buscados para que su punta quede ahí). Barre además sobre la palma, al revés en cada mano.
+            barre = {1: -39, 2: -10, 3: -7}[int(nombre[-1])] * (1 if lado == 'L' else -1)
+            Rl = giro(palma, np.radians(barre)) @ Rl
         # Gira alrededor de la cabeza ya movida por el padre.
         c = R0 @ cabeza + t0
         R = Rl @ R0

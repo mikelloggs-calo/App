@@ -57,7 +57,7 @@ type Anclaje = 'manos' | 'cadera' | 'hombro' | 'pies';
 
 export type Forma =
   /** En 3D, `z` separa la línea del centro (de lado, hacia el costado; de frente, hacia delante) y `doble` la repite al otro costado. */
-  | { t: 'linea'; a: P; b: P; w: number; c: Capa; z?: number; doble?: boolean }
+  | { t: 'linea'; a: P; b: P; w: number; c: Capa; z?: number; doble?: boolean; fondo?: number }
   | { t: 'circulo'; p: P; r: number; c: Capa }
   /** En 3D y de lado, `fondo` es la mitad del ancho de la pieza, en metros (0,17 si no se dice). */
   | { t: 'rect'; x: number; y: number; w: number; h: number; r?: number; c: Capa; fondo?: number }
@@ -75,7 +75,25 @@ export type MusculoFigura =
   | 'pecho' | 'espalda' | 'hombro' | 'biceps' | 'triceps' | 'antebrazo' | 'core'
   | 'gluteo' | 'cuadriceps' | 'femoral' | 'aductores' | 'gemelo' | 'tibial';
 
+/**
+ * Cómo coge la mano lo que sujeta (solo en 3D). «prono» y «supino»: barra de lado a lado, con la palma
+ * hacia atrás o hacia delante si el brazo cuelga. «neutro»: las palmas se miran. «lateral»: mango hacia
+ * delante y palma hacia el muslo, que acaba mirando abajo al abrir el brazo (elevaciones). «apertura»:
+ * igual, pero la palma acaba arriba (aperturas tumbado). «vertical»: mango de pie (contractora). «cruce»:
+ * inclinado (cruces en polea).
+ */
+export type Mango = 'prono' | 'supino' | 'neutro' | 'lateral' | 'apertura' | 'vertical' | 'cruce';
+
 interface Comun {
+  mango?: Mango;
+  /** Solo en 3D: asas fijas en el asiento o el banco, donde se agarran las manos quietas. */
+  asas?: boolean;
+  /** Solo en 3D: barra fija de lado a lado por donde agarran las manos (la mitad de su largo, en metros). */
+  travesano?: number;
+  /** Solo en 3D: altura (del dibujo) de la superficie donde se apoya plana la mano libre; si no se dice, el suelo. */
+  apoyo?: number;
+  /** De frente: un cable a cada mano, en espejo (el otro lado de la polea). */
+  cableDoble?: boolean;
   /** Signo de la flexión de codos y rodillas (cambia hacia dónde se doblan; rodillas: -1 por defecto, hacia delante). */
   codo?: 1 | -1;
   rodilla?: 1 | -1;
@@ -281,6 +299,8 @@ export function mezclaFrente(a: PoseFrente, b: PoseFrente, s: number, d: Doblez 
       c = [hd[0] - L.hombros, hd[1] + L.tronco];
     }
   }
+  // Si las dos mitades hacen lo mismo, el cuerpo sube y baja sin irse hacia un lado.
+  if (![a.manoI, b.manoI, a.pieI, b.pieI].some(Boolean)) c = [mezcla(a.c[0], b.c[0], s), c[1]];
   const mano = (fa: P, fb: P, k: 1 | -1): P => d.recto
     ? mezclaP(fa, fb, s)
     : mezclaMiembro(hombro(a.c, k), fa, hombro(b.c, k), fb, hombro(c, k), L.brazo, L.antebrazo, (k * codo) as 1 | -1, s);

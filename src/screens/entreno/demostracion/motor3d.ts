@@ -4,7 +4,7 @@
 // (mancu.bin, precacheada por el service worker), deformada con sus huesos en la GPU.
 
 import mancuUrl from './mancu.bin?url';
-import { BYTES_VERTICE, ejeMuneca, leerMalla, matricesHuesos, mediosHombros, munecas, type Malla } from './malla3d.ts';
+import { BYTES_VERTICE, leerMalla, matricesHuesos, mediosHombros, munecas, type Malla } from './malla3d.ts';
 import {
   FRAGMENTOS_LUZ, FRAGMENTOS_SUELO, FRAGMENTOS_VACIO, VERTICES_PIEL, VERTICES_SOLIDO, VERTICES_SUELO,
 } from './mancu.glsl.ts';
@@ -168,7 +168,7 @@ export class Motor {
   private medios = new Float32Array(16 * 2);
   private brazos = new Float32Array(16 * 2);
   private giros = new Float32Array(2);
-  private munecas = new Float32Array(4);
+  private munecas = new Float32Array(8);
 
   constructor() {
     this.lienzo = document.createElement('canvas');
@@ -314,7 +314,8 @@ export class Motor {
     gl.uniform1i(pielP.u('uActivos'), e.activos);
     gl.uniform1f(pielP.u('uEscalaAgarre'), malla.cabecera.agarre);
     gl.uniform2fv(pielP.u('uAgarre'), e.pose.agarre ?? [0, 0]);
-    gl.uniform4fv(pielP.u('uMunecas'), this.munecas);
+    gl.uniform2fv(pielP.u('uGiroMano'), this.munecas.subarray(0, 2));
+    gl.uniform3fv(pielP.u('uDoblez'), this.munecas.subarray(2));
     const tronco = malla.cabecera.huesos[0];
     gl.uniform1f(pielP.u('uCurva'), e.pose.curva ?? 0);
     gl.uniform1f(pielP.u('uTroncoL'), largo(resta(tronco.b, tronco.a)));
@@ -324,7 +325,6 @@ export class Motor {
     gl.uniform3fv(pielP.u('uHombroR'), [...j.hombroD, ...j.hombroI]);
     gl.uniform3fv(pielP.u('uCodoR'), [...j.codoD, ...j.codoI]);
     gl.uniform3fv(pielP.u('uMunecaR'), [...j.munecaD, ...j.munecaI]);
-    gl.uniform3fv(pielP.u('uFlexR'), [...ejeMuneca(malla.cabecera, 'D'), ...ejeMuneca(malla.cabecera, 'I')]);
     gl.bindVertexArray(this.piel);
     gl.drawElements(gl.TRIANGLES, malla.triangulos.length, gl.UNSIGNED_SHORT, 0);
 

@@ -235,7 +235,7 @@ function rodillaPared(u: number): Pose3D {
   const punta: V3 = [0.1, -0.004, -0.27];
   const detras = piernaA(t.cadera[0], [0.1, punta[1] + 0.046 * cos(talon) + 0.13 * sen(talon), punta[2] - 0.13 * cos(talon) + 0.046 * sen(talon)],
     [0, -sen(talon), cos(talon)], [0.05, -0.2, 1]);
-  const brazos = ambos((i, k) => brazoA(t, i, [k * 0.2, 1.17, PARED_Z - 0.016], [k * 0.05, 1, 0], [0, 0, 1], [k * 0.45, -1, -0.2]));
+  const brazos = ambos((i, k) => brazoA(t, i, [k * 0.2, 1.17, PARED_Z - 0.034], [k * 0.05, 1, 0], [0, 0, 1], [k * 0.45, -1, -0.2]));
   return montar(t, brazos, [detras, delante], { cabeza: -4 });
 }
 

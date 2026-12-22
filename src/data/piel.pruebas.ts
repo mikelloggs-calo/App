@@ -2,7 +2,7 @@
 // para medir de verdad qué toca, qué atraviesa y si cambia de proporciones.
 import { readFileSync } from 'node:fs';
 import { cruz, largo, por, punto, resta, suma, unidad, type Pose3D, type V3 } from '../screens/entreno/demostracion/mancu3d.ts';
-import { BYTES_VERTICE, ejeMuneca, leerMalla, matricesHuesos, mediosHombros, munecas, posicion } from '../screens/entreno/demostracion/malla3d.ts';
+import { BYTES_VERTICE, leerMalla, matricesHuesos, mediosHombros, munecas, posicion } from '../screens/entreno/demostracion/malla3d.ts';
 
 const archivo = readFileSync('src/screens/entreno/demostracion/mancu.bin');
 const malla = leerMalla(archivo.buffer.slice(archivo.byteOffset, archivo.byteOffset + archivo.byteLength) as ArrayBuffer);
@@ -54,7 +54,8 @@ export function piel(p: Pose3D): V3[] {
       const s = v.giro > 0 ? 0 : 1;
       const L = s ? 'I' : 'D';
       const [mu, co] = [juntas[`muneca${L}`], juntas[`codo${L}`]];
-      q = suma(mu, girar(resta(q, mu), ejeMuneca(cabecera, L), W[2 + s] * v.mano));
+      const d = [...W.slice(2 + s * 3, 5 + s * 3)] as V3;
+      if (largo(d) > 1e-5) q = suma(mu, girar(resta(q, mu), unidad(d), largo(d) * v.mano));
       q = suma(co, girar(resta(q, co), unidad(resta(mu, co)), W[s] * Math.abs(v.giro)));
     }
     let r: V3 = [0, 0, 0];

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ESTIRAMIENTOS, TODAS } from '../screens/entreno/demostracion/variantes.ts';
-import { cruz, equipo3D, largo, poseEn, punto, resta, unidad, type V3 } from '../screens/entreno/demostracion/mancu3d.ts';
-import { matricesHuesos, poseReposo } from '../screens/entreno/demostracion/malla3d.ts';
+import { cruz, equipo3D, largo, por, poseEn, punto, resta, unidad, type V3 } from '../screens/entreno/demostracion/mancu3d.ts';
+import { matricesHuesos, munecas, poseReposo } from '../screens/entreno/demostracion/malla3d.ts';
 import { VERTICES, cabecera, dentroCaja, dentroDisco, piel } from './piel.pruebas.ts';
 
 const todas = Object.entries({ ...TODAS, ...ESTIRAMIENTOS });
@@ -107,5 +107,38 @@ describe('Los aparatos', () => {
     const base = poseEn(TODAS['curl-biceps'], 0);
     const total = (p: typeof base) => largo(resta(p.cuello, p.pelvis)) + largo(resta(p.rodilla[0], p.cadera[0])) + largo(resta(p.tobillo[0], p.rodilla[0]));
     for (const [nombre, v] of todas) expect(total(poseEn(v, 0.3)), nombre).toBeCloseTo(total(base), 3);
+  });
+});
+
+describe('Los agarres', () => {
+  /** A cuánto queda un punto del mango más cercano que va en la dirección `eje` (o del canto de un disco). */
+  const alMango = (m: V3, eje: V3, eq: ReturnType<typeof equipo3D>) => {
+    const barras = eq.capsulas.filter((c) => c.r > 0.011 && Math.abs(punto(unidad(resta(c.b, c.a)), eje)) > 0.98).map((c) => {
+      const [ba, pa] = [resta(c.b, c.a), resta(m, c.a)];
+      return largo(resta(pa, por(ba, Math.min(1, Math.max(0, punto(pa, ba) / punto(ba, ba))))));
+    });
+    return Math.min(...barras, ...eq.discos.map((c) => largo(resta(m, c.c)) - c.r));
+  };
+
+  it('el puño cierra justo sobre la barra o el mango, y la muñeca no se rompe', () => {
+    let manos = 0;
+    for (const [nombre, v] of todas) {
+      if (v.en3D) continue;
+      let antes: Float32Array | null = null;
+      for (let n = 0; n <= 20; n++) {
+        const p = poseEn(v, n / 40);
+        const eq = equipo3D(v, n / 20, p);
+        const W = munecas(p, cabecera);
+        for (const i of [0, 1]) {
+          if ((p.agarre?.[i] ?? 0) < 1) continue;
+          manos++;
+          expect(alMango(p.mano[i], unidad(cruz(p.plana![i]!, p.palma![i]!)), eq), nombre).toBeLessThan(0.012);
+          expect(largo([...W.slice(2 + i * 3, 5 + i * 3)] as V3), nombre).toBeLessThan(1); // menos de 57°
+          if (antes) expect(Math.abs(W[i] - antes[i]), nombre).toBeLessThan(0.6); // sin saltos al girar el antebrazo
+        }
+        antes = W;
+      }
+    }
+    expect(manos).toBeGreaterThan(1500);
   });
 });

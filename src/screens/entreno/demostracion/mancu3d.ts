@@ -7,7 +7,7 @@
 // con anchos fijos (hombros, caderas, manos). De frente, la x del dibujo es la x y la profundidad
 // sale del escorzo del muslo y de no atravesar el cuerpo con las manos.
 
-import { L, SUELO, dir, fase, ik, mas, mezclaFrente, mezclaLado, type Forma, type MusculoFigura, type P, type Variante } from './figura.ts';
+import { L, SUELO, dir, fase, ik, mas, mezclaFrente, mezclaLado, type Forma, type Mango, type MusculoFigura, type P, type Variante } from './figura.ts';
 
 export type V3 = [number, number, number];
 
@@ -15,6 +15,9 @@ export type V3 = [number, number, number];
 const K = 0.0112;
 /** El tobillo apoyado (y = SUELO - 4 en 2D) queda a 6,6 cm del suelo, como en la malla. */
 const Y0 = 0.021;
+const X: V3 = [1, 0, 0];
+const Y: V3 = [0, 1, 0];
+const Z: V3 = [0, 0, 1];
 
 /**
  * Longitudes en 3D: brazo, antebrazo (hasta el centro de la mano), muslo y tibia. Brazo y
@@ -174,11 +177,11 @@ export function pose3D(v: Variante, s: number): Pose3D {
   const agarre = agarreDe(v);
   const [ca, cb] = [v.a.curva ?? 0, v.b.curva ?? 0];
   const curva = ca + (cb - ca) * Math.min(1, Math.max(0, s));
-  return apoyarManos({ ...pose3DSinManos(v, s), agarre, ...(curva ? { curva } : {}) }, agarre);
+  return agarrar(v, apoyarManos({ ...pose3DSinManos(v, s), agarre, ...(curva ? { curva } : {}) }, agarre, v.apoyo === undefined ? 0 : (186 - v.apoyo) * K + 0.03));
 }
 
 /**
- * Las manos abiertas que llegan al suelo se apoyan planas: la palma abajo, los dedos hacia la
+ * Las manos abiertas que llegan al suelo (o al banco, a la altura `alto`) se apoyan planas: la palma abajo, los dedos hacia la
  * cabeza (boca abajo) o hacia los pies (boca arriba) y la muñeca
  * unos centímetros por encima del talón de la mano; el codo se recoloca para llegar a ella.
  */
@@ -186,14 +189,14 @@ export function pose3D(v: Variante, s: number): Pose3D {
 export const munecaPlana = (centro: V3, dedos: V3, haciaPalma: V3 = [0, -1, 0]): V3 =>
   suma(suma(centro, por(haciaPalma, -0.015)), por(dedos, -0.05));
 
-function apoyarManos(p: Pose3D, agarre: [number, number]): Pose3D {
+function apoyarManos(p: Pose3D, agarre: [number, number], alto = 0): Pose3D {
   const horizontal = (a: V3): V3 => [a[0], 0, a[2]];
   let cambia = false;
   const mano = [...p.mano] as [V3, V3];
   const codo = [...p.codo] as [V3, V3];
   const plana: [V3 | null, V3 | null] = [null, null];
   for (const i of [0, 1]) {
-    if (agarre[i] > 0 || p.mano[i][1] > 0.075) continue;
+    if (agarre[i] > 0 || p.mano[i][1] > alto + 0.075) continue;
     // Tumbado boca abajo, los dedos hacia la cabeza; boca arriba (puente), hacia los pies; de pie
     // o sentado, hacia donde queda la mano.
     const tronco = horizontal(resta(p.cuello, p.pelvis));
@@ -201,7 +204,7 @@ function apoyarManos(p: Pose3D, agarre: [number, number]): Pose3D {
     if (largo(u) < 0.03) u = horizontal(p.adelante);
     if (largo(u) < 1e-3) continue;
     u = unidad(u);
-    const palma: V3 = [p.mano[i][0], 0.015, p.mano[i][2]];
+    const palma: V3 = [p.mano[i][0], alto + 0.015, p.mano[i][2]];
     const [c] = ik3(p.hombro[i], munecaPlana(palma, u), LARGO.brazo, LARGO.antebrazo - MANO, p.codo[i]);
     codo[i] = c;
     mano[i] = palma;
@@ -209,6 +212,89 @@ function apoyarManos(p: Pose3D, agarre: [number, number]): Pose3D {
     cambia = true;
   }
   return cambia ? { ...p, codo, mano, plana } : p;
+}
+
+/** Agarre de cada ejercicio, si no dice otro: las barras en prono; mancuernas y asas, neutro. */
+const mangoDe = (v: Variante): Mango =>
+  v.mango ?? (v.travesano || ['disco', 'barra', 'rueda'].includes(v.objeto?.tipo ?? '') || (v.sinSuelo && !v.objeto) ? 'prono' : 'neutro');
+
+/** Centro de la barra que se apoya en los trapecios o en la cadera. */
+const barraApoyada = (en: 'hombro' | 'cadera', p: Pose3D, grueso: number): V3 => (en === 'cadera'
+  ? suma(p.pelvis, por(p.adelante, grueso))
+  : suma(suma(p.cuello, por(p.adelante, -0.065)), por(unidad(resta(p.cuello, p.pelvis)), -0.035)));
+
+/** Almohadilla de encima de un hombro (hack, gemelos de pie); de ella sale el asa que agarra la mano. */
+const almohadillaHombro = (p: Pose3D, i: number): V3 =>
+  suma([p.hombro[i][0] * 0.72, p.hombro[i][1], p.hombro[i][2]], por(unidad(resta(p.cuello, p.pelvis)), 0.122));
+
+/** Hacia dónde van los dedos (los nudillos) y la palma de una mano que agarra, según venga el antebrazo. */
+function orientarPuno(mango: Mango, k: number, ante: V3, eje?: V3): [V3, V3] {
+  const sin = (d: V3, e: V3) => unidad(resta(d, por(e, punto(d, e))));
+  if (eje) {
+    const dedos = sin(ante, eje);
+    const palma = cruz(dedos, eje);
+    return [dedos, palma[0] * k > 0 ? por(palma, -1) : palma];
+  }
+  if (mango === 'neutro') return [sin(ante, X), [-k, 0, 0]];
+  const [e, s] = ({
+    prono: [X, -1], supino: [X, 1], lateral: [Z, k], apertura: [Z, -k], vertical: [Y, k], cruce: [unidad([0, 0.5, 0.87]), k],
+  } as Record<string, [V3, number]>)[mango];
+  const dedos = sin(ante, e);
+  return [dedos, por(cruz(dedos, e), s)];
+}
+
+/**
+ * Las manos que agarran: el puño se cierra alrededor de la barra o del mango (que pasa por
+ * `mano`), con la palma hacia donde toca en ese ejercicio, y la muñeca y el codo se recolocan.
+ */
+function agarrar(v: Variante, p: Pose3D): Pose3D {
+  const agarre = p.agarre ?? [0, 0];
+  if (agarre[0] < 1 && agarre[1] < 1) return p;
+  const mango = mangoDe(v);
+  const en = v.objeto?.en ?? 'manos';
+  const conBarra = v.objeto?.tipo === 'disco' || v.objeto?.tipo === 'barra';
+  const arriba = unidad(resta(p.cuello, p.pelvis));
+  const [codo, mano, muneca] = [[...p.codo], [...p.mano], [p.mano[0], p.mano[1]]] as [V3, V3][];
+  const plana = [p.plana?.[0] ?? null, p.plana?.[1] ?? null] as [V3 | null, V3 | null];
+  const palma: [V3 | null, V3 | null] = [null, null];
+  [1, -1].forEach((k, i) => {
+    if (agarre[i] < 1) {
+      muneca[i] = plana[i] ? munecaPlana(p.mano[i], plana[i]!) : suma(p.codo[i], por(unidad(resta(p.mano[i], p.codo[i])), LARGO.antebrazo - MANO));
+      return;
+    }
+    const h = p.hombro[i];
+    let meta = p.mano[i];
+    let eje: V3 | undefined;
+    // Hacia dónde se dobla el codo: donde ya lo hacía.
+    const recta = unidad(resta(p.mano[i], h));
+    let dobla = resta(resta(p.codo[i], h), por(recta, punto(resta(p.codo[i], h), recta)));
+    // Pájaros: el codo va siempre hacia fuera y hacia el techo, sin irse atrás a mitad.
+    if (mango === 'lateral' && v.vista === 'lado' && v.a.ancho !== v.b.ancho) dobla = [k * 0.6, 0.8, 0];
+    let polo = suma(suma(h, por(resta(p.mano[i], h), 0.5)), por(unidad(dobla), 0.6));
+    if (conBarra && en !== 'manos') {
+      const c = barraApoyada(en as 'hombro' | 'cadera', p, 0.16);
+      meta = [k * (en === 'hombro' ? 0.38 : 0.34), c[1], c[2]];
+      // Con la barra a la espalda, los codos van abajo y algo atrás.
+      if (en === 'hombro') polo = suma(h, suma(suma(por(arriba, -0.5), por(p.adelante, -0.25)), [k * 0.12, 0, 0]));
+    }
+    if (v.objeto?.tipo === 'almohadilla' && en === 'hombro') {
+      const d = resta(meta, almohadillaHombro(p, i));
+      eje = unidad([0, d[1], d[2]]);
+    }
+    let [c, m] = [p.codo[i], p.mano[i]];
+    let [dedos, haciaPalma] = orientarPuno(mango, k, unidad(resta(m, c)), eje);
+    for (let n = 0; n < 6; n++) {
+      const destino = resta(resta(meta, por(dedos, PUNO.eje)), por(haciaPalma, PUNO.palma));
+      [c, m] = ik3(h, destino, LARGO.brazo, LARGO.antebrazo - MANO, polo);
+      [dedos, haciaPalma] = orientarPuno(mango, k, unidad(resta(m, c)), eje);
+    }
+    codo[i] = c;
+    muneca[i] = m;
+    mano[i] = suma(suma(m, por(dedos, PUNO.eje)), por(haciaPalma, PUNO.palma));
+    plana[i] = dedos;
+    palma[i] = haciaPalma;
+  });
+  return { ...p, codo, mano, muneca, plana, palma };
 }
 
 /** La mano relajada se cierra un poco, como la de una persona. */
@@ -438,9 +524,6 @@ function tumbarDeCostado(q: Esqueleto): Esqueleto {
 
 // ---- Material
 
-const X: V3 = [1, 0, 0];
-const Y: V3 = [0, 1, 0];
-const Z: V3 = [0, 0, 1];
 
 /** Barra con dos discos, de lado a lado (eje x), centrada en `c`. */
 function barra(eq: Equipo3D, c: V3, rDisco: number) {
@@ -474,7 +557,7 @@ function aparato(eq: Equipo3D, f: Forma, vista: 'lado' | 'frente') {
     }
     const a = sube(f.a, 0);
     const b = sube(f.b, 0);
-    eq.cajas.push({ c: medio(a, b), u: unidad(resta(b, a)), e: fondoEje, h: [largo(resta(b, a)) / 2 + 0.02, (f.w * K) / 2, 0.17] });
+    eq.cajas.push({ c: medio(a, b), u: unidad(resta(b, a)), e: fondoEje, h: [largo(resta(b, a)) / 2 + 0.02, (f.w * K) / 2, f.fondo ?? 0.17] });
     return;
   }
   if (f.t === 'rect') {
@@ -502,20 +585,42 @@ export function equipo3D(v: Variante, s: number, pose: Pose3D = pose3D(v, s)): E
   }
   for (const f of v.aparato ?? []) aparato(eq, f, v.vista);
   const manos = medio(pose.mano[0], pose.mano[1]);
-  const juntas = largo(resta(pose.mano[0], pose.mano[1])) < 0.3;
+  /** El mango que sujeta cada mano: cruza el puño, de lado a lado de la palma. */
+  const mangos = [0, 1].map((i) => (pose.plana?.[i] && pose.palma?.[i] ? unidad(cruz(pose.plana[i]!, pose.palma[i]!)) : X));
+  const agarran = [0, 1].filter((i) => (pose.agarre?.[i] ?? 0) >= 1);
+  const asa = (i: number) => eq.capsulas.push({ a: suma(pose.mano[i], por(mangos[i], -0.065)), b: suma(pose.mano[i], por(mangos[i], 0.065)), r: 0.015 });
+  const enBarra = mangoDe(v) === 'prono' || mangoDe(v) === 'supino';
+  if (v.travesano) eq.capsulas.push({ a: suma(manos, [-v.travesano, 0, 0]), b: suma(manos, [v.travesano, 0, 0]), r: 0.017 });
+  if (v.asas) {
+    for (const i of agarran) {
+      asa(i);
+      eq.capsulas.push({ a: pose.mano[i], b: [Math.sign(pose.mano[i][0]) * 0.13, pose.mano[i][1], pose.mano[i][2]], r: 0.012 });
+    }
+  }
   if (v.cable) {
     const ancla = v.vista === 'lado' ? deLado(v.cable, 0) : deFrente(v.cable, 0);
-    const pie = v.vista === 'lado' ? pose.tobillo[1] : pose.tobillo[0];
-    const destino = v.cableA === 'pies' ? pie : juntas ? manos : v.vista === 'lado' ? pose.mano[1] : pose.mano[0];
-    eq.capsulas.push({ a: ancla, b: destino, r: 0.006 });
-    eq.discos.push({ c: ancla, e: v.vista === 'lado' ? X : Z, r: 0.045, h: 0.018 });
+    const cable = (a: V3, b: V3) => {
+      eq.capsulas.push({ a, b, r: 0.006 });
+      eq.discos.push({ c: a, e: v.vista === 'lado' ? X : Z, r: 0.045, h: 0.018 });
+    };
+    if (v.cableA === 'pies') cable(ancla, v.vista === 'lado' ? pose.tobillo[1] : pose.tobillo[0]);
+    else if (v.cableDoble) {
+      cable(ancla, pose.mano[0]);
+      cable([-ancla[0], ancla[1], ancla[2]], pose.mano[1]);
+    } else if (agarran.length < 2) cable(ancla, pose.mano[agarran[0] ?? 0]);
+    else if (enBarra) cable(ancla, manos);
+    else {
+      // Cuerda o agarre en V: cada mano tira de su cabo y los dos se juntan en el cable.
+      const nudo = suma(manos, por(unidad(resta(ancla, manos)), 0.13));
+      cable(ancla, nudo);
+      for (const m of pose.mano) eq.capsulas.push({ a: m, b: nudo, r: 0.007 });
+    }
   }
   const o = v.objeto;
   if (!o) return eq;
   const d: V3 = o.d ? (v.vista === 'lado' ? [0, -o.d[1] * K, o.d[0] * K] : [o.d[0] * K, -o.d[1] * K, 0]) : [0, 0, 0];
   const en = o.en ?? 'manos';
-  const base = en === 'cadera' ? suma(pose.pelvis, por(pose.adelante, o.tipo === 'almohadilla' ? 0.22 : 0.16))
-    : en === 'hombro' ? suma(suma(pose.cuello, por(pose.adelante, -0.065)), por(unidad(resta(pose.cuello, pose.pelvis)), -0.035))
+  const base = en === 'cadera' || en === 'hombro' ? barraApoyada(en, pose, o.tipo === 'almohadilla' ? 0.22 : 0.16)
       : en === 'pies' ? (v.vista === 'lado' ? [0, pose.tobillo[1][1], pose.tobillo[1][2]] as V3 : medio(pose.tobillo[0], pose.tobillo[1]))
         : manos;
   // A la espalda, la barra va sobre los trapecios (el desplazamiento del dibujo 2D ya está en la base).
@@ -533,23 +638,19 @@ export function equipo3D(v: Variante, s: number, pose: Pose3D = pose3D(v, s)): E
         barra(eq, c, rDisco);
       }
       break;
-    case 'mancuerna': {
-      // De lado y en los empujes, el mango va de lado a lado; en las elevaciones, hacia delante.
-      const eje = v.vista === 'frente' && (v.codo ?? 1) === -1 ? Z : X;
-      // De lado, si la mano lejana va a otro sitio (se apoya), solo lleva mancuerna la cercana.
-      const conPesa = v.vista === 'lado' && v.a.manoL ? [pose.mano[1]] : pose.mano;
-      // Con las dos manos (sumo), una sola pesa que cuelga vertical entre las piernas.
-      if (v.vista === 'frente' && juntas) mancuerna(eq, suma(manos, [0, -0.09, 0]), [0, 1, 0]);
-      else if (en === 'manos') for (const m of conPesa) mancuerna(eq, suma(m, d), eje);
-      else mancuerna(eq, c, eje);
+    case 'mancuerna':
+      // Con las dos manos (sumo), una sola pesa que cuelga vertical: se coge por el disco de arriba.
+      if (v.vista === 'frente' && largo(resta(pose.mano[0], pose.mano[1])) < 0.2) mancuerna(eq, suma(manos, [0, -0.095, 0]), Y);
+      else for (const i of agarran) mancuerna(eq, pose.mano[i], mangos[i]);
       break;
-    }
     case 'agarre':
-      for (const m of juntas && v.cable ? [manos] : pose.mano) eq.capsulas.push({ a: suma(m, [0, -0.07, 0]), b: suma(m, [0, 0.07, 0]), r: 0.017 });
+      // De polea y en barra, una sola barra corta para las dos manos; si no, un asa en cada una.
+      if (v.cable && enBarra && agarran.length === 2) eq.capsulas.push({ a: suma(pose.mano[0], [0.07, 0, 0]), b: suma(pose.mano[1], [-0.07, 0, 0]), r: 0.015 });
+      else agarran.forEach(asa);
       break;
     case 'rueda':
-      eq.discos.push({ c: suma(c, [0, -0.02, 0]), e: X, r: 0.1, h: 0.035 });
-      eq.capsulas.push({ a: suma(c, [-0.15, -0.02, 0]), b: suma(c, [0.15, -0.02, 0]), r: 0.014 });
+      eq.discos.push({ c: c, e: X, r: 0.1, h: 0.035 });
+      eq.capsulas.push({ a: suma(c, [-0.2, 0, 0]), b: suma(c, [0.2, 0, 0]), r: 0.014 });
       break;
     case 'plataforma': {
       // Plataforma de la prensa: una placa bajo los pies, perpendicular a la pierna.
@@ -571,9 +672,8 @@ export function equipo3D(v: Variante, s: number, pose: Pose3D = pose3D(v, s)): E
         });
       } else if (en === 'hombro') {
         // Dos almohadillas, una encima de cada hombro.
-        const arriba = unidad(resta(pose.cuello, pose.pelvis));
-        pose.hombro.forEach((h, i) => {
-          const q = suma([h[0] * 0.72, h[1], h[2]], por(arriba, 0.122));
+        pose.hombro.forEach((_, i) => {
+          const q = almohadillaHombro(pose, i);
           eq.discos.push({ c: q, e: X, r: 0.045, h: 0.055 });
           // Y el asa que sale hacia delante, donde agarran las manos.
           const m = pose.mano[i];

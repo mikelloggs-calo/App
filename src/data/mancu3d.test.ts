@@ -7,7 +7,7 @@ import {
 } from '../screens/entreno/demostracion/mancu3d.ts';
 import { VERTICES_PIEL } from '../screens/entreno/demostracion/mancu.glsl.ts';
 import {
-  BYTES_VERTICE, HUESOS, ejeMuneca, leerMalla, matricesHuesos, mediosHombros, munecas, posicion, poseReposo,
+  BYTES_VERTICE, HUESOS, leerMalla, matricesHuesos, mediosHombros, munecas, posicion, poseReposo,
 } from '../screens/entreno/demostracion/malla3d.ts';
 
 const todas = { ...TODAS, ...ESTIRAMIENTOS };
@@ -226,7 +226,8 @@ describe('La malla de Mancu (modelo/mancu.py)', () => {
       (['D', 'I'] as const).forEach((l, i) => {
         // Lo mismo que el sombreador: la muñeca, el giro del antebrazo y el hueso.
         const brazo = unidad(resta(cab.juntas['muneca' + l], cab.juntas['codo' + l]));
-        const rotar = (v: V3) => girar(girar(v, ejeMuneca(cab, l), giros[2 + i]), brazo, giros[i]);
+        const doblez = [...giros.slice(2 + i * 3, 5 + i * 3)] as V3;
+        const rotar = (v: V3) => girar(largo(doblez) > 1e-5 ? girar(v, unidad(doblez), largo(doblez)) : v, brazo, giros[i]);
         const R = (v: V3): V3 => [0, 1, 2].map((f) => {
           const o = (3 + i * 2) * 16;
           return M[o + f] * v[0] + M[o + 4 + f] * v[1] + M[o + 8 + f] * v[2];
@@ -238,7 +239,7 @@ describe('La malla de Mancu (modelo/mancu.py)', () => {
       });
     }
     // Sin manos apoyadas, nada gira.
-    expect([...munecas(pose3D(todas['sentadilla'], 0.5), cab)]).toEqual([0, 0, 0, 0]);
+    expect([...munecas(pose3D(todas['gemelo'], 0.5), cab)]).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
   });
 
   it('en su postura de reposo los huesos no mueven nada', () => {
