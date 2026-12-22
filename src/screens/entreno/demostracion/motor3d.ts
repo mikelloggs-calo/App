@@ -8,7 +8,7 @@ import { BYTES_VERTICE, ejeMuneca, leerMalla, matricesHuesos, mediosHombros, mun
 import {
   FRAGMENTOS_LUZ, FRAGMENTOS_SUELO, FRAGMENTOS_VACIO, VERTICES_PIEL, VERTICES_SOLIDO, VERTICES_SUELO,
 } from './mancu.glsl.ts';
-import { cruz, largo, por, resta, suma, unidad, type Equipo3D, type Pose3D, type V3 } from './mancu3d.ts';
+import { cruz, largo, por, resta, suma, unidad, type Equipo3D, type Pose3D, type V3, TAN_MEDIA } from './mancu3d.ts';
 
 export interface Escena {
   pose: Pose3D;
@@ -148,8 +148,6 @@ function cajaUnidad(): [number[], number[]] {
 
 const EQUIPO = [0.16, 0.17, 0.2].map((c) => c ** 2.2);
 const LUZ = unidad([0.55, 0.85, 0.6]);
-/** Tangente de media apertura vertical de la cámara (la que tenía el trazado de rayos). */
-const TAN_MEDIA = 1 / 3.2;
 const SOMBRA = 1024;
 
 interface Programa { p: WebGLProgram; u: (n: string) => WebGLUniformLocation | null }
@@ -168,6 +166,8 @@ export class Motor {
   private sombra!: { fb: WebGLFramebuffer; tex: WebGLTexture };
   private matrices = new Float32Array(16 * 12);
   private medios = new Float32Array(16 * 2);
+  private brazos = new Float32Array(16 * 2);
+  private giros = new Float32Array(2);
   private munecas = new Float32Array(4);
 
   constructor() {
@@ -309,6 +309,8 @@ export class Motor {
     gl.uniform3fv(pielP.u('uExtension'), resta(malla.cabecera.max, malla.cabecera.min));
     gl.uniformMatrix4fv(pielP.u('uHuesos'), false, this.matrices);
     gl.uniformMatrix4fv(pielP.u('uMedio'), false, this.medios);
+    gl.uniformMatrix4fv(pielP.u('uBrazo'), false, this.brazos);
+    gl.uniform2fv(pielP.u('uGiroBrazo'), this.giros);
     gl.uniform1i(pielP.u('uActivos'), e.activos);
     gl.uniform1f(pielP.u('uEscalaAgarre'), malla.cabecera.agarre);
     gl.uniform2fv(pielP.u('uAgarre'), e.pose.agarre ?? [0, 0]);
@@ -319,6 +321,7 @@ export class Motor {
     gl.uniform3fv(pielP.u('uArribaR'), tronco.marco.slice(3, 6));
     gl.uniform3fv(pielP.u('uAdelanteR'), tronco.marco.slice(6, 9));
     const j = malla.cabecera.juntas;
+    gl.uniform3fv(pielP.u('uHombroR'), [...j.hombroD, ...j.hombroI]);
     gl.uniform3fv(pielP.u('uCodoR'), [...j.codoD, ...j.codoI]);
     gl.uniform3fv(pielP.u('uMunecaR'), [...j.munecaD, ...j.munecaI]);
     gl.uniform3fv(pielP.u('uFlexR'), [...ejeMuneca(malla.cabecera, 'D'), ...ejeMuneca(malla.cabecera, 'I')]);
@@ -362,7 +365,7 @@ export class Motor {
       this.lienzo.height = Math.max(this.lienzo.height, h);
     }
     matricesHuesos(e.pose, malla.cabecera, this.matrices);
-    mediosHombros(e.pose, malla.cabecera, this.matrices, this.medios);
+    mediosHombros(e.pose, malla.cabecera, this.matrices, this.medios, this.brazos, this.giros);
     munecas(e.pose, malla.cabecera, this.munecas);
 
     // Sombras: la escena vista desde la luz, encuadrada en la esfera que la envuelve.

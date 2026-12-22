@@ -135,7 +135,11 @@ function pasarPalo(u: number): Pose3D {
   const brazos = ambos((i, k) => {
     // En el plano de cada brazo: giro `g` desde abajo hacia delante y arriba.
     const hacia = (g: number): V3 => [k * sen(abre), -cos(abre) * cos(g), cos(abre) * sen(g)];
-    return brazoLibre(t, i, hacia(f - 4), hacia(f + 5), [0, -sen(f), -cos(f)], 1);
+    // El codo, casi recto: abajo se dobla hacia delante y arriba hacia la cabeza, como un brazo de verdad.
+    const dentro = 85 * suave((f - 30) / 120);
+    const adentro: V3 = [-k * cos(abre), -sen(abre) * cos(f), sen(abre) * sen(f)];
+    const con = (g: number): V3 => suma(hacia(f + g * cos(dentro)), por(adentro, sen(g) * sen(dentro)));
+    return brazoLibre(t, i, con(-4), con(5), [0, -sen(f), -cos(f)], 1);
   });
   return montar(t, brazos, dePie(t, 0.14), { cabeza: mezcla(4, -2, s), curva: mezcla(0, 0.024, s) });
 }

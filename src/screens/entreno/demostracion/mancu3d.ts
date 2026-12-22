@@ -25,6 +25,11 @@ export const LARGO = { brazo: 0.28, antebrazo: 0.28, muslo: L.muslo * K, tibia: 
 /** Del cuello (arriba del tronco) a los hombros y de la pelvis a las caderas. */
 export const HOMBRO = { bajo: 0.095, ancho: 0.2 };
 export const CADERA = { bajo: 0.018, ancho: 0.098 };
+/**
+ * Tangente de medio campo de visión de la cámara. Es un objetivo largo: con uno corto, lo que queda
+ * cerca (un pie, una mano) sale más grande y Mancu parecería cambiar de proporciones de un ejercicio a otro.
+ */
+export const TAN_MEDIA = 1 / 6;
 /** De la muñeca al centro de la mano. */
 export const MANO = 0.065;
 /** Dónde queda lo que se agarra con el puño cerrado, desde la muñeca: hacia los nudillos y hacia la palma. */
@@ -155,7 +160,7 @@ function anchoManos(v: Variante): number {
   const o = v.objeto?.tipo;
   if (o === 'agarre' && v.cable) return 0.07;
   if (o === 'rueda') return 0.12;
-  if (o === 'mancuerna') return 0.27;
+  if (o === 'mancuerna') return 0.325;
   if (o === 'disco' || o === 'barra') return 0.26;
   return 0.23;
 }
@@ -288,7 +293,7 @@ function esqueleto(v: Variante, s: number, objetivos?: [V3, V3]): Esqueleto {
     const manos2: [P, P] = [p.manoL, p.mano];
     const pies2: [P, P] = [p.pieL, p.pie];
     const pa: [number, number] = [p.paL, p.pa];
-    const am = (v.a.ancho ?? anchoManos(v)) * (1 - s) + (v.b.ancho ?? anchoManos(v)) * s;
+    const ancho = (v.a.ancho ?? anchoManos(v)) * (1 - s) + (v.b.ancho ?? anchoManos(v)) * s;
     const codos: V3[] = [];
     const manos: V3[] = [];
     const rodillas: V3[] = [];
@@ -302,6 +307,7 @@ function esqueleto(v: Variante, s: number, objetivos?: [V3, V3]): Esqueleto {
     ];
     const metas: V3[] = [];
     [1, -1].forEach((k, i) => {
+      const am = i === 0 ? v.a.anchoL ?? ancho : ancho;
       let mano = deLado(manos2[i], k * am);
       if (libres[i]) mano = resta(mano, por(arriba, HOMBRO.bajo));
       if (objetivos) mano = objetivos[i];
@@ -473,8 +479,9 @@ function aparato(eq: Equipo3D, f: Forma, vista: 'lado' | 'frente') {
   }
   if (f.t === 'rect') {
     const c: P = [f.x + f.w / 2, f.y + f.h / 2];
-    if (vista === 'lado') eq.cajas.push({ c: deLado(c, 0), u: Z, e: X, h: [(f.w * K) / 2, (f.h * K) / 2, 0.17] });
-    else eq.cajas.push({ c: deFrente(c, 0.1), u: X, e: Z, h: [(f.w * K) / 2, (f.h * K) / 2, 0.2] });
+    if (vista === 'lado') eq.cajas.push({ c: deLado(c, 0), u: Z, e: X, h: [(f.w * K) / 2, (f.h * K) / 2, f.fondo ?? 0.17] });
+    // De frente, el asiento acaba antes de las corvas.
+    else eq.cajas.push({ c: deFrente(c, -0.01), u: X, e: Z, h: [(f.w * K) / 2, (f.h * K) / 2, 0.17] });
   }
 }
 
@@ -507,7 +514,7 @@ export function equipo3D(v: Variante, s: number, pose: Pose3D = pose3D(v, s)): E
   if (!o) return eq;
   const d: V3 = o.d ? (v.vista === 'lado' ? [0, -o.d[1] * K, o.d[0] * K] : [o.d[0] * K, -o.d[1] * K, 0]) : [0, 0, 0];
   const en = o.en ?? 'manos';
-  const base = en === 'cadera' ? suma(pose.pelvis, por(pose.adelante, 0.16))
+  const base = en === 'cadera' ? suma(pose.pelvis, por(pose.adelante, o.tipo === 'almohadilla' ? 0.22 : 0.16))
     : en === 'hombro' ? suma(suma(pose.cuello, por(pose.adelante, -0.065)), por(unidad(resta(pose.cuello, pose.pelvis)), -0.035))
       : en === 'pies' ? (v.vista === 'lado' ? [0, pose.tobillo[1][1], pose.tobillo[1][2]] as V3 : medio(pose.tobillo[0], pose.tobillo[1]))
         : manos;
@@ -531,7 +538,9 @@ export function equipo3D(v: Variante, s: number, pose: Pose3D = pose3D(v, s)): E
       const eje = v.vista === 'frente' && (v.codo ?? 1) === -1 ? Z : X;
       // De lado, si la mano lejana va a otro sitio (se apoya), solo lleva mancuerna la cercana.
       const conPesa = v.vista === 'lado' && v.a.manoL ? [pose.mano[1]] : pose.mano;
-      if (en === 'manos') for (const m of conPesa) mancuerna(eq, suma(m, d), eje);
+      // Con las dos manos (sumo), una sola pesa que cuelga vertical entre las piernas.
+      if (v.vista === 'frente' && juntas) mancuerna(eq, suma(manos, [0, -0.09, 0]), [0, 1, 0]);
+      else if (en === 'manos') for (const m of conPesa) mancuerna(eq, suma(m, d), eje);
       else mancuerna(eq, c, eje);
       break;
     }
@@ -545,15 +554,40 @@ export function equipo3D(v: Variante, s: number, pose: Pose3D = pose3D(v, s)): E
     case 'plataforma': {
       // Plataforma de la prensa: una placa bajo los pies, perpendicular a la pierna.
       const pierna = unidad(resta(pose.tobillo[1], pose.cadera[1]));
-      const centro = suma([0, c[1], c[2]], por(pierna, 0.11));
+      // Apoya en la planta o, si el pie está en punta, en los dedos: nunca lo atraviesa.
+      const punta = punto(pose.pie[1], pierna);
+      const planta = Math.max(0.066, 0.15 * punta + 0.055 * Math.sqrt(Math.max(0, 1 - punta * punta)));
+      const centro = suma([0, c[1], c[2]], por(pierna, planta + 0.022));
       eq.cajas.push({ c: centro, u: unidad(cruz(pierna, X)), e: X, h: [0.24, 0.02, 0.26] });
       break;
     }
     case 'almohadilla':
       if (v.vista === 'frente') {
-        for (const m of pose.codo) eq.discos.push({ c: m, e: Z, r: 0.06, h: 0.1 });
+        // Por fuera del brazo, que es lo que las empuja.
+        [1, -1].forEach((k, i) => {
+          const b = unidad(resta(pose.codo[i], pose.hombro[i]));
+          const fuera = unidad([-k * b[1], k * b[0], 0]);
+          eq.discos.push({ c: suma(suma(pose.codo[i], por(b, -0.04)), por(fuera, 0.095)), e: Z, r: 0.05, h: 0.09 });
+        });
+      } else if (en === 'hombro') {
+        // Dos almohadillas, una encima de cada hombro.
+        const arriba = unidad(resta(pose.cuello, pose.pelvis));
+        pose.hombro.forEach((h, i) => {
+          const q = suma([h[0] * 0.72, h[1], h[2]], por(arriba, 0.122));
+          eq.discos.push({ c: q, e: X, r: 0.045, h: 0.055 });
+          // Y el asa que sale hacia delante, donde agarran las manos.
+          const m = pose.mano[i];
+          eq.capsulas.push({ a: q, b: suma(m, por(unidad(resta(m, q)), 0.05)), r: 0.012 });
+        });
+      } else if (en === 'pies') {
+        // El rodillo apoya en la espinilla o detrás del tobillo: tangente a la pierna, no dentro de ella.
+        const [r, t] = [pose.rodilla[1], pose.tobillo[1]];
+        const tibia = unidad(resta([0, t[1], t[2]], [0, r[1], r[2]]));
+        const delante = unidad(resta(pose.pie[1], por(tibia, punto(pose.pie[1], tibia))));
+        const q = suma(suma([0, t[1], t[2]], por(tibia, -0.07)), por(delante, o.detras ? -0.1 : 0.088));
+        eq.discos.push({ c: q, e: X, r: 0.05, h: 0.2 });
       } else {
-        eq.discos.push({ c: v.vista === 'lado' ? [0, c[1], c[2]] : c, e: X, r: 0.07, h: 0.17 });
+        eq.discos.push({ c: [0, c[1], c[2]], e: X, r: 0.07, h: 0.17 });
       }
       break;
   }
@@ -603,10 +637,9 @@ export function encuadre(v: Variante, activos: readonly MusculoFigura[], aspecto
   const objetivo = medio(min, max);
   const radioSuelo = Math.hypot(max[0] - min[0], max[2] - min[2]) / 2;
   const mitadAlto = (max[1] - min[1]) / 2;
-  // Campo de visión del shader: tan(medio ángulo) = 1 / 3,2 en vertical.
-  const tanV = 1 / 3.2;
+  const tanV = TAN_MEDIA;
   const tanH = tanV * Math.min(1, aspecto);
-  const distancia = 1.04 * Math.max(radioSuelo / tanH + radioSuelo * 0.6, mitadAlto / tanV + radioSuelo * 0.6, 1.2);
+  const distancia = 1.04 * Math.max(radioSuelo / tanH + radioSuelo * 0.6, mitadAlto / tanV + radioSuelo * 0.6, 0.375 / tanV);
   const detras = activos.some((m) => DETRAS.includes(m)) && !activos.includes('pecho');
   const giro = v.vista === 'lado' ? (detras ? -125 : -58) : (detras ? 195 : 16);
   return { objetivo, distancia, giro, alto: tumbado ? 0.42 : 0.1 };
@@ -631,7 +664,7 @@ function encuadreAjustado(v: Variante, m: Movimiento3D, aspecto: number): Encuad
   const haciaCamara: V3 = [Math.sin(a) * Math.cos(m.alto), Math.sin(m.alto), Math.cos(a) * Math.cos(m.alto)];
   const der = unidad(cruz(Y, haciaCamara));
   const arr = cruz(haciaCamara, der);
-  const tanV = 1 / 3.2;
+  const tanV = TAN_MEDIA;
   const tanH = tanV * Math.min(1, aspecto);
   let objetivo = m.pose(0).pelvis;
   let distancia = 3;
@@ -716,14 +749,20 @@ export function huesos(p: Pose3D) {
   });
   [0, 1].forEach((i) => {
     const fuera = por(derecha, i === 0 ? 1 : -1);
-    const pierna = p.muneca ? (i === 0 ? 1 : -1) : undefined;
+    // Como los brazos, cada pierna tiene siempre los ejes de su lado (nunca los de la otra, en espejo).
+    const pierna = i === 0 ? 1 : -1;
     A.push(...p.cadera[i], ...p.rodilla[i]);
     B.push(...p.rodilla[i], ...p.tobillo[i]);
-    M.push(
-      ...marco(p.cadera[i], p.rodilla[i], p.tobillo[i], atras, fuera, pierna),
-      // El gemelo, al lado contrario a la punta del pie.
-      ...marco(p.rodilla[i], p.tobillo[i], resta(p.tobillo[i], p.pie[i]), atras, fuera, pierna),
-    );
+    const muslo = marco(p.cadera[i], p.rodilla[i], p.tobillo[i], atras, fuera, pierna);
+    // El gemelo, al lado contrario a la punta del pie. Con el pie en punta (en línea con la tibia) eso
+    // no dice nada, y poco a poco manda la rodilla: el gemelo queda por donde se dobla.
+    const eje = unidad(resta(p.tobillo[i], p.rodilla[i]));
+    const corva = unidad(por(cruz(muslo.slice(0, 3) as V3, eje), pierna));
+    const talon = resta(por(p.pie[i], -1), por(eje, -punto(p.pie[i], eje)));
+    const x = Math.min(1, Math.max(0, (punto(talon, corva) - 0.1) / 0.4));
+    const f = x * x * (3 - 2 * x);
+    const gemelo = suma(por(unidad(largo(talon) > 1e-4 ? talon : corva), f), por(corva, 1 - f));
+    M.push(...muslo, ...marco(p.rodilla[i], p.tobillo[i], suma(p.rodilla[i], gemelo), atras, fuera, pierna));
   });
   // Orden en el shader: brazoD, antebrazoD, brazoI, antebrazoI, musloD, tibiaD, musloI, tibiaI.
   return {

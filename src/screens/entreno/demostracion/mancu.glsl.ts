@@ -18,12 +18,14 @@ in vec4 aNormalCerrada;
 uniform vec3 uMin, uExtension;
 uniform float uEscalaAgarre;
 uniform vec2 uAgarre;
-uniform vec3 uCodoR[2], uMunecaR[2], uFlexR[2];
+uniform vec3 uHombroR[2], uCodoR[2], uMunecaR[2], uFlexR[2];
 uniform vec4 uMunecas;
 uniform float uCurva, uTroncoL;
 uniform vec3 uArribaR, uAdelanteR;
 uniform mat4 uHuesos[12];
 uniform mat4 uMedio[2];
+uniform mat4 uBrazo[2];
+uniform vec2 uGiroBrazo;
 uniform mat4 uVP;
 uniform int uActivos;
 out vec3 vPos;
@@ -63,22 +65,32 @@ void main() {
     n = girar(n, e, gi);
   }
   mat4 M = uHuesos[aHuesos.x] * aPesos.x + uHuesos[aHuesos.y] * aPesos.y + uHuesos[aHuesos.z] * aPesos.z + uHuesos[aHuesos.w] * aPesos.w;
-  // Hombro: entre el tronco y el brazo pasa por el medio hueso, para no aplastarse al subirlo.
+  // Hombro: entre el tronco y el brazo pasa por el medio hueso, para no aplastarse al subirlo; y el
+  // brazo gira sobre sí mismo poco a poco, de nada en el hombro a todo en el codo.
   vec3 deHombro = vec3(0.0); // pesos de tronco, brazo derecho e izquierdo
   for (int k = 0; k < 4; k++) {
     deHombro += aPesos[k] * vec3(aHuesos[k] == 0u, aHuesos[k] == 2u, aHuesos[k] == 4u);
   }
   float brazo = deHombro.y + deHombro.z;
-  if (deHombro.x > 0.0 && brazo > 0.0) {
+  vec4 delBrazo = vec4(0.0);
+  vec3 nBrazo = vec3(0.0);
+  if (brazo > 0.0) {
     int l = deHombro.y > deHombro.z ? 0 : 1;
     float total = deHombro.x + brazo;
     float f = brazo / total;
     M -= uHuesos[0] * deHombro.x + uHuesos[2] * deHombro.y + uHuesos[4] * deHombro.z;
-    M += total * (uMedio[l] * (1.0 - abs(2.0 * f - 1.0)) + (f < 0.5 ? uHuesos[0] * (1.0 - 2.0 * f) : uHuesos[2 + l * 2] * (2.0 * f - 1.0)));
+    M += total * (uMedio[l] * (1.0 - abs(2.0 * f - 1.0)) + uHuesos[0] * max(0.0, 1.0 - 2.0 * f));
+    vec3 S = uHombroR[l];
+    vec3 e = uCodoR[l] - S;
+    float a = uGiroBrazo[l] * smoothstep(0.1, 0.95, dot(p.xyz - S, e) / dot(e, e));
+    e = normalize(e);
+    float b = total * max(0.0, 2.0 * f - 1.0);
+    delBrazo = uBrazo[l] * vec4(S + girar(p.xyz - S, e, a), 1.0) * b;
+    nBrazo = mat3(uBrazo[l]) * girar(n, e, a) * b;
   }
-  vec4 w = M * p;
+  vec4 w = M * p + delBrazo;
   vPos = w.xyz;
-  vN = mat3(M) * n;
+  vN = mat3(M) * n + nBrazo;
   int material = int(aExtra.x + 0.5);
   int musculo = int(aExtra.y + 0.5);
   vec3 base = material == 1 ? lin(vec3(0.1, 0.11, 0.17)) : material == 2 ? vec3(0.92) : lin(vec3(0.38, 0.55, 0.96));

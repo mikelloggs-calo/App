@@ -254,6 +254,23 @@ for lado in 'DI':
     J['muneca' + lado] = m + d1 + d2
 paso('brazos:', {n: round(float(np.linalg.norm(J[b] - J[a])), 3) for n, a, b, _ in HUESOS[2:4]})
 
+# El brazo solo arrastra su hombro. Los pesos de MakeHuman llegan (con un 10-30 %) hasta los
+# dorsales y la clavícula: allí el brazo levantado mueve mucho, y el tronco se ensanchaba o se
+# estrechaba según la postura. Se concentran alrededor de la articulación, más por debajo de la
+# axila, y lo que se quita vuelve al tronco: así el cuerpo tiene siempre las mismas proporciones.
+def rampa(x, a, b):
+    t = np.clip((x - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+for lado in 'DI':
+    ib, it = INDICE['brazo' + lado], INDICE['tronco']
+    juntos = W[:, ib] + W[:, it]
+    f = np.divide(W[:, ib], juntos, out=np.zeros(len(W)), where=juntos > 0)
+    bajo = rampa(J['hombro' + lado][1] - VA[:, 1], 0.02, 0.09)
+    nuevo = np.where(W[:, it] > 0, rampa(f, 0.2 + 0.3 * bajo, 0.9 + 0.1 * bajo), f)
+    W[:, ib], W[:, it] = juntos * nuevo, juntos * (1 - nuevo)
+
 # Marcos de reposo, con las mismas reglas que marco() y huesos() en mancu3d.ts: columnas
 # (lado, eje, flexión); la flexión hacia `hacia` (o `defecto` si el hueso está recto) y el
 # lado hacia fuera del cuerpo.

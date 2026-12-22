@@ -31,7 +31,10 @@ export interface PoseLado {
   pa?: number;
   paL?: number;
   /** Solo en 3D: distancia de cada mano al centro del cuerpo, en metros (si no, según lo que sujeta). */
-  ancho?: number;  /** Solo en 3D: espalda redondeada (negativo, crunch) o arqueada (positivo), en metros en su punto medio. */
+  ancho?: number;
+  /** Lo mismo para la mano lejana, si va por su cuenta (apoyada en un banco). */
+  anchoL?: number;
+  /** Solo en 3D: espalda redondeada (negativo, crunch) o arqueada (positivo), en metros en su punto medio. */
   curva?: number;
 }
 
@@ -56,7 +59,8 @@ export type Forma =
   /** En 3D, `z` separa la línea del centro (de lado, hacia el costado; de frente, hacia delante) y `doble` la repite al otro costado. */
   | { t: 'linea'; a: P; b: P; w: number; c: Capa; z?: number; doble?: boolean }
   | { t: 'circulo'; p: P; r: number; c: Capa }
-  | { t: 'rect'; x: number; y: number; w: number; h: number; r?: number; c: Capa }
+  /** En 3D y de lado, `fondo` es la mitad del ancho de la pieza, en metros (0,17 si no se dice). */
+  | { t: 'rect'; x: number; y: number; w: number; h: number; r?: number; c: Capa; fondo?: number }
   | { t: 'poli'; p: P[]; c: Capa };
 
 /**
@@ -78,7 +82,7 @@ interface Comun {
   /** Partes fijas: banco, asiento, barra de dominadas… */
   aparato?: Forma[];
   /** Qué se mueve con el cuerpo y dónde va. */
-  objeto?: { tipo: Objeto; en?: Anclaje; r?: number; d?: P };
+  objeto?: { tipo: Objeto; en?: Anclaje; r?: number; d?: P; /** Rodillo de los pies: por detrás del tobillo (curl femoral) en vez de por delante. */ detras?: boolean };
   /** Punto fijo del que sale un cable hasta las manos (o los pies). */
   cable?: P;
   cableA?: 'manos' | 'pies';
@@ -225,7 +229,7 @@ function mezclaRaiz(raizA: P, raizB: P, fin: P, l1: number, l2: number, signo: 1
   ];
 }
 
-export function mezclaLado(a: PoseLado, b: PoseLado, s: number, d: Doblez = {}): Required<Omit<PoseLado, 'ancho' | 'curva'>> {
+export function mezclaLado(a: PoseLado, b: PoseLado, s: number, d: Doblez = {}): Required<Omit<PoseLado, 'ancho' | 'anchoL' | 'curva'>> {
   const codo = d.codo ?? 1;
   const rodilla = d.rodilla ?? -1;
   const t = mezcla(a.t, b.t, s);

@@ -124,10 +124,14 @@ export function matricesHuesos(p: Pose3D, cab: Cabecera, salida = new Float32Arr
 /**
  * Medio hueso de cada hombro (2 × mat4): a mitad de giro entre el tronco y el brazo. Con el brazo
  * por encima de la cabeza el giro llega a 180° y mezclar solo los dos huesos aplasta el deltoides;
- * el sombreador pasa por este, así que cada tramo gira la mitad. El giro se parte en lo que el
- * brazo se levanta y lo que gira sobre sí mismo: a medias por separado nunca salta de lado.
+ * el sombreador pasa por este, así que cada tramo gira la mitad.
+ *
+ * El giro se parte en lo que el brazo se levanta y lo que gira sobre sí mismo. El hombro solo se
+ * levanta; lo otro se reparte por el brazo, de nada en el hombro a todo en el codo, como en un
+ * cuerpo de verdad (si no, la piel del hombro se retuerce y se rompe). Por eso, además, deja en
+ * `brazos` las matrices de los brazos sin ese giro y en `giros` cuánto es (radianes).
  */
-export function mediosHombros(p: Pose3D, cab: Cabecera, M: Float32Array, salida = new Float32Array(32)): Float32Array {
+export function mediosHombros(p: Pose3D, cab: Cabecera, M: Float32Array, salida = new Float32Array(32), brazos = new Float32Array(32), giros = new Float32Array(2)): Float32Array {
   const col = (n: number, k: number): V3 => [M[n * 16 + k * 4], M[n * 16 + k * 4 + 1], M[n * 16 + k * 4 + 2]];
   /** Ejes de reposo llevados por el hueso `n`, sin su estiramiento. */
   const ejes = (n: number): [V3, V3, V3] => {
@@ -156,9 +160,12 @@ export function mediosHombros(p: Pose3D, cab: Cabecera, M: Float32Array, salida 
     let gira = Math.atan2(punto(cruz(antes, ahora), u), punto(antes, ahora)) * lado;
     if (gira > 2.7) gira -= 2 * Math.PI;
     gira *= lado;
-    const H = ([[1, 0, 0], [0, 1, 0], [0, 0, 1]] as V3[]).map((x) => llevar(T, girar(e, sube / 2, girar(reposo, gira / 2, x)))) as [V3, V3, V3];
-    const t = resta(p.hombro[i], llevar(H, j));
-    salida.set([...H[0], 0, ...H[1], 0, ...H[2], 0, ...t, 1], i * 16);
+    giros[i] = gira;
+    ([[salida, sube / 2], [brazos, sube]] as const).forEach(([destino, angulo]) => {
+      const H = ([[1, 0, 0], [0, 1, 0], [0, 0, 1]] as V3[]).map((x) => llevar(T, girar(e, angulo, x))) as [V3, V3, V3];
+      const t = resta(p.hombro[i], llevar(H, j));
+      destino.set([...H[0], 0, ...H[1], 0, ...H[2], 0, ...t, 1], i * 16);
+    });
   });
   return salida;
 }

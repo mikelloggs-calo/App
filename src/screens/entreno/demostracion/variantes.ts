@@ -15,10 +15,10 @@ const paralela = (a: P, b: P, w = 5): Forma => ({ t: 'linea', a, b, w, c: 'apara
 const banco = (x1: number, x2: number, y: number): Forma[] =>
   [rect(x1, y, x2 - x1, 7), linea([x1 + 8, y + 7], [x1 + 8, SUELO], 4), linea([x2 - 8, y + 7], [x2 - 8, SUELO], 4)];
 /** Asiento con respaldo recto (de lado). */
-const asiento = (x: number, y: number, ancho = 40, respaldo = 58): Forma[] =>
-  [rect(x, y, ancho, 7), rect(x - 14, y - respaldo + 7, 8, respaldo), linea([x + ancho / 2, y + 7], [x + ancho / 2, SUELO], 4)];
+const asiento = (x: number, y: number, ancho = 34, respaldo = 58): Forma[] =>
+  [rect(x, y, ancho, 7), rect(x - 8, y - respaldo + 7, 8, respaldo), linea([x + ancho / 2, y + 7], [x + ancho / 2, SUELO], 4)];
 /** Asiento visto de frente. */
-const asientoFrente = (y: number): Forma[] => [rect(70, y, 60, 7), linea([100, y + 7], [100, SUELO], 4)];
+const asientoFrente = (y: number): Forma[] => [rect(82, y, 36, 7), linea([100, y + 7], [100, SUELO], 4)];
 
 const lado = (v: Omit<Extract<Variante, { vista: 'lado' }>, 'vista'>): Variante => ({ vista: 'lado', ...v });
 const frente = (v: Omit<Extract<Variante, { vista: 'frente' }>, 'vista'>): Variante => ({ vista: 'frente', ...v });
@@ -35,35 +35,35 @@ const V: Record<string, Variante> = {
   // ---------------- Pecho
   'empuje-horizontal': lado({
     a: { ...tumbadoBanco, mano: [80, 82] }, b: { ...tumbadoBanco, mano: [90, 114] },
-    rodilla: -1, abre: 0.42, aparato: banco(40, 136, 140), objeto: { tipo: 'disco', r: 11 },
+    rodilla: -1, abre: 0.42, aparato: banco(40, 126, 141.8), objeto: { tipo: 'disco', r: 11 },
   }),
   'empuje-horizontal:maquina': lado({
     a: { ...sentado, mano: [104, 100] }, b: { ...sentado, mano: [134, 100] },
-    rodilla: -1, codo: 1, abre: 0.5, aparato: asiento(76, 149), objeto: { tipo: 'agarre' },
+    rodilla: -1, codo: 1, abre: 0.5, aparato: asiento(76, 150), objeto: { tipo: 'agarre' },
   }),
   'empuje-horizontal:corporal': lado({
-    a: { c: [109, 150], t: 114, mano: [143, 184], pie: [44, 179], pa: 15 },
-    b: { c: [115, 174], t: 94, mano: [143, 184], pie: [44, 179], pa: 15 },
+    a: { c: [109, 154], t: 111, mano: [153, 184], pie: [44, 179], pa: 15 },
+    b: { c: [115, 174], t: 94, mano: [153, 184], pie: [44, 179], pa: 15 },
     abre: 0.4, ritmo: 2.6,
   }),
   'empuje-inclinado': lado({
     a: { c: [100, 146], t: 215, mano: [100, 62], pie: [140, S] },
     b: { c: [100, 146], t: 215, mano: [88, 98], pie: [140, S] },
-    rodilla: -1, abre: 0.45, aparato: [linea([102, 152], [62, 95], 8), rect(94, 150, 34, 7), linea([110, 157], [110, SUELO], 4)],
+    rodilla: -1, abre: 0.45, aparato: [linea([90, 152], [50, 95], 8), rect(94, 150.6, 30, 7), linea([110, 157], [110, SUELO], 4)],
     objeto: { tipo: 'mancuerna' },
   }),
   'empuje-inclinado:maquina': lado({
     a: { ...sentado, mano: [102, 98] }, b: { ...sentado, mano: [128, 76] },
-    rodilla: -1, codo: 1, aparato: asiento(76, 149), objeto: { tipo: 'agarre' },
+    rodilla: -1, codo: 1, aparato: asiento(76, 150), objeto: { tipo: 'agarre' },
   }),
   'aperturas': lado({
     a: { ...tumbadoBanco, mano: [78, 128], ancho: 0.7 }, b: { ...tumbadoBanco, mano: [76, 86], ancho: 0.1 },
-    rodilla: -1, abre: 0.75, aparato: banco(40, 136, 140), objeto: { tipo: 'mancuerna' },
+    rodilla: -1, abre: 0.75, aparato: banco(40, 126, 141.8), objeto: { tipo: 'mancuerna' },
   }),
   'aperturas:maquina': frente({
-    a: { c: [100, 140], mano: [162, 96], pie: [116, S], fm: 0.4, fondo: 0.04 },
-    b: { c: [100, 140], mano: [106, 98], pie: [116, S], fm: 0.4, fondo: 0.42 },
-    codo: -1, codosFuera: true, aparato: asientoFrente(144), objeto: { tipo: 'agarre' },
+    a: { c: [100, 143], mano: [162, 99], pie: [116, S], fm: 0.4, fondo: 0.04 },
+    b: { c: [100, 143], mano: [106, 101], pie: [116, S], fm: 0.4, fondo: 0.42 },
+    codo: -1, codosFuera: true, aparato: asientoFrente(148.8), objeto: { tipo: 'agarre' },
   }),
   'aperturas:polea': frente({
     a: { c: [100, 113], mano: [160, 64], pie: [114, S], fondo: 0.08 },
@@ -74,19 +74,19 @@ const V: Record<string, Variante> = {
 
   // ---------------- Hombro
   'empuje-vertical': frente({
-    a: { c: [100, 140], mano: [132, 84], pie: [116, S], fm: 0.4, fondo: 0.14 },
-    b: { c: [100, 140], mano: [120, 42], pie: [116, S], fm: 0.4, fondo: 0.02 },
-    codo: 1, aparato: asientoFrente(144), objeto: { tipo: 'barra' },
+    a: { c: [100, 143], mano: [132, 87], pie: [116, S], fm: 0.4, fondo: 0.14 },
+    b: { c: [100, 143], mano: [120, 45], pie: [116, S], fm: 0.4, fondo: 0.02 },
+    codo: 1, aparato: asientoFrente(148.8), objeto: { tipo: 'barra' },
   }),
   'empuje-vertical:mancuerna': frente({
-    a: { c: [100, 140], mano: [134, 84], pie: [116, S], fm: 0.4 },
-    b: { c: [100, 140], mano: [120, 42], pie: [116, S], fm: 0.4 },
-    codo: 1, aparato: asientoFrente(144), objeto: { tipo: 'mancuerna' },
+    a: { c: [100, 143], mano: [134, 87], pie: [116, S], fm: 0.4 },
+    b: { c: [100, 143], mano: [120, 45], pie: [116, S], fm: 0.4 },
+    codo: 1, aparato: asientoFrente(148.8), objeto: { tipo: 'mancuerna' },
   }),
   'empuje-vertical:maquina': frente({
-    a: { c: [100, 140], mano: [134, 84], pie: [116, S], fm: 0.4 },
-    b: { c: [100, 140], mano: [122, 44], pie: [116, S], fm: 0.4 },
-    codo: 1, aparato: asientoFrente(144), objeto: { tipo: 'agarre' },
+    a: { c: [100, 143], mano: [134, 87], pie: [116, S], fm: 0.4 },
+    b: { c: [100, 143], mano: [122, 47], pie: [116, S], fm: 0.4 },
+    codo: 1, aparato: asientoFrente(148.8), objeto: { tipo: 'agarre' },
   }),
   'elevacion-lateral': frente({
     a: { c: [100, 113], mano: [122, 118], pie: [110, S] },
@@ -94,9 +94,9 @@ const V: Record<string, Variante> = {
     codo: -1, objeto: { tipo: 'mancuerna' },
   }),
   'elevacion-lateral:maquina': frente({
-    a: { c: [100, 140], mano: [124, 140], pie: [116, S], fm: 0.4 },
-    b: { c: [100, 140], mano: [164, 96], pie: [116, S], fm: 0.4 },
-    codo: -1, aparato: asientoFrente(144), objeto: { tipo: 'almohadilla' },
+    a: { c: [100, 143], mano: [124, 143], pie: [116, S], fm: 0.4 },
+    b: { c: [100, 143], mano: [164, 99], pie: [116, S], fm: 0.4 },
+    codo: -1, aparato: asientoFrente(148.8), objeto: { tipo: 'almohadilla' },
   }),
   'elevacion-lateral:polea': frente({
     a: { c: [100, 113], mano: [122, 118], pie: [110, S] },
@@ -109,9 +109,9 @@ const V: Record<string, Variante> = {
     rodilla: -1, abre: 0.75, objeto: { tipo: 'mancuerna' },
   }),
   'deltoide-posterior:maquina': frente({
-    a: { c: [100, 140], mano: [106, 96], pie: [116, S], fm: 0.4, fondo: 0.42 },
-    b: { c: [100, 140], mano: [162, 96], pie: [116, S], fm: 0.4, fondo: 0.04 },
-    codo: -1, codosFuera: true, aparato: asientoFrente(144), objeto: { tipo: 'agarre' },
+    a: { c: [100, 143], mano: [106, 99], pie: [116, S], fm: 0.4, fondo: 0.42 },
+    b: { c: [100, 143], mano: [162, 99], pie: [116, S], fm: 0.4, fondo: 0.04 },
+    codo: -1, codosFuera: true, aparato: asientoFrente(148.8), objeto: { tipo: 'agarre' },
   }),
   'deltoide-posterior:polea': frente({
     a: { c: [100, 113], mano: [96, 70], pie: [110, S], fondo: 0.4 },
@@ -125,19 +125,19 @@ const V: Record<string, Variante> = {
 
   // ---------------- Espalda
   'tiron-vertical': frente({
-    a: { c: [100, 140], mano: [142, 22], pie: [116, S], fm: 0.4, fondo: 0.05 },
-    b: { c: [100, 140], mano: [134, 88], pie: [116, S], fm: 0.4, fondo: 0.14 },
-    codo: 1, cable: [100, 4], aparato: asientoFrente(144), objeto: { tipo: 'barra' },
+    a: { c: [100, 143], mano: [142, 25], pie: [116, S], fm: 0.4, fondo: 0.05 },
+    b: { c: [100, 143], mano: [134, 91], pie: [116, S], fm: 0.4, fondo: 0.14 },
+    codo: 1, cable: [100, 4], aparato: asientoFrente(148.8), objeto: { tipo: 'barra' },
   }),
   'tiron-vertical:maquina': frente({
-    a: { c: [100, 140], mano: [140, 24], pie: [116, S], fm: 0.4, fondo: 0.05 },
-    b: { c: [100, 140], mano: [132, 88], pie: [116, S], fm: 0.4, fondo: 0.1 },
-    codo: 1, aparato: asientoFrente(144), objeto: { tipo: 'agarre' },
+    a: { c: [100, 143], mano: [140, 27], pie: [116, S], fm: 0.4, fondo: 0.05 },
+    b: { c: [100, 143], mano: [132, 91], pie: [116, S], fm: 0.4, fondo: 0.1 },
+    codo: 1, aparato: asientoFrente(148.8), objeto: { tipo: 'agarre' },
   }),
   'tiron-vertical:corporal': frente({
-    a: { c: [100, 110], mano: [130, 22], pie: [106, 180], fondo: 0.03 },
-    b: { c: [100, 74], mano: [130, 22], pie: [106, 144], fondo: 0.03 },
-    codo: 1, sinSuelo: true, aparato: [linea([40, 22], [160, 22], 6)], ritmo: 3,
+    a: { c: [100, 111], mano: [130, 22], pie: [106, 181], fondo: 0.15 },
+    b: { c: [100, 74], mano: [130, 22], pie: [106, 144], fondo: 0.15 },
+    codo: 1, sinSuelo: true, aparato: [{ ...linea([40, 22], [160, 22], 4), z: 0.15 } as Forma], ritmo: 3,
   }),
   'tiron-horizontal': lado({
     a: { c: [92, 110], t: 112, mano: [138, 142], pie: [100, S] },
@@ -152,13 +152,19 @@ const V: Record<string, Variante> = {
   'tiron-horizontal:polea': lado({
     a: { c: [76, 146], t: 170, mano: [130, 104], pie: [130, 168] },
     b: { c: [76, 146], t: 186, mano: [92, 116], pie: [130, 168] },
-    codo: 1, rodilla: -1, cable: [192, 112], aparato: [rect(56, 150, 40, 7), linea([76, 157], [76, SUELO], 4), linea([138, 150], [138, SUELO], 5)],
+    codo: 1, rodilla: -1, cable: [192, 112], aparato: [
+      rect(56, 150.6, 40, 7), linea([76, 157], [76, SUELO], 4), linea([192, 20], [192, SUELO], 4),
+      rect(116, 174.6, 36, 4), linea([134, 178], [134, SUELO], 4),
+    ],
     objeto: { tipo: 'agarre' },
   }),
   'tiron-horizontal:maquina': lado({
-    a: { c: [76, 146], t: 176, mano: [130, 104], pie: [118, S] },
-    b: { c: [76, 146], t: 182, mano: [94, 112], pie: [118, S] },
-    rodilla: -1, codo: 1, aparato: [rect(56, 150, 40, 7), linea([76, 157], [76, SUELO], 4), rect(88, 108, 8, 26)],
+    a: { c: [76, 146], t: 180, mano: [130, 104], pie: [118, S] },
+    b: { c: [76, 146], t: 180, mano: [94, 112], pie: [118, S] },
+    rodilla: -1, codo: 1, aparato: [
+      rect(56, 151, 40, 7), linea([76, 157], [76, SUELO], 4),
+      { ...rect(87, 106, 7, 26), fondo: 0.1 } as Forma, linea([94, 118], [128, 118], 4), linea([128, 118], [128, SUELO], 4),
+    ],
     objeto: { tipo: 'agarre' },
   }),
   'pullover': lado({
@@ -168,7 +174,7 @@ const V: Record<string, Variante> = {
 
   // ---------------- Brazos
   'curl-biceps': lado({
-    a: { ...dePie(), mano: [104, 118] }, b: { ...dePie(), mano: [116, 74] },
+    a: { ...dePie(), mano: [106, 118] }, b: { ...dePie(), mano: [116, 74] },
     objeto: { tipo: 'disco', r: 10, d: [4, 0] },
   }),
   'curl-biceps:mancuerna': lado({
@@ -176,12 +182,12 @@ const V: Record<string, Variante> = {
     objeto: { tipo: 'mancuerna' },
   }),
   'curl-biceps:polea': lado({
-    a: { ...dePie(), mano: [104, 118] }, b: { ...dePie(), mano: [116, 72] },
+    a: { ...dePie(), mano: [106, 118] }, b: { ...dePie(), mano: [116, 72] },
     cable: [150, SUELO - 2], objeto: { tipo: 'agarre' },
   }),
   'curl-biceps:maquina': lado({
-    a: { ...sentado, mano: [118, 140] }, b: { ...sentado, mano: [102, 94] },
-    rodilla: -1, codo: 1, aparato: [rect(64, 149, 40, 7), linea([84, 156], [84, SUELO], 4), linea([86, 118], [110, 138], 8), linea([104, 140], [104, SUELO], 4)],
+    a: { ...sentado, mano: [131, 134] }, b: { ...sentado, mano: [104, 90] },
+    rodilla: -1, codo: 1, aparato: [rect(64, 150, 40, 7), linea([84, 157], [84, SUELO], 4), linea([102, 122], [115, 130.2], 8), linea([111, 132], [111, SUELO], 4)],
     objeto: { tipo: 'agarre' },
   }),
   'extension-triceps': lado({
@@ -190,7 +196,7 @@ const V: Record<string, Variante> = {
   }),
   'extension-triceps:barra': lado({
     a: { ...tumbadoBanco, mano: [62, 104] }, b: { ...tumbadoBanco, mano: [72, 82] },
-    rodilla: -1, codo: 1, aparato: banco(40, 136, 140), objeto: { tipo: 'disco', r: 10 },
+    rodilla: -1, codo: 1, aparato: banco(40, 126, 141.8), objeto: { tipo: 'disco', r: 10 },
   }),
   'extension-triceps:mancuerna': lado({
     a: { ...dePie(), mano: [82, 48] }, b: { ...dePie(), mano: [100, 16] },
@@ -203,7 +209,7 @@ const V: Record<string, Variante> = {
   }),
   'extension-triceps:maquina': lado({
     a: { ...sentado, mano: [104, 106] }, b: { ...sentado, mano: [100, 140] },
-    rodilla: -1, aparato: asiento(76, 149), objeto: { tipo: 'agarre' },
+    rodilla: -1, aparato: asiento(76, 150), objeto: { tipo: 'agarre' },
   }),
 
   // ---------------- Pierna
@@ -218,20 +224,20 @@ const V: Record<string, Variante> = {
     codo: 1, rodilla: -1, objeto: { tipo: 'mancuerna' }, ritmo: 3,
   }),
   'sentadilla:maquina': lado({
-    a: { c: [62, 146], t: 232, mano: [70, 152], pie: [134, 98] },
-    b: { c: [62, 146], t: 232, mano: [70, 152], pie: [104, 116] },
-    rodilla: -1, codo: 1, aparato: [linea([66, 152], [30, 116], 8), rect(48, 150, 36, 7), linea([66, 157], [66, SUELO], 4)],
+    a: { c: [62, 146], t: 232, mano: [70, 152], pie: [134, 98], pa: 214 },
+    b: { c: [62, 146], t: 232, mano: [70, 152], pie: [104, 116], pa: 214 },
+    rodilla: -1, codo: 1, aparato: [linea([53.8, 153.5], [14, 126.5], 8), rect(54, 151.2, 26, 7), linea([68, 158], [68, SUELO], 4)],
     objeto: { tipo: 'plataforma', en: 'pies' }, esfuerzo: 'vuelta', ritmo: 3,
   }),
   'unilateral-pierna': lado({
-    a: { c: [94, 113], t: 180, mano: [98, 160], pie: [124, S], pieL: [60, S], paL: 150 },
-    b: { c: [92, 140], t: 180, mano: [96, 186], pie: [124, S], pieL: [60, S], paL: 150 },
+    a: { c: [94, 113], t: 180, mano: [98, 160], pie: [124, S], pieL: [60, 174.5], paL: 40 },
+    b: { c: [92, 140], t: 180, mano: [96, 186], pie: [124, S], pieL: [60, 174.5], paL: 40 },
     rodilla: -1, codo: 1, objeto: { tipo: 'mancuerna' }, ritmo: 3,
   }),
   'extension-rodilla': lado({
     a: { c: [80, 145], t: 186, mano: [90, 152], pie: [118, 180] },
     b: { c: [80, 145], t: 186, mano: [90, 152], pie: [150, 140] },
-    rodilla: -1, codo: 1, aparato: asiento(70, 149, 40, 62), objeto: { tipo: 'almohadilla', en: 'pies' },
+    rodilla: -1, codo: 1, aparato: asiento(69, 150, 34, 62), objeto: { tipo: 'almohadilla', en: 'pies' },
   }),
   'bisagra': lado({
     a: { c: [92, 113], t: 180, mano: [100, 126], pie: [96, S] },
@@ -246,23 +252,26 @@ const V: Record<string, Variante> = {
   'bisagra:corporal': lado({
     a: { c: [100, 118], t: 30, mano: [112, 152], pie: [50, 168] },
     b: { c: [100, 118], t: 135, mano: [128, 96], pie: [50, 168] },
-    rodilla: 1, codo: -1, aparato: [linea([94, 126], [112, 112], 10), linea([100, 126], [100, SUELO], 4), linea([46, 176], [60, 170], 6)],
+    rodilla: -1, codo: -1, aparato: [
+      linea([84, 153], [93, 144], 8), linea([90, 150], [90, SUELO], 4),
+      linea([51, 178], [67, 172.5], 6), linea([59, 178], [59, SUELO], 4),
+    ],
   }),
   'flexion-rodilla': lado({
-    a: { c: [104, 132], t: 92, mano: [166, 146], pie: [36, 134], pa: 180 },
-    b: { c: [104, 132], t: 92, mano: [166, 146], pie: [86, 98], pa: 180 },
-    rodilla: -1, codo: 1, aparato: [rect(48, 138, 124, 7), linea([60, 145], [60, SUELO], 4), linea([160, 145], [160, SUELO], 4)],
-    objeto: { tipo: 'almohadilla', en: 'pies' },
+    a: { c: [104, 132], t: 92, mano: [166, 146], pie: [30, 135], pa: 330, ancho: 0.27 },
+    b: { c: [104, 132], t: 92, mano: [166, 146], pie: [79.6, 98.3], pa: 220, ancho: 0.27 },
+    rodilla: -1, codo: 1, aparato: [rect(70, 143, 102, 7), linea([80, 150], [80, SUELO], 4), linea([160, 150], [160, SUELO], 4)],
+    objeto: { tipo: 'almohadilla', en: 'pies', detras: true },
   }),
   'empuje-cadera': lado({
-    a: { c: [98, 166], t: 247, mano: [100, 160], pie: [138, S] },
-    b: { c: [100, 140], t: 278, mano: [102, 134], pie: [138, S] },
-    rodilla: -1, codo: 1, aparato: banco(22, 62, 152), objeto: { tipo: 'disco', en: 'cadera' },
+    a: { c: [99.5, 162], t: 247, h: -14, mano: [100, 160], pie: [138, S] },
+    b: { c: [100, 140], t: 278, h: -22, mano: [102, 134], pie: [138, S] },
+    rodilla: -1, codo: 1, aparato: banco(18, 58, 150.4), objeto: { tipo: 'disco', en: 'cadera' },
   }),
   'empuje-cadera:maquina': lado({
-    a: { c: [98, 166], t: 247, mano: [100, 158], pie: [138, S] },
-    b: { c: [100, 140], t: 278, mano: [102, 132], pie: [138, S] },
-    rodilla: -1, codo: 1, aparato: banco(22, 62, 152), objeto: { tipo: 'almohadilla', en: 'cadera' },
+    a: { c: [99.5, 162], t: 247, h: -14, mano: [100, 158], pie: [138, S] },
+    b: { c: [100, 140], t: 278, h: -22, mano: [102, 132], pie: [138, S] },
+    rodilla: -1, codo: 1, aparato: banco(18, 58, 150.4), objeto: { tipo: 'almohadilla', en: 'cadera' },
   }),
   'empuje-cadera:corporal': lado({
     a: { c: [90, 179], t: 270, mano: [100, 183], pie: [132, S] },
@@ -270,9 +279,9 @@ const V: Record<string, Variante> = {
     rodilla: -1, codo: -1, ritmo: 2.6,
   }),
   'abduccion': frente({
-    a: { c: [100, 140], mano: [112, 150], pie: [108, S], fm: 0.35 },
-    b: { c: [100, 140], mano: [112, 150], pie: [134, S], fm: 0.35 },
-    codo: -1, esfuerzo: 'ida', aparato: asientoFrente(144),
+    a: { c: [100, 143], mano: [127, 144], pie: [108, S], fm: 0.35 },
+    b: { c: [100, 143], mano: [127, 144], pie: [134, S], fm: 0.35 },
+    codo: -1, esfuerzo: 'ida', aparato: asientoFrente(149.6),
   }),
   'abduccion:polea': frente({
     a: { c: [100, 113], mano: [126, 118], pie: [110, S], pieI: [90, S] },
@@ -280,9 +289,9 @@ const V: Record<string, Variante> = {
     codo: -1, cable: [8, SUELO - 6], cableA: 'pies',
   }),
   'aduccion': frente({
-    a: { c: [100, 140], mano: [112, 150], pie: [136, S], fm: 0.35 },
-    b: { c: [100, 140], mano: [112, 150], pie: [108, S], fm: 0.35 },
-    codo: -1, esfuerzo: 'ida', aparato: asientoFrente(144),
+    a: { c: [100, 143], mano: [127, 144], pie: [136, S], fm: 0.35 },
+    b: { c: [100, 143], mano: [127, 144], pie: [108, S], fm: 0.35 },
+    codo: -1, esfuerzo: 'ida', aparato: asientoFrente(149.6),
   }),
   'aduccion:polea': frente({
     a: { c: [100, 113], mano: [126, 118], pie: [148, 174], pieI: [88, S] },
@@ -295,9 +304,9 @@ const V: Record<string, Variante> = {
     codo: 1, rodilla: -1, ritmo: 2,
   }),
   'gemelo:maquina': lado({
-    a: { c: [96, 113], t: 180, mano: [94, 66], pie: [98, S], pa: 90 },
-    b: { c: [96, 98], t: 180, mano: [94, 51], pie: [96, 166], pa: 24 },
-    codo: 1, rodilla: -1, ritmo: 2, objeto: { tipo: 'almohadilla', en: 'hombro', d: [-4, -4] },
+    a: { c: [96, 113], t: 180, mano: [116, 74], pie: [98, S], pa: 90, ancho: 0.17 },
+    b: { c: [96, 98], t: 180, mano: [116, 59], pie: [96, 166], pa: 24, ancho: 0.17 },
+    codo: 1, rodilla: -1, ritmo: 2, objeto: { tipo: 'almohadilla', en: 'hombro' }, agarra: [1, 1],
   }),
 
   // ---------------- Core
@@ -307,8 +316,8 @@ const V: Record<string, Variante> = {
     abre: 0.22, esfuerzo: 'quieto', ritmo: 4,
   }),
   'core-flexion': lado({
-    a: { ...sentado, t: 184, mano: [94, 92] }, b: { ...sentado, t: 146, mano: [118, 108], curva: -0.05 },
-    rodilla: -1, codo: 1, aparato: asiento(76, 149), objeto: { tipo: 'agarre' },
+    a: { ...sentado, mano: [94, 92] }, b: { ...sentado, t: 146, mano: [118, 108], curva: -0.05 },
+    rodilla: -1, codo: 1, aparato: asiento(76, 150), objeto: { tipo: 'agarre' },
   }),
 };
 
@@ -316,29 +325,29 @@ const V: Record<string, Variante> = {
 const POR_EJERCICIO: Record<string, Variante> = {
   'face-pull': V['face-pull'],
   'sentadilla-hack': lado({
-    a: { c: [96, 113], t: 172, mano: [92, 70], pie: [106, S] },
-    b: { c: [80, 146], t: 150, mano: [100, 108], pie: [106, S] },
-    codo: 1, rodilla: -1, objeto: { tipo: 'almohadilla', en: 'hombro', d: [-4, -4] }, ritmo: 3,
+    a: { c: [96, 113], t: 172, mano: [122, 74], pie: [106, S], ancho: 0.17 },
+    b: { c: [80, 146], t: 150, mano: [124, 111], pie: [106, S], ancho: 0.17 },
+    codo: 1, rodilla: -1, objeto: { tipo: 'almohadilla', en: 'hombro' }, agarra: [1, 1], ritmo: 3,
   }),
   'sentadilla-bulgara': lado({
-    a: { c: [96, 113], t: 180, mano: [100, 160], pie: [124, S], pieL: [56, 146], paL: 160 },
-    b: { c: [92, 142], t: 172, mano: [98, 188], pie: [124, S], pieL: [56, 146], paL: 160 },
-    rodilla: -1, codo: 1, objeto: { tipo: 'mancuerna' }, ritmo: 3, aparato: banco(30, 62, 146),
+    a: { c: [96, 113], t: 180, mano: [100, 160], pie: [124, S], pieL: [56, 146], paL: 285 },
+    b: { c: [92, 142], t: 172, mano: [98, 188], pie: [124, S], pieL: [56, 146], paL: 285 },
+    rodilla: -1, codo: 1, objeto: { tipo: 'mancuerna' }, ritmo: 3, aparato: banco(26, 58, 151),
   }),
   'subida-cajon': lado({
     a: { c: [100, 118], t: 178, mano: [102, 166], pie: [128, 146], pieL: [92, S] },
     b: { c: [124, 80], t: 180, mano: [126, 128], pie: [128, 146], pieL: [118, 140] },
-    rodilla: -1, codo: 1, objeto: { tipo: 'mancuerna' }, ritmo: 3, aparato: [rect(108, 150, 50, 36, 4)],
+    rodilla: -1, codo: 1, objeto: { tipo: 'mancuerna' }, ritmo: 3, aparato: [rect(117, 153, 44, 33, 4)],
   }),
   'zancadas': lado({
     a: { c: [80, 113], t: 180, mano: [82, 160], pie: [82, S], pieL: [80, S] },
-    b: { c: [92, 142], t: 180, mano: [94, 188], pie: [126, S], pieL: [58, S], paL: 150 },
+    b: { c: [92, 142], t: 180, mano: [94, 188], pie: [126, S], pieL: [58, 174.5], paL: 40 },
     rodilla: -1, codo: 1, objeto: { tipo: 'mancuerna' }, ritmo: 3,
   }),
   'curl-femoral-sentado': lado({
     a: { c: [80, 145], t: 186, mano: [90, 152], pie: [150, 140] },
     b: { c: [80, 145], t: 186, mano: [90, 152], pie: [110, 182] },
-    rodilla: -1, codo: 1, aparato: asiento(70, 149, 40, 62), objeto: { tipo: 'almohadilla', en: 'pies' },
+    rodilla: -1, codo: 1, aparato: asiento(69, 150, 34, 62), objeto: { tipo: 'almohadilla', en: 'pies', detras: true },
   }),
   'patada-gluteo-polea': lado({
     a: { c: [96, 113], t: 170, mano: [126, 84], pie: [100, 178], pieL: [94, S] },
@@ -351,15 +360,15 @@ const POR_EJERCICIO: Record<string, Variante> = {
     rodilla: -1, codo: 1, objeto: { tipo: 'mancuerna', en: 'manos' }, ritmo: 3,
   }),
   'gemelos-sentado': lado({
-    a: { c: [80, 145], t: 186, mano: [116, 140], pie: [120, S], pa: 90 },
-    b: { c: [80, 145], t: 186, mano: [116, 130], pie: [120, 172], pa: 34 },
-    rodilla: -1, codo: 1, ritmo: 2, aparato: [rect(60, 149, 40, 7), linea([80, 156], [80, SUELO], 4)],
+    a: { c: [80, 145], t: 186, mano: [113, 128], pie: [120, S], pa: 90 },
+    b: { c: [80, 145], t: 186, mano: [113, 118], pie: [120, 172], pa: 34 },
+    rodilla: -1, codo: 1, ritmo: 2, aparato: [rect(60, 150, 40, 7), linea([80, 157], [80, SUELO], 4)],
     objeto: { tipo: 'almohadilla', en: 'manos' },
   }),
   'gemelos-prensa': lado({
-    a: { c: [62, 146], t: 232, mano: [70, 152], pie: [136, 100], pa: 160 },
-    b: { c: [62, 146], t: 232, mano: [70, 152], pie: [140, 98], pa: 120 },
-    rodilla: -1, codo: 1, ritmo: 2, aparato: [linea([66, 152], [30, 116], 8), rect(48, 150, 36, 7), linea([66, 157], [66, SUELO], 4)],
+    a: { c: [62, 146], t: 232, mano: [70, 152], pie: [136, 100], pa: 226 },
+    b: { c: [62, 146], t: 232, mano: [70, 152], pie: [140, 98], pa: 180 },
+    rodilla: -1, codo: 1, ritmo: 2, aparato: [linea([53.8, 153.5], [14, 126.5], 8), rect(54, 151.2, 26, 7), linea([68, 158], [68, SUELO], 4)],
     objeto: { tipo: 'plataforma', en: 'pies' },
   }),
   'plancha-lateral': frente({
@@ -378,26 +387,26 @@ const POR_EJERCICIO: Record<string, Variante> = {
     codosFuera: true, codo: 1, cable: [8, 78], aparato: [linea([8, 30], [8, SUELO], 4)], objeto: { tipo: 'agarre' },
   }),
   'rueda': lado({
-    a: { c: [90, 140], t: 140, mano: [118, S], pie: [44, S], pa: 180, curva: -0.035 },
-    b: { c: [104, 156], t: 104, mano: [174, S], pie: [44, S], pa: 180 },
-    rodilla: 1, codo: 1, esfuerzo: 'vuelta', objeto: { tipo: 'rueda' }, ritmo: 3.4,
+    a: { c: [92, 147], t: 138, mano: [124, S], pie: [57, S], pa: 285, curva: -0.035 },
+    b: { c: [119, 159], t: 103, mano: [190, S], pie: [57, S], pa: 285 },
+    rodilla: -1, codo: 1, esfuerzo: 'vuelta', objeto: { tipo: 'rueda' }, ritmo: 3.4,
   }),
   'elevacion-piernas': lado({
     a: { c: [100, 108], t: 180, mano: [100, 14], pie: [100, 178] },
     b: { c: [102, 108], t: 182, mano: [100, 14], pie: [168, 104], curva: -0.03 },
-    rodilla: 1, codo: 1, sinSuelo: true, aparato: [linea([60, 14], [140, 14], 6)], ritmo: 3,
+    rodilla: -1, codo: 1, sinSuelo: true, aparato: [linea([60, 14], [140, 14], 6)], ritmo: 3,
   }),
   'crunch-polea': lado({
-    a: { c: [92, 146], t: 172, mano: [108, 78], pie: [56, S], pa: 180 },
-    b: { c: [88, 145], t: 112, mano: [126, 120], pie: [56, S], pa: 180, curva: -0.06 },
+    a: { c: [92, 146], t: 172, mano: [114, 78], pie: [56, S], pa: 285 },
+    b: { c: [88, 145], t: 112, mano: [128, 122], pie: [56, S], pa: 285, curva: -0.06 },
     rodilla: -1, codo: 1, cable: [100, 6], aparato: [linea([60, 2], [140, 2], 4)], objeto: { tipo: 'agarre' },
   }),
   'curl-predicador': V['curl-biceps:maquina'],
   'patada-triceps': lado({
     // Con una mano apoyada en el banco; la otra extiende el codo hacia atrás.
-    a: { c: [86, 112], t: 106, mano: [118, 120], manoL: [140, 148], pie: [88, S] },
-    b: { c: [86, 112], t: 106, mano: [80, 108], manoL: [140, 148], pie: [88, S] },
-    rodilla: -1, objeto: { tipo: 'mancuerna' }, aparato: banco(126, 186, 150), agarra: [0, 1],
+    a: { c: [86, 112], t: 106, mano: [118, 120], manoL: [140, 148], pie: [88, S], anchoL: 0.1 },
+    b: { c: [86, 112], t: 106, mano: [80, 108], manoL: [140, 148], pie: [88, S], anchoL: 0.1 },
+    rodilla: -1, objeto: { tipo: 'mancuerna' }, aparato: banco(126, 186, 153.4), agarra: [0, 1],
   }),
   'curl-martillo': V['curl-biceps:mancuerna'],
   'dominadas-asistidas': V['tiron-vertical:corporal'],
@@ -427,8 +436,8 @@ export const ESTIRAMIENTOS: Record<string, Variante> = Object.fromEntries(Object
     codo: -1, ritmo: 2.6, objeto: { tipo: 'barra', r: 0 },
   }),
   'gato-camello': lado({
-    a: { c: [70, 148], t: 112, h: 34, mano: [105, 183], pie: [35, 181], pa: 180, curva: 0.045 },
-    b: { c: [70, 148], t: 112, h: -28, mano: [105, 183], pie: [35, 181], pa: 180, curva: -0.06 },
+    a: { c: [70, 148], t: 112, h: 34, mano: [105, 183], pie: [35, 181], pa: 285, curva: 0.045 },
+    b: { c: [70, 148], t: 112, h: -28, mano: [105, 183], pie: [35, 181], pa: 285, curva: -0.06 },
     codo: 1, rodilla: 1, ritmo: 3.4,
   }),
   'balanceo-pierna': lado({
@@ -452,8 +461,8 @@ export const ESTIRAMIENTOS: Record<string, Variante> = Object.fromEntries(Object
     rodilla: -1, codo: 1, ritmo: 2.6,
   }),
   'rodilla-pared': lado({
-    a: { c: [100, 122], t: 172, mano: [156, 88], pie: [126, S], pieL: [62, S - 2], paL: 60 },
-    b: { c: [112, 130], t: 168, mano: [156, 88], pie: [126, S], pieL: [62, S - 2], paL: 60 },
+    a: { c: [100, 122], t: 172, mano: [154, 88], pie: [126, S], pieL: [62, S - 2], paL: 60 },
+    b: { c: [112, 130], t: 168, mano: [154, 88], pie: [126, S], pieL: [62, S - 2], paL: 60 },
     rodilla: -1, codo: 1, ritmo: 2, agarra: [0, 0], aparato: [linea([164, 30], [164, SUELO], 6)],
   }),
   'puente-sin-peso': V['empuje-cadera:corporal'],
